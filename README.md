@@ -60,19 +60,19 @@ src/
     preview.cpp      live folder previews runtime (loaded into Finder)
   buttons/
     runtime.cpp      Oxygen window buttons runtime (any AppKit app)
-    export.cpp kde/  renders assets/oxygen-buttons from Oxygen's code + KColorUtils
+    export.cpp       renders assets/oxygen-buttons from Oxygen's code + kguiaddons' KColorUtils
     controller.mm    native app commands + event-driven launch watcher
     service.sh       login-user launch agent
   menubar/
     runtime.cpp      Oxygen menu bar runtime (loaded into WindowServer)
     inject.sh        the privileged WindowServer loader
     icons.cpp        Oxygen status icons (loaded into ControlCenter and TextInputMenuAgent)
-assets/oxygen/       Oxygen icon set        assets/oxygen-panel/  panel frame pieces
-assets/oxygen-tray/  menu bar status icons (assets/build-tray.sh)
+assets/              generated from the KDE checkouts by `make assets` (gitignored):
+  oxygen/ icon set   oxygen-panel/ panel frame   oxygen-buttons/   oxygen-tray/ status icons
 assets/sources/      source artwork (e.g. the iOS 6 Settings icon)
 backups/             one backup per target: original = Apple default, replacement = current
 themes/oxygen.tsv    the icon theme table    profiles/  tests/  research/
-oxygen/ oxygen-icons/ KDE sources for regenerating assets
+oxygen/ oxygen-icons/ kguiaddons/   KDE checkouts (`make kde-sources`, gitignored)
 ```
 
 ## How the cache features work
@@ -165,19 +165,19 @@ apps. Targets already themed by another backup are kept. Backups go to
 
 [`assets/build-oxygen.sh`](assets/build-oxygen.sh) regenerates
 `assets/oxygen/CATEGORY/NAME/SIZE.png` from the `oxygen-icons` checkout (needs
-`rsvg-convert`). `make panel-assets` regenerates the Oxygen panel frame pieces in
-`assets/oxygen-panel/` from `oxygen/` (needs Qt6Svg). The icons are
-LGPL-3.0-or-later (`assets/oxygen/COPYING`).
+`rsvg-convert`). The icons are LGPL-3.0-or-later (`assets/oxygen/COPYING`).
 
-**Regenerating assets.** Clone the two KDE sources beside this project: `oxygen`
-(github.com/kde/oxygen) and `oxygen-icons` (github.com/KDE/oxygen-icons.git). They
-are two halves of one upstream look: Plasma's Oxygen look-and-feel
-(`oxygen/lookandfeel/org.kde.oxygen`) takes its Plasma theme, colours and window
-decoration from `oxygen` and its icon theme from `oxygen-icons`. They are vendored
-inputs, not tracked here (see `.gitignore`). `make update-oxygen` pulls both and
-regenerates what mak4 draws from them (the tray icons always; the panel and window
-buttons when Qt6 is installed). `make button-assets` regenerates
-`assets/oxygen-buttons/` from `src/buttons/export.cpp` and needs Qt6Gui.
+**KDE sources and assets.** Nothing KDE ships is kept in this repo. `make` clones
+three upstream checkouts beside the sources (`make kde-sources`, gitignored):
+`oxygen` (invent.kde.org/plasma/oxygen: Plasma theme, colours, look-and-feel),
+`oxygen-icons` (the icon theme) and `kguiaddons` (KColorUtils for the window
+buttons). The Oxygen look-and-feel (`oxygen/lookandfeel/org.kde.oxygen`) takes its
+Plasma theme from the first and its icon theme from the second. Every asset drawn
+from them is generated into `assets/` when missing (`make assets`, gitignored; needs
+Qt6 and `rsvg-convert`); `make update-oxygen` pulls all three and regenerates
+everything. The panel pieces are rendered with QtSvg from
+`desktoptheme/oxygen/widgets/panel-background.svg` (corners at 2x, gradient centres
+and stretched borders with 1024 samples, element sizes rounded as KSvg does).
 
 ### folderpreview
 
@@ -233,7 +233,7 @@ needed. See [`research/PERFORMANCE.md`](research/PERFORMANCE.md) for the benchma
 ./mak4 windowbuttons on | off | status [APP...]   # all GUI apps, or named apps
 ./mak4 windowbuttons watch                         # foreground launch watcher
 make benchmark-buttons                            # disposable AppKit app benchmark
-make button-assets                                # re-render assets/oxygen-buttons (Qt6Gui)
+make update-oxygen                                # pull the KDE checkouts, re-render all artwork
 ```
 
 Oxygen's close, minimize and maximize buttons replace the traffic lights, with
@@ -249,7 +249,7 @@ light buttons, and the reverse. All other apps keep the usual set. The bundle
 identifier decides this; the check runs once per process. The images are rendered by
 [`src/buttons/export.cpp`](src/buttons/export.cpp) from Oxygen's own drawing code
 (`oxygenbutton.cpp`, `oxygendecohelper.cpp`, `oxygenhelper.cpp`) and KDE's colour
-maths built from source (`src/buttons/kde/`, kguiaddons `KColorUtils`, LGPL), with the
+maths built from source (the `kguiaddons` checkout's `KColorUtils`, LGPL), with the
 Oxygen colour scheme. The runtime hooks `-[_NSThemeWidgetCell updateLayerWithFrame:inView:]`.
 The native controller handles sandboxed apps too: its worker consumes read extensions
 only on the first load and calls the runtime directly when a message port is unavailable.
@@ -279,7 +279,7 @@ and restored by `off`. Not part of `mak4 on/off`.
 ./mak4 menubar-icons on | off | status [ICON...]   # all icons, or the named ones
 ./mak4 menubar-icons list                          # what each icon shows now
 ./mak4 menubar-icons watch                         # put them back after restarts (foreground)
-make tray-assets                                   # re-render assets/oxygen-tray (rsvg-convert)
+make update-oxygen                                 # pull the KDE checkouts, re-render all artwork
 ```
 
 ICON: `sound wifi bluetooth battery nowplaying controlcenter keyboard`. The menu bar's
