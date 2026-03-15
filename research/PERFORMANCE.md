@@ -47,6 +47,34 @@ channel; explicit `MAK4_INJECTOR=lldb` remains available for diagnostics.
 main-queue delivery were exercised in a disposable child. Live WindowServer
 loading and Dock animation timing were not measured in this change.
 
+## Experimental menu-title replacement
+
+`make test-menubar-titles` alternates stock AppKit and mak4 rendering on the same
+real `NSMenuBarItemView`, seven rounds of 10,000 warmed draws into a bitmap
+context. On this Mac, the recorded run measured **32.526 ms stock / 29.228 ms mak4**
+(medians), about 10% less drawing time. The benchmark fails if mak4's median is
+slower. This measures warmed title drawing, not whole-bar performance, initial
+text construction, menu opening latency or end-to-end app switching.
+
+Disposable native-loader tests passed for both sandboxed and unsandboxed menu
+owners. They verify different replacement pixels, exact stock pixels after off,
+unchanged title draw/build counts over an idle interval, status without injection,
+and restoration across changed runtime hashes. Title tests also verify native
+menu model/actions/shortcuts, changed and attributed titles/fonts, Unicode/RTL
+text, geometry changes and runtime handoff.
+
+`make test-menubar-layers` uses actual CoreAnimation layers with a controlled
+context inventory. It checks event-driven root attachment, geometry updates,
+backdrop opacity clamping, surface-only scale changes, shared bitmaps, retired-root cleanup and full restoration, including
+queued events after off. The new background runtime creates no polling timer. Bars of the same dimensions
+share one rendered bitmap; its cache retains at most eight size/scale variants.
+Live WindowServer apply/status/dump and off/on/status passed; the appearance and
+bar dimensions were preserved. Live Space/display transitions remain unmeasured.
+
+Raw evidence: `menubar-titles-benchmark.json`, `menubar-titles-native.json` and
+`evidence/menu-replacement/`. These results do not establish the user's required
+whole-bar speed parity; the full replacement is still incomplete.
+
 ## Folder previews
 
 One algorithm lives in `src/preview.hpp`, shared by the folderpreview CLI and the

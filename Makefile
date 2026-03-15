@@ -6,8 +6,8 @@ ARCH := $(shell uname -m | sed 's/^arm64$$/arm64e/')
 DYLIB := -arch $(ARCH) -std=c++17 -g -O2 -Wall -Wextra -dynamiclib
 CACHE_LIBS := -framework CoreFoundation -framework CoreGraphics -framework ImageIO -lobjc -lz
 
-CORES := build/appicon-core build/foldericon-core build/folderpreview-core build/dock-call build/mak4-inject build/window-buttons
-DYLIBS := build/dock-tile.dylib build/dock-background.dylib build/menubar.dylib build/menubar-icons.dylib build/finder-preview.dylib build/window-buttons.dylib
+CORES := build/appicon-core build/foldericon-core build/folderpreview-core build/dock-call build/mak4-inject build/window-buttons build/menubar-titles
+DYLIBS := build/dock-tile.dylib build/dock-background.dylib build/menubar.dylib build/menubar-icons.dylib build/finder-preview.dylib build/window-buttons.dylib build/menubar-titles.dylib
 
 .PHONY: all cores dylibs test clean
 all: cores dylibs assets
@@ -150,3 +150,33 @@ build/backup-test: tests/backup.cpp src/iconcache.hpp
 build/preview-test: tests/preview.cpp src/preview.hpp src/iconcache.hpp
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) $< $(CACHE_LIBS) -framework QuickLook -framework CoreServices -o $@
+
+# Experimental menu-title renderer: menu actions stay in their owning app.
+build/menubar-titles.dylib: src/menubar/titles.mm
+	@mkdir -p build
+	$(CXX) $(DYLIB) -fobjc-arc $< -framework AppKit -framework CoreText -o $@
+
+build/menubar-titles: src/menubar/title-controller.mm src/inject/main.cpp src/inject/bootstrap.S src/inject/api.hpp src/inject/entitlements.plist
+	@mkdir -p build
+	$(CXX) -arch arm64e $(CXXFLAGS) -fobjc-arc -DMAK4_INJECT_LIBRARY src/menubar/title-controller.mm src/inject/main.cpp src/inject/bootstrap.S -framework AppKit -o $@
+	codesign --force --sign - --entitlements src/inject/entitlements.plist $@
+
+build/menubar-titles-test: tests/menubar-titles.mm
+	@mkdir -p build
+	$(CXX) -arch arm64e $(CXXFLAGS) -fobjc-arc $< -framework AppKit -o $@
+
+.PHONY: test-menubar-titles
+test-menubar-titles: build/menubar-titles.dylib build/menubar-titles build/menubar-titles-test
+	./build/menubar-titles-test "$(CURDIR)/build/menubar-titles.dylib"
+
+.PHONY: test-menubar-titles-native
+test-menubar-titles-native: build/menubar-titles.dylib build/menubar-titles build/menubar-titles-test
+	python3 tests/menubar-titles-native.py
+
+build/menubar-layers-test: tests/menubar-layers.mm src/menubar/runtime.cpp src/dock/frame.hpp src/iconcache.hpp
+	@mkdir -p build
+	$(CXX) -arch arm64e $(CXXFLAGS) -Wno-auto-var-id $< $(CACHE_LIBS) -framework Foundation -framework QuartzCore -framework IOSurface -o $@
+
+.PHONY: test-menubar-layers
+test-menubar-layers: build/menubar-layers-test assets/oxygen-panel/pieces.tsv
+	./build/menubar-layers-test "$(CURDIR)/assets/oxygen-panel"

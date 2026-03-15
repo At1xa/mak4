@@ -18,6 +18,7 @@ Every feature flips on and off independently from a single CLI:
 | `windowbuttons` | close/minimize/zoom → Oxygen's window buttons | native code in every GUI app |
 | `finder-tweaks` | Finder animations off, search the current folder, no `.DS_Store` on network/USB | Finder preferences |
 | `menubar` | menu bar background → Oxygen panel | code in WindowServer |
+| `menubar-titles` | experimental app menu title renderer | code in the menu owner |
 | `menubar-icons` | sound, Wi-Fi, Bluetooth, battery, now playing, Control Center, keyboard → Oxygen's tray icons | code in ControlCenter and TextInputMenuAgent |
 | `theme` | the whole Oxygen icon set | IconServices cache |
 | `appicon` | one app's icon, including Apple apps | IconServices cache |
@@ -321,6 +322,47 @@ where Apple renders the input-source image anew on every call, is replaced: one 
 image per input source. ControlCenter's own modules keep observing the same state for
 the Control Center panel; that is not changed.
 
+### menubar-titles (experimental)
+
+```bash
+./mak4 menubar-titles on Finder             # one named menu owner
+./mak4 menubar-titles on                    # currently running regular GUI apps
+./mak4 menubar-titles status [APP...]
+./mak4 menubar-titles off [APP...]
+./mak4 menubar-titles watch                  # foreground launch watcher; Ctrl-C stops
+```
+
+This replaces `NSMenuBarItemView`'s title drawing with mak4's own cached CoreText
+renderer inside the app. AppKit keeps the menu model, layout, tracking,
+accessibility, submenus and action routing. Clicks and shortcuts use their existing
+path. Title text takes `assets/oxygen-tray/colors`' `text=R,G,B` theme color;
+disabled titles are dimmed. Dynamic titles, attributed text, font changes and
+native truncation bounds invalidate the per-view cache. Removing a view frees its
+cached line. Applying a newer runtime releases the previous drawing hook first;
+restoring reproduces stock title pixels.
+
+The native controller handles sandboxed apps with a scoped read extension and
+records the runtime path against the process's birth time, so `off` and `status`
+can reach an earlier build after recompilation. Nothing polls for title changes.
+`watch` observes GUI app launches; stop it before turning titles off. No login
+service is installed. This experimental feature is opt-in and is outside the
+standard `mak4 on/off/status` set.
+
+It is a component of the menu-bar replacement, not a complete replacement.
+Apple's logo, selection highlights, clock and third-party status items still use
+their current renderers. The existing `menubar` and `menubar-icons` features supply
+the Oxygen background and system tray icons. The current implementation targets
+the AppKit APIs verified on macOS 14.5, Apple silicon.
+
+`make test-menubar-titles` checks the real AppKit menu view, native menu actions
+and shortcuts, changing titles/fonts, RTL and Unicode text, pixel-exact restore,
+and a seven-round drawing comparison that fails when mak4's median is slower.
+`make test-menubar-titles-native` tests loading, sandbox extensions, idle draw
+counts and restoring across runtime rebuilds in disposable apps.
+`make test-menubar-layers` checks background lifecycle events with real
+CoreAnimation layers. Measurements and their limits are in
+[`research/PERFORMANCE.md`](research/PERFORMANCE.md).
+
 ## Dock, Finder and menu bar features
 
 These load a small C++ library into the live process and change its layers (or, in
@@ -343,8 +385,8 @@ for the final exact render; display scale is refreshed on display reconfiguratio
 rather than querying the display mode on every layout.
 All have `on`/`off`/`status`;
 the Dock features add `watch` (reapply after Dock restarts), `menubar` adds
-`refresh` and `dump`. The menu bar runtime re-attaches its panel to new menu-bar
-roots itself (a timer, so switching Spaces or displays keeps it); only a WindowServer
+`refresh` and `dump`. The menu bar runtime follows layer creation, bar geometry
+and display changes without a periodic context scan; only a WindowServer
 restart (logout) clears it, after which `mak4 on` or `mak4 menubar on` re-applies.
 The Dock features survive a Dock restart only when `watch` (or `mak4 on`) runs again.
 `dock-icon` additionally hooks `-[Tile removeReplacementAppImage]`/`-[Tile setImage:]`

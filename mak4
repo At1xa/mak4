@@ -13,7 +13,7 @@ mak4 - dress macOS as KDE Oxygen. (mac + kde4)
 
 Usage: mak4 <feature> <on|off|status> [args]   Turn one piece on or off.
        mak4 <feature> <command> [args]         Run one of the feature's commands.
-       mak4 status | on | off                  Use every runtime feature at once.
+       mak4 status | on | off                  Use standard runtime features at once.
 
 Runtime features  (live Dock / Finder / WindowServer; SIP off, no files changed):
   dock-background   Oxygen panel behind the Dock          on off status watch
@@ -24,6 +24,7 @@ Runtime features  (live Dock / Finder / WindowServer; SIP off, no files changed)
   finder-tweaks     Finder: no animations, search here,   on off status
                     no .DS_Store on network and USB (relaunches Finder)
   menubar           Menu bar -> Oxygen panel (admin)      on off status refresh dump
+  menubar-titles    Experimental in-process menu titles   on off status watch [APP...]
   menubar-icons     Oxygen status icons in the menu bar   on off status list watch [ICON...]
                     ICON: sound wifi bluetooth battery nowplaying controlcenter keyboard
                     (default: all)
@@ -317,6 +318,9 @@ case "$feature" in
   finder-tweaks) finder_tweaks "${1:-status}" ;;
 
   menubar) menubar "${1:-status}" ;;
+  menubar-titles)
+    build build/menubar-titles build/menubar-titles.dylib assets/oxygen-tray/colors
+    exec "$ROOT/build/menubar-titles" "$ROOT" "${1:-status}" "${@:2}" ;;
   menubar-icons)
     case "${1:-status}" in
       watch) menubar_icons_watch ;;
