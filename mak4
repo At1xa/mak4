@@ -26,6 +26,7 @@ Runtime features  (live Dock / Finder / WindowServer; SIP off, no files changed)
   menubar           Menu bar -> Oxygen panel (admin)      on off status refresh dump
   menubar-titles    Experimental in-process menu titles   on off status watch [APP...]
   menubar-preview   Independent menu surface (config/menubar.json) on off status [APP...]
+  menubar-status-preview  Experimental status surfaces   on off status refresh inspect APP...
   menubar-icons     Oxygen status icons in the menu bar   on off status list watch [ICON...]
                     ICON: sound wifi bluetooth battery nowplaying controlcenter keyboard
                     (default: all)
@@ -325,6 +326,11 @@ case "$feature" in
   menubar-preview)
     build build/menubar-bar build/menubar-bar.dylib
     exec "$ROOT/build/menubar-bar" "$ROOT" "${1:-status}" "${@:2}" ;;
+  menubar-status-preview)
+    [[ $# -ge 2 ]] || die 'menubar-status-preview needs a command and an explicit app name (or --pid PID)'
+    case "$1" in on|off|status|refresh|inspect) ;; *) die 'menubar-status-preview takes on, off, status, refresh or inspect';; esac
+    build build/menubar-status build/menubar-status.dylib
+    exec "$ROOT/build/menubar-status" "$ROOT" "$1" "${@:2}" ;;
   menubar-icons)
     case "${1:-status}" in
       watch) menubar_icons_watch ;;

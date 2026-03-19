@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import json
 import os
+import shlex
 import shutil
 import struct
 from pathlib import Path
@@ -63,6 +64,8 @@ def headless(args, log, memory="4G"):
     # Headless sometimes returns zero after a script compilation/execution failure.
     if result.returncode or "ERROR " in text or "DECOMPILATION FAILED:" in text:
         raise RuntimeError("Ghidra failed; inspect " + str(log))
+    if "REPORT: Analysis timed out" in text:
+        raise RuntimeError("Ghidra analysis timed out; saved imports may be used for selective exports: " + str(log))
 
 
 def setup():
@@ -170,6 +173,23 @@ def ask(target, question):
     print(report)
 
 
+def symbols(target, needles):
+    binary = LOCAL / "binaries" / target
+    digest = hashlib.sha256(binary.read_bytes()).hexdigest()
+    project = LOCAL / "projects"
+    if not any((project / (target + suffix)).exists() and
+               (project / (target + suffix)).read_text().strip() == digest
+               for suffix in (".ready", ".imported")):
+        raise RuntimeError("No matching imported project; run analyze first")
+    output = LOCAL / (target + "-symbols.tsv")
+    headless([project, target, "-process", target, "-noanalysis", "-readOnly",
+              "-scriptPath", SCRIPTS, "-postScript", "ListSymbols.java", output,
+              *(needles or ["Menu", "Status"])], LOCAL / (target + "-symbols.log"))
+    if not output.exists() or not output.read_text().strip():
+        raise RuntimeError("No matching symbols; inspect the project manually")
+    print(output)
+
+
 def label(target, needles):
     if target != "AppKit":
         raise RuntimeError("Runtime Objective-C labels currently target AppKit")
@@ -187,9 +207,32 @@ def label(target, needles):
     print("Runtime method encodings and labeled decompilation saved under research/local.")
 
 
+def ui():
+    ghidra = prefix("mak4/research/mak4-ghidra") / "libexec"
+    java = prefix("mak4/research/mak4-java") / "libexec/Contents/Home/bin/java"
+    if not java.exists():
+        raise RuntimeError("Homebrew Java installation is missing")
+    # Match upstream GUI flags while avoiding LaunchSupport's cached system JDK.
+    flags = []
+    for line in (ghidra / "support/launch.properties").read_text().splitlines():
+        if line.startswith(("VMARGS=", "VMARGS_MACOS=")):
+            flags.extend(shlex.split(line.split("=", 1)[1]))
+    if "--enable-native-access=ALL-UNNAMED" not in flags:
+        flags.append("--enable-native-access=ALL-UNNAMED")
+    command = [str(java), *flags, "-Xdock:name=Ghidra",
+               "-Xmx4G", "-cp", str(ghidra / "Ghidra/Framework/Utility/lib/Utility.jar"),
+               "ghidra.Ghidra", "ghidra.GhidraRun"]
+    LOCAL.mkdir(parents=True, exist_ok=True)
+    log = LOCAL / "Ghidra-ui.log"
+    with log.open("a") as output:
+        process = subprocess.Popen(command, cwd=ROOT, stdout=output, stderr=subprocess.STDOUT,
+                                   start_new_session=True)
+    print("Ghidra GUI PID " + str(process.pid) + "; log: " + str(log))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=["setup", "extract", "analyze", "decompile", "label", "ask", "ui"])
+    parser.add_argument("command", choices=["setup", "extract", "analyze", "decompile", "symbols", "label", "ask", "ui"])
     parser.add_argument("target", nargs="?", choices=list(IMAGES)+list(STANDALONE))
     parser.add_argument("arguments", nargs="*")
     parser.add_argument("--analysis-seconds", type=int, default=300)
@@ -199,7 +242,7 @@ def main():
     elif args.command == "extract":
         extract()
     elif args.command == "ui":
-        subprocess.run([str(prefix("mak4/research/mak4-ghidra") / "libexec/ghidraRun")], check=True)
+        ui()
     elif not args.target:
         parser.error("target required")
     elif args.command in ("analyze", "decompile"):
@@ -208,6 +251,8 @@ def main():
         analyze(args.target, args.arguments or ["MenuBar"], args.analysis_seconds, args.command == "decompile")
     elif args.command == "label":
         label(args.target, args.arguments)
+    elif args.command == "symbols":
+        symbols(args.target, args.arguments)
     else:
         if not args.arguments:
             parser.error("ask requires a question")

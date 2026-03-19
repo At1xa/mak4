@@ -391,6 +391,32 @@ mutations, original actions, submenu tracking, accessibility and removal.
 The reproducible Ghidra/OpenCode workflow and the current local project paths
 are documented in [`research/HANDOFF.md`](research/HANDOFF.md).
 
+### Status item surfaces (preview)
+
+```bash
+./mak4 menubar-status-preview inspect ControlCenter
+./mak4 menubar-status-preview on APP
+./mak4 menubar-status-preview refresh APP
+./mak4 menubar-status-preview off APP
+```
+
+Use an explicit running app name or `--pid PID`. This preview moves standard
+AppKit status buttons owned by that app into themed panels using the same JSON
+position and background. It preserves native menu models and button actions,
+centers the original 24-point content inside a 24–96-point panel, and restores
+the original views on `off`. Width changes trigger coalesced layout work; new
+items require `refresh`. There is no idle polling.
+
+Custom views are skipped, including the current Control Center SwiftUI items
+and Caffeine's legacy item. `hosted=0` means no items moved. Cmd-drag reordering
+is currently refused on rehosted buttons. The original top-bar placeholders
+and screen reservation remain, so this is not yet a complete replacement.
+`inspect` reports native view classes without moving them; its bounded JSON
+explicitly reports omitted windows. `make test-menubar-status` checks native
+actions, popup anchors, dynamic widths, tracking teardown and exact restoration.
+`make test-menubar-status-native` verifies live loading and restoration in
+signed ordinary and sandboxed disposable owners.
+
 ## Dock, Finder and menu bar features
 
 These load a small C++ library into the live process and change its layers (or, in

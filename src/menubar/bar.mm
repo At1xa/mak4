@@ -482,21 +482,22 @@ void observe(NSString *name, void (^callback)(NSNotification *)){
 }
 }
 extern "C" const char *mak4_menubar_bar_call(const char *command,const char *path){
-    static std::string reply;
+    static thread_local std::string threadReply;
+    std::string *response=&threadReply; // keep each injector worker's returned pointer independent
     auto action=^{
-        if(!strcmp(command,"restore")){restore();reply="PASS: menu preview removed; native bar unchanged.\n";return;}
+        if(!strcmp(command,"restore")){restore();*response="PASS: menu preview removed; native bar unchanged.\n";return;}
         if(!strcmp(command,"set")){
             using Call=const char *(*)(const char *,const char *);
             Call previous=(Call)dlsym(RTLD_DEFAULT,"mak4_menubar_bar_call");
             NSString *file=[[NSString stringWithUTF8String:path ?: ""] stringByAppendingPathComponent:@"bar.json"];
             NSData *data=[NSData dataWithContentsOfFile:file];NSError *error=nil;
             id parsed=data?[NSJSONSerialization JSONObjectWithData:data options:0 error:&error]:nil;
-            if(![parsed isKindOfClass:NSDictionary.class]){reply="ERROR: missing or invalid bar.json.\n";return;}
+            if(![parsed isKindOfClass:NSDictionary.class]){*response="ERROR: missing or invalid bar.json.\n";return;}
             for(NSString *key in @[@"height",@"fontSize",@"x",@"y",@"width"])
-                if(parsed[key] && (![parsed[key] isKindOfClass:NSNumber.class] || !std::isfinite([parsed[key] doubleValue]))){reply="ERROR: invalid bar geometry.\n";return;}
+                if(parsed[key] && (![parsed[key] isKindOfClass:NSNumber.class] || !std::isfinite([parsed[key] doubleValue]))){*response="ERROR: invalid bar geometry.\n";return;}
             if((parsed[@"edge"] && ![@[@"top",@"bottom",@"floating"] containsObject:parsed[@"edge"]]) ||
-               (parsed[@"font"] && ![parsed[@"font"] isKindOfClass:NSString.class])){reply="ERROR: invalid edge or font.\n";return;}
-            if(parsed[@"appleMenu"] && ![parsed[@"appleMenu"] isKindOfClass:NSNumber.class]){reply="ERROR: invalid Apple menu setting.\n";return;}
+               (parsed[@"font"] && ![parsed[@"font"] isKindOfClass:NSString.class])){*response="ERROR: invalid edge or font.\n";return;}
+            if(parsed[@"appleMenu"] && ![parsed[@"appleMenu"] isKindOfClass:NSNumber.class]){*response="ERROR: invalid Apple menu setting.\n";return;}
             // Retire whichever build is live through the shared slot; dlsym only finds the first
             // loaded image, which still covers builds that predate the slot.
             void (^live)(void)=objc_getAssociatedObject(NSApp,retireKey());
@@ -512,12 +513,12 @@ extern "C" const char *mak4_menubar_bar_call(const char *command,const char *pat
             layout();
         }
         if(!strcmp(command,"verify") || !strcmp(command,"set")){
-            reply=(installed?"PASS: ":"ERROR: ")+std::string("menu preview ")+(installed?"on":"off")+", panels="+std::to_string(panels.count)+
+            *response=(installed?"PASS: ":"ERROR: ")+std::string("menu preview ")+(installed?"on":"off")+", panels="+std::to_string(panels.count)+
                 ", rebuilds="+std::to_string(rebuilds)+", lines="+std::to_string(lines)+", draws="+std::to_string(draws)+", observers="+std::to_string(observing)+
                 ", mouseEvents="+std::to_string(nativeMenuEvents::mouseEvents)+", keyEvents="+std::to_string(nativeMenuEvents::keyEvents)+
                 ", appleItems="+std::to_string(appleItem.submenu.numberOfItems)+".\n";
-        }else reply="ERROR: unknown menu preview command.\n";
+        }else *response="ERROR: unknown menu preview command.\n";
     };
     if(NSThread.isMainThread)action();else dispatch_sync(dispatch_get_main_queue(),action);
-    return reply.c_str();
+    return response->c_str();
 }

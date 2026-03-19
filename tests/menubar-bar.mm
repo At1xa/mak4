@@ -119,6 +119,21 @@ int main(int argc,char **argv){@autoreleasepool{try{
     NSApp.mainMenu=main;
     void *image=dlopen(argv[1],RTLD_NOW|RTLD_GLOBAL);require(image,dlerror());
     Call call=(Call)dlsym(image,"mak4_menubar_bar_call");require(call,"entry missing");
+    // One worker keeps its response while another command is delivered on the main queue.
+    dispatch_group_t workers=dispatch_group_create();
+    dispatch_semaphore_t ready=dispatch_semaphore_create(0),release=dispatch_semaphore_create(0);
+    __block bool stable=false;
+    dispatch_group_async(workers,dispatch_get_global_queue(QOS_CLASS_DEFAULT,0),^{@autoreleasepool{
+        const char *reply=call("verify","");std::string expected(reply);
+        dispatch_semaphore_signal(ready);dispatch_semaphore_wait(release,DISPATCH_TIME_FOREVER);
+        stable=std::string(reply)==expected;
+    }});
+    dispatch_group_async(workers,dispatch_get_global_queue(QOS_CLASS_DEFAULT,0),^{@autoreleasepool{
+        dispatch_semaphore_wait(ready,DISPATCH_TIME_FOREVER);
+        call("unknown","");dispatch_semaphore_signal(release);
+    }});
+    pumpUntil(^{return dispatch_group_wait(workers,DISPATCH_TIME_NOW)==0;});
+    require(stable,"another caller invalidated the response pointer");
     NSString *directory=[NSTemporaryDirectory() stringByAppendingPathComponent:NSUUID.UUID.UUIDString];
     [NSFileManager.defaultManager createDirectoryAtPath:directory withIntermediateDirectories:YES attributes:nil error:nil];
     auto setWith=[&](Call entry,NSDictionary *configuration){

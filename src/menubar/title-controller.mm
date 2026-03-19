@@ -23,7 +23,11 @@ static constexpr const char *runtimeName=MAK4_MENU_RUNTIME;
 static std::string library, extension, style, stateDirectory;
 static dispatch_queue_t workQueue;
 static bool eligible(NSRunningApplication *app) {
-    return !app.terminated && app.processIdentifier != getpid() && app.activationPolicy == NSApplicationActivationPolicyRegular;
+    bool policy=app.activationPolicy==NSApplicationActivationPolicyRegular;
+#ifdef MAK4_MENU_INCLUDE_ACCESSORY
+    policy=policy || app.activationPolicy==NSApplicationActivationPolicyAccessory;
+#endif
+    return !app.terminated && app.processIdentifier != getpid() && policy;
 }
 static bool apply(pid_t pid, const char *name, const std::string &command) {
     try {
@@ -33,7 +37,7 @@ static bool apply(pid_t pid, const char *name, const std::string &command) {
         auto birth=std::to_string(identity.pbi_start_tvsec)+"."+std::to_string(identity.pbi_start_tvusec);
         auto record=stateDirectory+"/"+std::to_string(pid)+".loaded";
         auto selected=library;
-        if (command != "set") {
+        if (command != "set" && command != "inspect") {
             std::ifstream input(record);
             std::string recordedBirth, recordedPath;
             if (std::getline(input,recordedBirth) && std::getline(input,recordedPath) && recordedBirth == birth &&
@@ -43,7 +47,7 @@ static bool apply(pid_t pid, const char *name, const std::string &command) {
         }
         // The worker uses RTLD_NOLOAD for off/status, so those never inject a new
         // library just to report that an app still uses stock rendering.
-        auto reply = injection::run(pid, selected, command, command == "set" ? style : "", command == "set" ? extension : "", "", MAK4_MENU_ENTRY);
+        auto reply = injection::run(pid, selected, command, command == "set" ? style : "", command == "set" || command=="inspect" ? extension : "", "", MAK4_MENU_ENTRY, command=="refresh");
         bool success=reply.rfind("PASS:", 0) == 0;
         if (success && (command == "set" || command == "verify")) {
             auto temporary=record+"."+std::to_string(getpid())+".tmp";
@@ -79,10 +83,22 @@ static bool apply(pid_t pid, const char *name, const std::string &command) {
 }
 @end
 int main(int argc,char **argv) { @autoreleasepool {
-    if(argc<3) { fprintf(stderr,"usage: %s ROOT on|off|status|watch [--pid PID | APP...]\n",runtimeName); return 2; }
+    if(argc<3) {
+#ifdef MAK4_MENU_SUPPORT_REFRESH
+        fprintf(stderr,"usage: %s ROOT on|off|status|refresh|inspect (--pid PID | APP...)\n",runtimeName);
+#else
+        fprintf(stderr,"usage: %s ROOT on|off|status|watch [--pid PID | APP...]\n",runtimeName);
+#endif
+        return 2;
+    }
     try {
         std::string verb=argv[2];
-        if(verb!="on" && verb!="off" && verb!="status" && verb!="watch") throw std::runtime_error("unknown command");
+        bool supported=verb=="on" || verb=="off" || verb=="status" || verb=="watch";
+#ifdef MAK4_MENU_SUPPORT_REFRESH
+        supported=verb=="on" || verb=="off" || verb=="status" || verb=="refresh" || verb=="inspect";
+        if(argc<4)throw std::runtime_error("an explicit status owner is required");
+#endif
+        if(!supported) throw std::runtime_error("unknown command");
         std::string state=std::string(NSTemporaryDirectory().UTF8String)+"mak4/"+MAK4_MENU_STATE;
         stateDirectory=state;
         fs::create_directories(state);
@@ -93,14 +109,16 @@ int main(int argc,char **argv) { @autoreleasepool {
         char hex[65]; for(unsigned i=0;i<sizeof digest;i++) snprintf(hex+i*2,3,"%02x",digest[i]);
         library=state+"/"+runtimeName+"-"+hex+".dylib";
         if(!fs::exists(library)) fs::copy_file(source,library);
-        if(verb=="on" || verb=="watch") {
-            style=state;
-            fs::copy_file(std::string(argv[1])+MAK4_MENU_STYLE,state+"/"+MAK4_MENU_STYLE_FILE,fs::copy_options::overwrite_existing);
+        if(verb=="on" || verb=="watch" || verb=="inspect") {
+            if(verb!="inspect"){
+                style=state;
+                fs::copy_file(std::string(argv[1])+MAK4_MENU_STYLE,state+"/"+MAK4_MENU_STYLE_FILE,fs::copy_options::overwrite_existing);
+            }
             char *token=sandbox_extension_issue_file("com.apple.app-sandbox.read",state.c_str(),0);
             if(!token) throw std::runtime_error("cannot issue sandbox read extension");
             extension=token; free(token);
         }
-        std::string command=verb=="on"?"set":verb=="off"?"restore":"verify";
+        std::string command=verb=="on"?"set":verb=="off"?"restore":verb=="refresh"?"refresh":verb=="inspect"?"inspect":"verify";
         if(verb=="watch") {
             if(argc!=3) throw std::runtime_error("watch observes all regular GUI app launches; no app arguments");
             workQueue=dispatch_queue_create("org.mak4.menu-titles",dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL,QOS_CLASS_UTILITY,0));

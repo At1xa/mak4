@@ -171,6 +171,15 @@ build/menubar-bar: src/menubar/title-controller.mm src/inject/main.cpp src/injec
 	$(CXX) -arch arm64e $(CXXFLAGS) -fobjc-arc -DMAK4_INJECT_LIBRARY -DMAK4_MENU_RUNTIME='"menubar-bar"' -DMAK4_MENU_ENTRY='"mak4_menubar_bar_call"' -DMAK4_MENU_STATE='"menu-bar"' -DMAK4_MENU_STYLE='"/config/menubar.json"' -DMAK4_MENU_STYLE_FILE='"bar.json"' src/menubar/title-controller.mm src/inject/main.cpp src/inject/bootstrap.S -framework AppKit -o $@
 	codesign --force --sign - --entitlements src/inject/entitlements.plist $@
 
+build/menubar-status.dylib: src/menubar/status.mm
+	@mkdir -p build
+	$(CXX) $(DYLIB) -fobjc-arc -DMAK4_STATUS_CLASS=MAK4StatusView_$$(shasum -a 256 $< | cut -c1-16) $< -framework AppKit -o $@
+
+build/menubar-status: src/menubar/title-controller.mm src/inject/main.cpp src/inject/bootstrap.S src/inject/api.hpp src/inject/entitlements.plist
+	@mkdir -p build
+	$(CXX) -arch arm64e $(CXXFLAGS) -fobjc-arc -DMAK4_INJECT_LIBRARY -DMAK4_MENU_INCLUDE_ACCESSORY -DMAK4_MENU_SUPPORT_REFRESH -DMAK4_MENU_RUNTIME='"menubar-status"' -DMAK4_MENU_ENTRY='"mak4_menubar_status_call"' -DMAK4_MENU_STATE='"menu-status"' -DMAK4_MENU_STYLE='"/config/menubar.json"' -DMAK4_MENU_STYLE_FILE='"bar.json"' src/menubar/title-controller.mm src/inject/main.cpp src/inject/bootstrap.S -framework AppKit -o $@
+	codesign --force --sign - --entitlements src/inject/entitlements.plist $@
+
 build/menubar-bar-test: tests/menubar-bar.mm
 	@mkdir -p build
 	$(CXX) -arch arm64e $(CXXFLAGS) -fobjc-arc $< -framework AppKit -o $@
@@ -202,6 +211,27 @@ build/menubar-events-test: tests/menubar-events.mm src/menubar/native-events.hpp
 .PHONY: test-menubar-events
 test-menubar-events: build/menubar-events-test
 	./build/menubar-events-test
+
+build/menubar-status-test: tests/menubar-status.mm
+	@mkdir -p build
+	$(CXX) -arch arm64e $(CXXFLAGS) -fobjc-arc $< -framework AppKit -o $@
+
+.PHONY: test-menubar-status
+build/menubar-status-test.dylib: src/menubar/status.mm
+	@mkdir -p build
+	$(CXX) $(DYLIB) -fobjc-arc -DMAK4_STATUS_CLASS=MAK4StatusTest_$$(shasum -a 256 $< | cut -c1-16) $< -framework AppKit -o $@
+
+# A second build with its own class names, as after an update while one is still loaded.
+build/menubar-status-second.dylib: src/menubar/status.mm
+	@mkdir -p build
+	$(CXX) $(DYLIB) -fobjc-arc -DMAK4_STATUS_CLASS=MAK4StatusSecond_$$(shasum -a 256 $< | cut -c1-16) $< -framework AppKit -o $@
+
+test-menubar-status: build/menubar-status.dylib build/menubar-status build/menubar-status-test build/menubar-status-test.dylib build/menubar-status-second.dylib
+	./build/menubar-status-test "$(CURDIR)/build/menubar-status-test.dylib" "$(CURDIR)/build/menubar-status-second.dylib"
+
+.PHONY: test-menubar-status-native
+test-menubar-status-native: build/menubar-status.dylib build/menubar-status
+	python3 tests/menubar-status-native.py
 
 build/menubar-titles-test: tests/menubar-titles.mm
 	@mkdir -p build

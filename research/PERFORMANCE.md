@@ -16,6 +16,19 @@ This establishes the title renderer's drawing result. The complete replacement
 still needs status behavior, reservation and whole input/display/resource gates;
 the preview is not promoted on this microbenchmark alone.
 
+The status preview adds no idle timer. Its disposable real-AppKit test verifies
+unchanged layout counts while idle and coalesced width updates (one layout in
+the recorded run), plus stale-work rejection after reapply. It still performs
+one batched WindowServer geometry query for visible items per layout event.
+Self-generated frame notifications do not schedule a second pass. Owner discovery is
+explicit, and custom system/third-party views are skipped. These checks are
+lifecycle/resource safeguards, not a stock-versus-replacement CPU/GPU or input
+latency benchmark. Whole-bar performance parity remains unproven.
+Signed ordinary and sandboxed disposable status owners also passed native
+injection, unchanged idle layout counts and restoration. Results are in
+`menubar-status-native.json`; lifecycle evidence is in
+`evidence/menu-replacement/status-preview.log`.
+
 The older named-app/LLDB button loader, sandbox-token helper and Finder button
 launch-time load have been removed. A one-time release of previously named
 runtimes remains for upgrades. The native runtime releases an older button hook
