@@ -25,6 +25,7 @@ Runtime features  (live Dock / Finder / WindowServer; SIP off, no files changed)
                     no .DS_Store on network and USB (relaunches Finder)
   menubar           Menu bar -> Oxygen panel (admin)      on off status refresh dump
   menubar-titles    Experimental in-process menu titles   on off status watch [APP...]
+  menubar-preview   Independent menu surface (config/menubar.json) on off status [APP...]
   menubar-icons     Oxygen status icons in the menu bar   on off status list watch [ICON...]
                     ICON: sound wifi bluetooth battery nowplaying controlcenter keyboard
                     (default: all)
@@ -321,6 +322,9 @@ case "$feature" in
   menubar-titles)
     build build/menubar-titles build/menubar-titles.dylib assets/oxygen-tray/colors
     exec "$ROOT/build/menubar-titles" "$ROOT" "${1:-status}" "${@:2}" ;;
+  menubar-preview)
+    build build/menubar-bar build/menubar-bar.dylib
+    exec "$ROOT/build/menubar-bar" "$ROOT" "${1:-status}" "${@:2}" ;;
   menubar-icons)
     case "${1:-status}" in
       watch) menubar_icons_watch ;;

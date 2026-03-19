@@ -12,6 +12,14 @@
 #include <vector>
 extern "C" char *sandbox_extension_issue_file(const char *, const char *, unsigned);
 namespace fs = std::filesystem;
+#ifndef MAK4_MENU_RUNTIME
+#define MAK4_MENU_RUNTIME "menubar-titles"
+#define MAK4_MENU_ENTRY "mak4_menubar_titles_call"
+#define MAK4_MENU_STATE "menu-titles"
+#define MAK4_MENU_STYLE "/assets/oxygen-tray/colors"
+#define MAK4_MENU_STYLE_FILE "colors"
+#endif
+static constexpr const char *runtimeName=MAK4_MENU_RUNTIME;
 static std::string library, extension, style, stateDirectory;
 static dispatch_queue_t workQueue;
 static bool eligible(NSRunningApplication *app) {
@@ -30,12 +38,12 @@ static bool apply(pid_t pid, const char *name, const std::string &command) {
             std::string recordedBirth, recordedPath;
             if (std::getline(input,recordedBirth) && std::getline(input,recordedPath) && recordedBirth == birth &&
                 fs::path(recordedPath).parent_path() == fs::path(stateDirectory) &&
-                fs::path(recordedPath).filename().string().rfind("menubar-titles-",0) == 0 && fs::is_regular_file(recordedPath))
+                fs::path(recordedPath).filename().string().rfind(std::string(runtimeName)+"-",0) == 0 && fs::is_regular_file(recordedPath))
                 selected=recordedPath;
         }
         // The worker uses RTLD_NOLOAD for off/status, so those never inject a new
         // library just to report that an app still uses stock rendering.
-        auto reply = injection::run(pid, selected, command, command == "set" ? style : "", command == "set" ? extension : "", "", "mak4_menubar_titles_call");
+        auto reply = injection::run(pid, selected, command, command == "set" ? style : "", command == "set" ? extension : "", "", MAK4_MENU_ENTRY);
         bool success=reply.rfind("PASS:", 0) == 0;
         if (success && (command == "set" || command == "verify")) {
             auto temporary=record+"."+std::to_string(getpid())+".tmp";
@@ -71,23 +79,23 @@ static bool apply(pid_t pid, const char *name, const std::string &command) {
 }
 @end
 int main(int argc,char **argv) { @autoreleasepool {
-    if(argc<3) { fputs("usage: menubar-titles ROOT on|off|status|watch [--pid PID | APP...]\n",stderr); return 2; }
+    if(argc<3) { fprintf(stderr,"usage: %s ROOT on|off|status|watch [--pid PID | APP...]\n",runtimeName); return 2; }
     try {
         std::string verb=argv[2];
         if(verb!="on" && verb!="off" && verb!="status" && verb!="watch") throw std::runtime_error("unknown command");
-        std::string state=std::string(NSTemporaryDirectory().UTF8String)+"mak4/menu-titles";
+        std::string state=std::string(NSTemporaryDirectory().UTF8String)+"mak4/"+MAK4_MENU_STATE;
         stateDirectory=state;
         fs::create_directories(state);
-        std::string source=std::string(argv[1])+"/build/menubar-titles.dylib";
+        std::string source=std::string(argv[1])+"/build/"+runtimeName+".dylib";
         NSData *data=[NSData dataWithContentsOfFile:[NSString stringWithUTF8String:source.c_str()]];
-        if(!data) throw std::runtime_error("menubar-titles.dylib is missing; run make");
+        if(!data) throw std::runtime_error(std::string(runtimeName)+".dylib is missing; run make");
         unsigned char digest[CC_SHA256_DIGEST_LENGTH]; CC_SHA256(data.bytes,(CC_LONG)data.length,digest);
         char hex[65]; for(unsigned i=0;i<sizeof digest;i++) snprintf(hex+i*2,3,"%02x",digest[i]);
-        library=state+"/menubar-titles-"+hex+".dylib";
+        library=state+"/"+runtimeName+"-"+hex+".dylib";
         if(!fs::exists(library)) fs::copy_file(source,library);
         if(verb=="on" || verb=="watch") {
             style=state;
-            fs::copy_file(std::string(argv[1])+"/assets/oxygen-tray/colors",state+"/colors",fs::copy_options::overwrite_existing);
+            fs::copy_file(std::string(argv[1])+MAK4_MENU_STYLE,state+"/"+MAK4_MENU_STYLE_FILE,fs::copy_options::overwrite_existing);
             char *token=sandbox_extension_issue_file("com.apple.app-sandbox.read",state.c_str(),0);
             if(!token) throw std::runtime_error("cannot issue sandbox read extension");
             extension=token; free(token);
@@ -116,5 +124,5 @@ int main(int argc,char **argv) { @autoreleasepool {
         }
         if(!count) throw std::runtime_error("no matching menu owners");
         printf("%u apps checked, %u unavailable.\n",count,failed); return failed?1:0;
-    } catch(const std::exception &error) { fprintf(stderr,"menubar-titles: %s\n",error.what()); return 1; }
+    } catch(const std::exception &error) { fprintf(stderr,"%s: %s\n",runtimeName,error.what()); return 1; }
 } }

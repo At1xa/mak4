@@ -14,3 +14,6 @@ assets/oxygen/
 assets/oxygen-panel/
 assets/oxygen-buttons/
 assets/oxygen-tray/
+
+# Local reverse-engineering tools, projects and Apple binaries.
+research/local/

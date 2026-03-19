@@ -161,6 +161,48 @@ build/menubar-titles: src/menubar/title-controller.mm src/inject/main.cpp src/in
 	$(CXX) -arch arm64e $(CXXFLAGS) -fobjc-arc -DMAK4_INJECT_LIBRARY src/menubar/title-controller.mm src/inject/main.cpp src/inject/bootstrap.S -framework AppKit -o $@
 	codesign --force --sign - --entitlements src/inject/entitlements.plist $@
 
+# Separate, configurable surface; opt-in preview until geometry/status parity is verified.
+build/menubar-bar.dylib: src/menubar/bar.mm src/menubar/native-events.hpp
+	@mkdir -p build
+	$(CXX) $(DYLIB) -fobjc-arc -DMAK4_BAR_VIEW=MAK4BarView_$$(shasum -a 256 $^ | shasum -a 256 | cut -c1-16) $< -framework AppKit -framework CoreText -o $@
+
+build/menubar-bar: src/menubar/title-controller.mm src/inject/main.cpp src/inject/bootstrap.S src/inject/api.hpp src/inject/entitlements.plist
+	@mkdir -p build
+	$(CXX) -arch arm64e $(CXXFLAGS) -fobjc-arc -DMAK4_INJECT_LIBRARY -DMAK4_MENU_RUNTIME='"menubar-bar"' -DMAK4_MENU_ENTRY='"mak4_menubar_bar_call"' -DMAK4_MENU_STATE='"menu-bar"' -DMAK4_MENU_STYLE='"/config/menubar.json"' -DMAK4_MENU_STYLE_FILE='"bar.json"' src/menubar/title-controller.mm src/inject/main.cpp src/inject/bootstrap.S -framework AppKit -o $@
+	codesign --force --sign - --entitlements src/inject/entitlements.plist $@
+
+build/menubar-bar-test: tests/menubar-bar.mm
+	@mkdir -p build
+	$(CXX) -arch arm64e $(CXXFLAGS) -fobjc-arc $< -framework AppKit -o $@
+
+.PHONY: test-menubar-bar
+test-menubar-bar: build/menubar-bar.dylib build/menubar-bar build/menubar-bar-test
+	./build/menubar-bar-test "$(CURDIR)/build/menubar-bar.dylib"
+
+build/menubar-geometry: tests/menubar-geometry.mm
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) -fobjc-arc $< -framework AppKit -o $@
+
+build/status-probe: research/tools/status-probe.mm
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) -fobjc-arc $< -framework AppKit -o $@
+
+build/objc-symbols: research/tools/objc-symbols.mm
+	@mkdir -p build
+	$(CXX) -arch arm64e $(CXXFLAGS) -fobjc-arc $< -framework AppKit -o $@
+
+build/menu-event-probe: research/tools/menu-event-probe.mm
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) -fobjc-arc $< -framework AppKit -o $@
+
+build/menubar-events-test: tests/menubar-events.mm src/menubar/native-events.hpp
+	@mkdir -p build
+	$(CXX) -arch arm64e $(CXXFLAGS) -fobjc-arc $< -framework AppKit -o $@
+
+.PHONY: test-menubar-events
+test-menubar-events: build/menubar-events-test
+	./build/menubar-events-test
+
 build/menubar-titles-test: tests/menubar-titles.mm
 	@mkdir -p build
 	$(CXX) -arch arm64e $(CXXFLAGS) -fobjc-arc $< -framework AppKit -o $@

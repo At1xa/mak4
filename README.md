@@ -363,6 +363,34 @@ counts and restoring across runtime rebuilds in disposable apps.
 CoreAnimation layers. Measurements and their limits are in
 [`research/PERFORMANCE.md`](research/PERFORMANCE.md).
 
+### Independent menu surface (preview)
+
+```bash
+./mak4 menubar-preview on Finder
+./mak4 menubar-preview status Finder
+./mak4 menubar-preview off Finder
+```
+
+Activate Finder to see the preview. Edit `config/menubar.json`, then apply again
+to change its height, font, colors or position. `edge` accepts `top`, `bottom`
+or `floating`; floating placement uses `x`, `y` and `width`, in points measured
+from each screen's bottom left corner. Height is bounded to 18–96 points.
+The default is a 32-point bar at the bottom of each display.
+`appleMenu` includes AppKit's real system menu in the surface.
+
+This is a separate panel with cached CoreText lines, event-driven menu updates
+and direct access to the app's original menu models and actions. The shared
+native controller handles loading, sandbox extensions and restoring across
+builds. It keeps the native bar available while the replacement is developed.
+Native mouse and arrow-key events switch root menus without polling; standard
+accessibility press/cancel also work. Status items, native screen reservation
+and complete performance parity remain unfinished. It is outside the
+standard runtime feature set. `make test-menubar-bar` exercises layout, menu
+mutations, original actions, submenu tracking, accessibility and removal.
+
+The reproducible Ghidra/OpenCode workflow and the current local project paths
+are documented in [`research/HANDOFF.md`](research/HANDOFF.md).
+
 ## Dock, Finder and menu bar features
 
 These load a small C++ library into the live process and change its layers (or, in

@@ -1,5 +1,21 @@
 # Native runtime cleanup and performance (2026-10-11)
 
+## Menu surface follow-up (2026-10-12)
+
+The independent preview caches one CoreText model shared across all displays,
+coalesces menu mutations, redraws only changed hover regions, and detaches its
+observers on restore. Native tracking hooks exist only during its popup session;
+mouse/arrow navigation needs no polling timer, global event tap or AX IPC.
+
+The existing title-only gate passed again with research analysis processes
+stopped: native 18.160 ms, mak4 16.024 ms median for 10,000 warm draws over seven
+rounds. Raw results are `menubar-titles-benchmark-2026-10-12.json`. Native app
+loading, sandbox extensions, unchanged idle drawing and exact restoration passed.
+
+This establishes the title renderer's drawing result. The complete replacement
+still needs status behavior, reservation and whole input/display/resource gates;
+the preview is not promoted on this microbenchmark alone.
+
 The older named-app/LLDB button loader, sandbox-token helper and Finder button
 launch-time load have been removed. A one-time release of previously named
 runtimes remains for upgrades. The native runtime releases an older button hook
