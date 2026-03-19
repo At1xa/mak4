@@ -28,6 +28,11 @@ Signed ordinary and sandboxed disposable status owners also passed native
 injection, unchanged idle layout counts and restoration. Results are in
 `menubar-status-native.json`; lifecycle evidence is in
 `evidence/menu-replacement/status-preview.log`.
+Native injector worker-exit checking now retains a thread right through the
+check, avoiding recycled borrowed port names, and releases it afterward. A
+64-load disposable-child stress check plus signed ordinary/sandboxed owner
+integrations pass. This is a resource-lifecycle fix; no end-to-end latency
+improvement is claimed from those tests.
 
 The older named-app/LLDB button loader, sandbox-token helper and Finder button
 launch-time load have been removed. A one-time release of previously named

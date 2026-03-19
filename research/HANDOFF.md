@@ -3,7 +3,8 @@
 Work lives on `menubar-replacement`. Main already has the KDE cleanup in
 `bf416d3`; the title renderer and event-driven background are in `996ac65`.
 The configurable menu surface and reverse-engineering workflow are committed
-in `3f89c6a`. The subsequent status-surface implementation is on the same branch.
+in `3f89c6a`. The status-surface implementation and native integration tests are
+in `a93f6bd`; subsequent live-labeling/injector fixes are on the same branch.
 This pass adds a separate configurable menu surface and a native open-source
 Ghidra/OpenCode workflow. Do not describe the complete replacement as finished.
 
@@ -29,6 +30,8 @@ research/tools/reverse label AppKit NSMenuTrackingSession MenuBarImpl StatusItem
 research/tools/reverse analyze HIToolbox MenuBar
 research/tools/reverse symbols ControlCenter StatusItem Popover
 research/tools/reverse decompile ControlCenter StatusItem popoverWillShow
+# Substitute the running ControlCenter PID; runtime labeling never chooses an owner implicitly.
+research/tools/reverse label ControlCenter StatusItem --pid PID
 research/tools/reverse ask SkyLight 'Explain menu visibility, geometry and screen reservation; identify exact arguments and reversible experiments.'
 research/tools/reverse ui
 ```
@@ -57,6 +60,7 @@ Apple frameworks and Ghidra projects remain ignored under `research/local`:
 | AppKit / HIToolbox projects | `research/local/projects/{AppKit,HIToolbox}.gpr` |
 | Control Center partial project | `research/local/projects/ControlCenter.gpr` and `ControlCenter.rep/` |
 | Control Center status/popover symbols | `research/local/ControlCenter-symbols.tsv` |
+| Live Control Center method encodings | `research/local/ControlCenter-runtime-methods.tsv` |
 | Runtime method encodings | `research/local/AppKit-runtime-methods.tsv` |
 | Script context project | `research/local/projects/cache-export.gpr` |
 | Selected function C, addresses, callers | `research/local/decompiled/SkyLight/` |
@@ -89,11 +93,44 @@ Control Center was imported and selected status-item methods exported, including
 `_startStatusItemDrag:` and `windowDidResize:`. Ghidra's Objective-C analyzer
 reported an unsupported `b` encoding; the project is recorded as imported,
 not ready. Selective read-only exports can use it. These Swift/Objective-C
-bridges have unresolved inferred signatures (for example the event argument
-was inferred as a bool); do not call them from that inferred C prototype.
+bridges initially had unresolved inferred signatures; do not call methods from
+inferred C prototypes alone.
 `reverse symbols` searches a matching imported project without modifying it,
 exporting addresses, symbol kinds and names before choosing decompilation queries.
 The wrapper rejects explicit analysis-timeout reports even if headless exits zero.
+
+Live labeling now also supports Control Center with an explicit `--pid`.
+The native research exporter reads class/method metadata and implementation
+addresses without touching instances, moving views or installing hooks. It
+matches the loaded image UUID to the Apple-silicon slice of the extracted
+universal binary, strips IMP authentication and subtracts the image slide before
+importing labels/basic prototypes. Symbol-only Ghidra names can differ from
+runtime names: the status view is actually `ControlCenterApp.StatusItem`.
+The verified `StatusItem` query imported 11 method labels/prototypes. In
+particular `_startStatusItemDrag:` is **BOOL**, encoding `v20@0:8B16`, rather
+than an event object; `windowDidResize:` is an object, `v24@0:8@16`. This is why
+private method names alone are insufficient to choose argument types.
+Results and diagnostics are in `research/local/ControlCenter-labels.log`.
+One initial research request could not confirm worker exit and retained its
+mappings; the subsequent labeled export passed. No runtime hooks were installed.
+The exporter refuses oversized responses rather than truncating method records;
+use narrower class filters when needed. It builds hashed local research tools
+under `research/local/tools`, using the same injector and scoped read extension.
+The default filter uses the verified runtime name `ControlCenterApp.StatusItem`;
+the broader `StatusItem` query also includes clock/delegate classes.
+
+The earlier intermittent worker-exit warnings led to an injector fix: the remote
+worker now acquires its own `mach_thread_self` right instead of recording
+`pthread_mach_thread_np`'s borrowed port name. The owned right prevents that name
+from recycling before the controller checks termination, and is released after
+the check. `MIG_SERVER_DIED` during the exit RPC is handled as server death, with
+the same completed-request prerequisite. `test-inject` now exercises 64 rapid
+loads into a disposable child; that stress check and signed sandboxed/ordinary
+title/status owner integrations pass. Both default and broad live Control Center
+label exports pass with the fixed injector. Old retained mappings from failed
+requests are not reclaimed speculatively; they disappear when that owner exits.
+The original borrowed-port accessor is visible in Apple's
+[libpthread source](https://github.com/apple-oss-distributions/libpthread/blob/main/src/pthread.c).
 
 `research/local/menu-event-probe.json` confirms native
 `NSMenuTrackingSession` mouse and key handlers receive app-local posted events
