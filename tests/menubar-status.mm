@@ -289,6 +289,16 @@ int main(int argc,char **argv){@autoreleasepool{
         unsigned long before=counter(call,"layouts");settle();
         require(counter(call,"layouts")-before<=1,"stale installation ran a layout pass");
     });
+    check("a narrow floating surface keeps a fitting status group inside its bounds",[&]{
+        CGFloat width=menuNative.root.frame.size.width+actionNative.root.frame.size.width+10;
+        writeConfig(directory,@{@"edge":@"floating",@"height":@40,@"x":@100,@"y":@200,@"width":@(width)});
+        call("set",directory.UTF8String);
+        for(NSStatusItem *item in @[menuItem,actionItem]){
+            NSWindow *host=item.button.window;NSScreen *screen=host.screen ?: NSScreen.mainScreen;
+            require(NSMinX(host.frame)>=NSMinX(screen.frame)+100-0.5,"native inset pushed the group outside the floating bar");
+            require(NSMaxX(host.frame)<=NSMinX(screen.frame)+100+width+0.5,"item extends beyond the floating bar");
+        }
+    });
     check("a nested popup leaves the outer menu cancellable",[&]{
         StatusAction *innerTarget=[StatusAction new];
         NSStatusItem *inner=[NSStatusBar.systemStatusBar statusItemWithLength:36];inner.button.title=@"In";

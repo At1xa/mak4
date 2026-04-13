@@ -413,6 +413,11 @@ void layout(){
         auto &list=group.second;
         std::stable_sort(list.begin(),list.end(),[](MAK4_STATUS_ENTRY *a,MAK4_STATUS_ENTRY *b){return NSMaxX(a->native)>NSMaxX(b->native);});
         CGFloat inset=NSIsEmptyRect(list.front()->native)?0:std::max(0.0,(double)(NSMaxX(screen.frame)-NSMaxX(list.front()->native)));
+        // A narrow floating surface may not have room for the native bar's empty
+        // slots. Preserve the inset only while this owner's items still fit.
+        CGFloat occupied=0;
+        for(MAK4_STATUS_ENTRY *entry:list)occupied+=entry->root.frame.size.width;
+        inset=std::min(inset,std::max(0.0,(double)(bar.size.width-occupied)));
         CGFloat x=NSMaxX(bar)-inset;
         for(MAK4_STATUS_ENTRY *entry:list){
             NSView *root=entry->root;NSSize size=root.frame.size;x-=size.width;
