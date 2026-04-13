@@ -1,5 +1,29 @@
 # Native runtime cleanup and performance (2026-10-11)
 
+## Signal and surface follow-up (2026-10-17)
+
+Wi-Fi signal handoff now schedules one main-queue drain for a pending burst and
+uses its newest report. It avoids the former stale middle-state result when
+reports return to the displayed level before the queue runs. Unchanged icons
+still skip image updates. No polling timer was added. Session/interface
+invalidation and power-state precedence are tested, including concurrent
+delivery with ThreadSanitizer. This proves queue correctness, not RF-to-screen
+latency: zero actual quality callbacks were observed in the live capture.
+The tracker now also wraps the native delegate's existing UI-state and scan-result
+callbacks, forwarding first and coalescing fresh RSSI reads. Exact runtime ABI
+checks and restoration tests pass, including ThreadSanitizer and a callback
+already in flight during restart. Both hooks passed the live encoding checks.
+No extra scan, polling timer or private UI proxy client was added. End-to-end
+signal latency and CPU impact remain unmeasured.
+
+Narrow floating status surfaces clamp the native right inset to the remaining
+width after fitting the hosted owner group. Lifecycle tests (21 checks), icon
+overlay migration and signed ordinary/sandboxed owner loading pass. The
+disposable SwiftUI probe also retains model updates and anchored popovers
+through movement/restoration. These are functional checks; no new native versus
+replacement performance benchmark was performed. Ghidra/REA analysis costs are
+development-only and do not run in the menu-bar rendering path.
+
 ## Menu surface follow-up (2026-10-12)
 
 The independent preview caches one CoreText model shared across all displays,

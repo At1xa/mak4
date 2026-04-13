@@ -308,8 +308,14 @@ property listeners (default output, volume, mute), powerd's notify(3) keys (perc
 power source), a private CoreWLAN client (power, link, signal), IOBluetooth power and
 connection notifications, and MediaRemote's playing notification. Nothing polls. An
 event costs a property read and a compare; a layer is touched only when the icon
-actually changes (a Wi-Fi signal change only leaves CoreWLAN's queue when it crosses a
-quarter). macOS's own work for a replaced icon is switched off rather than drawn
+actually changes. Wi-Fi reports coalesce into the newest pending level before a
+main-thread drain, including bursts that return to the displayed level. `list`
+reports the last direct RSSI read, callback count and monitoring errors; a zero
+callback count does not establish live signal tracking. On supported Control
+Center builds, verified native UI-state and scan-result callbacks also trigger
+coalesced reads; their original behavior is forwarded and restored on off.
+`make test-menubar-wifi-native` checks that lifecycle without touching live apps.
+macOS's own work for a replaced icon is switched off rather than drawn
 over. ControlCenter's items are SwiftUI hosting views that re-render from `-layout`;
 for a replaced item that layout is skipped, so SwiftUI no longer re-evaluates or
 redraws it (measured on the Sound item over 40 volume changes: 57 layouts, 16.3 ms
@@ -388,8 +394,10 @@ and complete performance parity remain unfinished. It is outside the
 standard runtime feature set. `make test-menubar-bar` exercises layout, menu
 mutations, original actions, submenu tracking, accessibility and removal.
 
-The reproducible Ghidra/OpenCode workflow and the current local project paths
-are documented in [`research/HANDOFF.md`](research/HANDOFF.md).
+The reproducible Ghidra/REA workflow, Claude/OpenCode helpers and local project
+paths are documented in [`research/HANDOFF.md`](research/HANDOFF.md).
+`research/tools/rea` runs the pinned REA checkout locally; its MCP mode needs no
+agent restart or global registration. See [`research/REA.md`](research/REA.md).
 
 ### Status item surfaces (preview)
 

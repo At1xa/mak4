@@ -1,5 +1,101 @@
 # Menu-bar replacement and reverse-engineering handoff
 
+## Current pass: 2026-10-17
+
+The desktop still uses the native bar with injected Oxygen icons. No persistent
+injector process is needed after loading; the complete replacement previews
+remain off. T3 was never closed. Changes stay on `menubar-replacement`.
+Signal/surface changes and their tests are committed in `0f2d9bc`.
+
+The Wi-Fi handoff now keeps the newest pending report, rejects callbacks from
+stopped sessions/other interfaces, and clears queued quality reports when a
+fresh power/link read supersedes them. The old comparison against the displayed
+level could leave an out-and-back burst on its middle level. Regression and
+real-thread tests reproduce that failure in the old algorithm and pass with
+the channel; ThreadSanitizer also passed. Monitoring registration failures and
+RSSI/callback diagnostics appear in `menubar-icons list`. The new runtime was
+hot-applied while preserving all previously enabled icons.
+
+Physical signal-update latency is **not yet established**: captured direct
+CoreWLAN readings around -69 to -72 dBm agreed with the old KDE quarter scale,
+and the live public-event client still reported zero quality callbacks during the
+observation. Native CoreWLANKit's verified int-returning `CWNetwork` methods
+report a maximum of three bars, with observed transitions at -84 and -69 dBm.
+Thus native full bars and KDE half bars can describe the same -69 dBm signal.
+That helper's mapping alone does not prove Control Center's status glyph uses
+it. Existing KDE thresholds are preserved pending the actual producer trace.
+Evidence: `research/local/wifi-{live-comparison,native-scale,final-list}-2026-10-17.log`.
+
+The independent status surface now keeps fitting owner groups inside a narrow
+floating width. Its lifecycle suite has 21 passing checks. Oxygen overlays
+survive moving an intact host tree to `mak4.status-preview`; the regression
+uses real AppKit windows and exercises the normal reattach path. Privacy
+indicators retain their live glyphless host. Signed ordinary/sandboxed owner
+integration and `make test` pass.
+
+A disposable SwiftUI custom-status probe demonstrates model-driven width
+updates, popovers anchored before/after rehosting and movement, and restoration.
+Run `research/tools/custom-status-probe`; tracked results are
+`research/custom-status-probe-2026-10-17.json`. This does not establish native
+Control Center anchoring or enable custom system views in the replacement.
+Restore while a popover is already open remains a separate lifecycle check.
+
+[REA setup and usage](REA.md) now provide an actual pinned local CLI/MCP
+workflow, not only a plan. Its temporary Ghidra project leaves saved projects
+untouched. Initial metadata is `research/local/rea-controlcenter-dispatch.json`;
+initial decompilation and survey responses are in
+`research/local/rea-controlcenter-fixed/`. That first survey disabled the
+message analyzer and encountered the unsupported `b` type metadata encoding.
+The wrapper was corrected to disable only the **type metadata** analyzer;
+the follow-up uses explicit method seeds recovered from the exact binary.
+Do not describe the first survey as having this corrected profile.
+The corrected follow-up completed 13 calls, decompiled all eight selected
+functions, saved `research/local/rea-controlcenter-followup-evidence.json` and
+closed its temporary project. Expanded metadata with a 20,000-record budget
+recovers 1,222 Swift dispatch slots (still partial/unsupported for some forms).
+The RSSI converter at `0x1003d0bb8` uses a smooth formula rounded upward, agreeing
+with the measured native thresholds. `CWWiFiUIProxyClient` has a verified
+unsigned-state ABI, but its query crashed a disposable unsigned probe at the
+XPC boundary. No private UI proxy client was instantiated in Control Center.
+Full findings and remaining validation points are in [REA.md](REA.md).
+The complete tracked `research/tools/rea-control-center` recipe also passed;
+its manifest, expanded metadata, seeds, seven responses and snapshot are in
+`research/local/rea-controlcenter-recipe-20261017/`.
+
+REA's callback findings now feed the actual tracker: reversible wrappers on the
+existing native delegate's `didUpdateUIState:previous:` and `didFindScanResults:`
+forward every original argument, then coalesce a fresh main-thread RSSI read.
+Both methods must exist directly on the expected class with exact encodings;
+otherwise they are skipped with a diagnostic. Existing public monitoring stays
+as fallback. There is no added timer, private client, scan request or delegate
+replacement. Original IMPs remain available for callbacks in flight; off/restart
+reject old work, restore owned hooks and preserve foreign wrapper chains.
+The fixture covers forwarding, burst coalescing, off/restart including an
+in-flight original call, incompatible/inherited methods and foreign wrappers.
+It and ThreadSanitizer pass. The new runtime was applied successfully and both
+actual native methods passed the encoding gate. Initial live diagnostics:
+`research/local/native-wifi-live-list-2026-10-17.log`; event-delivery latency is
+still an observation to complete, not established by the fixture.
+The subsequent quiet live capture still counted zero public quality and native
+delegate events (`research/local/native-wifi-observed-list-2026-10-17.log`).
+Do not claim physical RF update latency has been demonstrated from installation
+or synthetic callback forwarding alone.
+
+Claude's response metadata confirms `claude-opus-5-5`. Its reviews are
+`research/local/opus-wifi-fix-2026-10-17.md` and
+`research/local/opus-rea-2026-10-17.md`; OpenCode Big Pickle's replacement
+review is `research/local/big-pickle-replacement-2026-10-17.md`.
+Native-event implementation/review: `research/local/opus-native-wifi-events-2026-10-17.md`;
+Big Pickle's REA summary: `research/local/big-pickle-rea-2026-10-17.md`.
+Full JSONL logs retain each helper's intermediate work.
+
+Remaining replacement gates: actual Control Center custom-view/popup lifecycle,
+cross-owner placement/order and drag behavior, native screen reservation and
+full-screen/multiple-display transitions, then whole-bar CPU/GPU/memory/input
+latency comparison. No whole-bar performance-parity claim is made.
+
+## Earlier implementation
+
 Work lives on `menubar-replacement`. Main already has the KDE cleanup in
 `bf416d3`; the title renderer and event-driven background are in `996ac65`.
 The configurable menu surface and reverse-engineering workflow are committed
