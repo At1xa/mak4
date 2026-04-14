@@ -19,6 +19,10 @@ analysis tools stopped. The native bar remains available during development.
   injector. Unconfirmed worker exit retains mappings safely.
 - Oxygen panel images and decoded pieces are reused. Dock animation uses GPU
   nine-slice resizing and one resettable settle timer.
+- Replacement panels load only needed directional pieces. Solid opaque mask
+  centers release source bitmaps. A bounded image cache supplies immutable
+  full-bar renders; clipped status slots share images without additional seams.
+  Unchanged layout does not request drawing; drawing performs no file reads.
 - Finder preview rendering uses background workers and bounded caches.
 
 ## Recorded measurements
@@ -54,6 +58,7 @@ RF-to-screen latency and their total CPU cost remain unmeasured.
 make test
 make test-menubar-bar test-menubar-status test-menubar-multi-owner
 make test-menubar-control-port test-menubar-events
+make test-menu-panel test-menu-background
 make test-menubar-status-native test-menubar-titles-native
 make benchmark-buttons benchmark-previews
 make test-menubar-titles
@@ -64,3 +69,7 @@ benchmarking. Separate first-load cost, warm rendering, input latency and idle
 resource use. Test attached thin/thick panels, display scale, app switching,
 fullscreen, Spaces and restoration. Dock items in the replacement exclude Trash;
 widgets require no implementation or performance budget.
+
+Replacement background cache tests verify internal consistency only. KDE 6
+rendering fidelity and compositor behavior remain separate acceptance gates;
+the existing injected Dock and bar remain the visual reference.

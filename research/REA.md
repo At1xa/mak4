@@ -90,3 +90,15 @@ signatures, resilient layouts and unresolved ivar offsets are analysis material;
 runtime code uses validated public setters and intact native view trees.
 Continue with module keyboard/AX/resize behavior and Dock item ownership.
 Widgets are excluded from analysis and implementation scope.
+
+## Dock item ownership
+
+The arm64e Dock metadata contains 4,004 Objective-C implementations. Five static
+requests decompile all four selected ownership methods successfully; evidence is
+`research/local/current-pass/rea-dock/` and [dock-items.json](dock-items.json).
+`DOCKInstallTransaction dockContents` creates an array and associates numeric
+identifiers with native tiles under a mutex. `tileForIdentifer:` uses `NSMapGet`
+on the transaction map. `Tile fileURL` resolves URL resources/bookmarks. Base
+`Tile bundleIdentifier` returns nil; desktop tiles provide an override.
+Runtime ABI, generation handling and action routing remain integration gates.
+The future thick panel consumes application/items; Trash stays separate.

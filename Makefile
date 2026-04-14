@@ -99,6 +99,10 @@ build/sizing-test: tests/sizing.cpp src/appicon.cpp src/iconcache.hpp src/fit.hp
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) $< $(CACHE_LIBS) -o $@
 
+build/panel-geometry-test: tests/panel-geometry.cpp src/menubar/panel-geometry.hpp
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) $< -o $@
+
 build/wifi-events-test: tests/wifi-events.cpp src/menubar/wifi-events.hpp
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) $< -o $@
@@ -107,7 +111,27 @@ build/dock-frame-test: tests/dock-frame.cpp src/dock/frame.hpp src/iconcache.hpp
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) $< $(CACHE_LIBS) -o $@
 
-test: all build/sizing-test build/dock-frame-test build/backup-test build/preview-test build/wifi-events-test build/menubar-wifi-native-test
+build/menu-panel.o: src/menubar/panel-image.cpp src/menubar/panel-image.hpp src/dock/frame.hpp src/iconcache.hpp
+	@mkdir -p build
+	$(CXX) -arch $(ARCH) $(CXXFLAGS) -fvisibility=hidden -fvisibility-inlines-hidden -c $< -o $@
+
+build/menu-panel-test: tests/menu-panel.cpp build/menu-panel.o src/menubar/panel-image.hpp src/dock/frame.hpp src/iconcache.hpp
+	@mkdir -p build
+	$(CXX) -arch $(ARCH) $(CXXFLAGS) $< build/menu-panel.o $(CACHE_LIBS) -o $@
+
+.PHONY: test-menu-panel
+test-menu-panel: build/menu-panel-test
+	./build/menu-panel-test
+
+build/menu-background-test: tests/menu-background.mm src/menubar/panel-geometry.hpp src/menubar/panel-background.hpp src/menubar/surface-config.hpp src/menubar/panel-image.hpp build/menu-panel.o
+	$(CXX) -arch $(ARCH) $(CXXFLAGS) -fobjc-arc $< build/menu-panel.o $(filter-out -lobjc,$(CACHE_LIBS)) -framework AppKit -framework QuartzCore -o $@
+
+.PHONY: test-menu-background
+test-menu-background: build/menu-background-test assets/oxygen-panel/pieces.tsv
+	./build/menu-background-test
+
+test: all build/panel-geometry-test build/sizing-test build/dock-frame-test build/backup-test build/preview-test build/wifi-events-test build/menubar-wifi-native-test
+	./build/panel-geometry-test
 	./build/wifi-events-test
 	./build/menubar-wifi-native-test
 	./build/backup-test
@@ -170,18 +194,20 @@ build/menubar-titles: src/menubar/title-controller.mm src/inject/main.cpp src/in
 	codesign --force --sign - --entitlements src/inject/entitlements.plist $@
 
 # Separate, configurable surface; opt-in preview until geometry/status parity is verified.
-build/menubar-bar.dylib: src/menubar/bar.mm src/menubar/native-events.hpp src/menubar/surface-config.hpp
+MENU_PANEL_DEPS := src/menubar/panel-geometry.hpp src/menubar/panel-background.hpp src/menubar/panel-image.hpp src/dock/frame.hpp src/iconcache.hpp build/menu-panel.o
+
+build/menubar-bar.dylib: src/menubar/bar.mm src/menubar/native-events.hpp src/menubar/surface-config.hpp $(MENU_PANEL_DEPS)
 	@mkdir -p build
-	$(CXX) $(DYLIB) -fobjc-arc -DMAK4_BAR_VIEW=MAK4BarView_$$(shasum -a 256 $^ | shasum -a 256 | cut -c1-16) $< -framework AppKit -framework CoreText -o $@
+	$(CXX) $(DYLIB) -fobjc-arc -DMAK4_BAR_VIEW=MAK4BarView_$$(shasum -a 256 $^ | shasum -a 256 | cut -c1-16) $< build/menu-panel.o $(filter-out -lobjc,$(CACHE_LIBS)) -framework AppKit -framework QuartzCore -framework CoreText -o $@
 
 build/menubar-bar: src/menubar/title-controller.mm src/inject/main.cpp src/inject/bootstrap.S src/inject/api.hpp src/inject/entitlements.plist
 	@mkdir -p build
 	$(CXX) -arch arm64e $(CXXFLAGS) -fobjc-arc -DMAK4_INJECT_LIBRARY -DMAK4_MENU_RUNTIME='"menubar-bar"' -DMAK4_MENU_ENTRY='"mak4_menubar_bar_call"' -DMAK4_MENU_STATE='"menu-bar"' -DMAK4_MENU_STYLE='"/config/menubar.json"' -DMAK4_MENU_STYLE_FILE='"bar.json"' src/menubar/title-controller.mm src/inject/main.cpp src/inject/bootstrap.S -framework AppKit -o $@
 	codesign --force --sign - --entitlements src/inject/entitlements.plist $@
 
-build/menubar-status.dylib: src/menubar/status.mm src/menubar/surface-config.hpp
+build/menubar-status.dylib: src/menubar/status.mm src/menubar/surface-config.hpp $(MENU_PANEL_DEPS)
 	@mkdir -p build
-	$(CXX) $(DYLIB) -fobjc-arc -DMAK4_STATUS_CLASS=MAK4StatusView_$$(shasum -a 256 $^ | shasum -a 256 | cut -c1-16) $< -framework AppKit -o $@
+	$(CXX) $(DYLIB) -fobjc-arc -DMAK4_STATUS_CLASS=MAK4StatusView_$$(shasum -a 256 $^ | shasum -a 256 | cut -c1-16) $< build/menu-panel.o $(filter-out -lobjc,$(CACHE_LIBS)) -framework AppKit -framework QuartzCore -o $@
 
 build/menubar-status: src/menubar/title-controller.mm src/inject/main.cpp src/inject/bootstrap.S src/inject/api.hpp src/inject/entitlements.plist
 	@mkdir -p build
@@ -225,17 +251,17 @@ build/menubar-status-test: tests/menubar-status.mm
 	$(CXX) -arch arm64e $(CXXFLAGS) -fobjc-arc $< -framework AppKit -o $@
 
 .PHONY: test-menubar-status
-build/menubar-status-test.dylib: src/menubar/status.mm src/menubar/surface-config.hpp
+build/menubar-status-test.dylib: src/menubar/status.mm src/menubar/surface-config.hpp $(MENU_PANEL_DEPS)
 	@mkdir -p build
-	$(CXX) $(DYLIB) -fobjc-arc -DMAK4_STATUS_CLASS=MAK4StatusTest_$$(shasum -a 256 $^ | shasum -a 256 | cut -c1-16) $< -framework AppKit -o $@
+	$(CXX) $(DYLIB) -fobjc-arc -DMAK4_STATUS_CLASS=MAK4StatusTest_$$(shasum -a 256 $^ | shasum -a 256 | cut -c1-16) $< build/menu-panel.o $(filter-out -lobjc,$(CACHE_LIBS)) -framework AppKit -framework QuartzCore -o $@
 
 # A second build with its own class names, as after an update while one is still loaded.
-build/menubar-status-second.dylib: src/menubar/status.mm src/menubar/surface-config.hpp
+build/menubar-status-second.dylib: src/menubar/status.mm src/menubar/surface-config.hpp $(MENU_PANEL_DEPS)
 	@mkdir -p build
-	$(CXX) $(DYLIB) -fobjc-arc -DMAK4_STATUS_CLASS=MAK4StatusSecond_$$(shasum -a 256 $^ | shasum -a 256 | cut -c1-16) $< -framework AppKit -o $@
+	$(CXX) $(DYLIB) -fobjc-arc -DMAK4_STATUS_CLASS=MAK4StatusSecond_$$(shasum -a 256 $^ | shasum -a 256 | cut -c1-16) $< build/menu-panel.o $(filter-out -lobjc,$(CACHE_LIBS)) -framework AppKit -framework QuartzCore -o $@
 
 test-menubar-status: build/menubar-status.dylib build/menubar-status build/menubar-status-test build/menubar-status-test.dylib build/menubar-status-second.dylib
-	./build/menubar-status-test "$(CURDIR)/build/menubar-status-test.dylib" "$(CURDIR)/build/menubar-status-second.dylib"
+	python3 tests/menubar-status.py
 
 .PHONY: test-menubar-status-native
 test-menubar-status-native: build/menubar-status.dylib build/menubar-status

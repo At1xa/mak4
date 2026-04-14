@@ -1,79 +1,202 @@
 # Current agent handoff
 
-Branch: `menubar-replacement`. Tested platform: macOS 14.5, Apple silicon.
-The desktop uses the native menu bar with injected Oxygen artwork. Replacement
-previews are off after validation. Keep T3 running. Work is local; no PR exists.
+## Checkout and desktop
 
-## Product requirements
+- Workspace: `/Users/a1/Documents/Source/downloaded/mak4`.
+- Branch: `menubar-replacement`; platform tested: macOS 14.5, Apple silicon.
+- HEAD: `da30ebc` — shared surface configuration, documentation cleanup and test fixes.
+- Substantial additional implementation is uncommitted, including new untracked
+  source/test files. Preserve the working tree; do not reset or stash it wholesale.
+- The native menu bar and Dock with injected Oxygen artwork are the accepted
+  visual reference. Replacement previews were turned off and native roots restored
+  at the end of the last live validation. No desktop state was changed while
+  writing this handoff. Do not close T3. No PR exists.
 
-- Native menu/status compatibility with Oxygen panel artwork and icons.
-- Widgets excluded.
-- Default: attached thin top bar, one desktop-facing separator.
-- Configurable thicker Plasma-style panel and complete Oxygen frame.
-- Dock applications/items inside the thicker panel, excluding Trash: pending.
-- Floating panel: optional later integrated mode; preview geometry supports it.
-- Full native-or-better input latency and total resource use are acceptance gates.
+## Required result
 
-## Implemented
+Reproduce native menu/status behavior with exact KDE 6 Oxygen rendering. Preserve
+what the user likes about the existing injected Dock and bar; do not introduce
+new visual designs. The default is attached, thin, with one desktop-facing
+separator. A thicker option must support Dock applications/items, excluding Trash.
+Thickness must not imply extra borders. Floating placement is a later integrated
+option. Widgets and the Apple menu (left-hand logo) are excluded; Apple-menu support was removed from the menu surface. Native-or-better input latency and total resource
+use are acceptance gates, not established results.
 
-App-menu preview: original NSMenu actions and native submenu tracking, cached
-CoreText model shared across displays, event-driven mutations, root mouse/arrow
-switching, accessibility press/cancel, cancellation and safe restoration.
+## Committed cleanup
 
-Status preview: intact native view hosting, opt-in custom views, event-driven
-new-item adoption, width/visibility updates, native cross-owner spacing when
-slots fit, restoration across runtime builds. `packedGroups` marks local packing.
-Native Cmd-drag runs within the real native bar's vertical span.
+`da30ebc` consolidates geometry, height and finite RGB validation in
+`src/menubar/surface-config.hpp`, used by both `bar.mm` and `status.mm`.
+The Makefile fingerprints status runtime classes using all relevant dependencies.
+All five tracked Markdown documents describe current status rather than a
+chronological investigation. Forty operational transcripts are archived locally
+under ignored `research/local/archive/research/evidence/`; three relevant
+benchmark artifacts remain tracked. The status fixture uses pointer-sized
+WindowServer IDs and aligns the physical cursor during synthetic native dragging.
 
-Control Center: scoped public window-setter hook bounds native module placement;
-restore reanchors open modules vertically. Native dimensions and shadow margin
-are preserved. Five active module types pass three-position live checks;
-inactive Now Playing preserves its no-popup behavior.
+## Uncommitted implementation
 
-Wi-Fi: public and native events share coalesced RSSI reads. Session/interface
-checks reject stale delivery. Typed native hooks restore and forward correctly.
-ThreadSanitizer and actual native callback delivery are verified.
+### Plasma 6 panel model and shared background (this pass, uncommitted)
 
-Menu configuration commands use the loaded owner's main-loop CFMessagePort.
-Initial loading uses the native injector and scoped sandbox extensions. Runtime
-input/drawing do not use IPC. Source entrypoints and tools are in [NOTES.md](NOTES.md).
+Reference sources are cloned read-only under ignored `research/local/kde/`:
+plasma-workspace, plasma-desktop, libplasma and kwin at v6.4.6, ksvg master.
+Every rule below cites them; Big Pickle's spec (`research/local/big-pickle-kde6-panel-spec.md`)
+was checked line by line. It mis-stated two things (a docked full-width bottom panel keeps
+its top border; KWin's shadow is drawn under the translucent panel edge), so do not reuse
+those claims.
 
-## Verification
+- `src/menubar/panel-geometry.hpp` (pure C++, `make test` runs `tests/panel-geometry.cpp`):
+  `PanelView::preferredSize/geometryByDistance/restore` (fill/fit/custom length, centre
+  default alignment, offset only for left/right custom, MINSIZE 10, thickness 20 … half
+  screen), Panel.qml floating gap (8 px: Oxygen has no `floating` prefix),
+  `updateEnabledBorders` (docked drops its own edge, then any border reaching a screen
+  edge), applet insets (main.qml `spacingAtMinSize`, fixed margins + smallSpacing), and
+  KWin's shadow quads (`PanelShadows` padding + `ShadowItem::buildQuads` with corner/edge
+  redistribution, corners cropped, edges stretched; shadows sit under the window).
+- `bar.json` keys are Plasma's: `location`, `thickness`, `lengthMode`, `alignment`,
+  `offset`, `minLength`, `maxLength`, `floating`; plus `blurStrength` (KWin 0–15, default 15),
+  `contrast`, `shadow`, `backgroundOwner`. Old `edge/height/x/y/width/panelStyle` are
+  rejected. Fit/custom take their longest length until content length is shared.
+- One background per display (`panel-background.hpp`), owned by `backgroundOwner`
+  (default Control Center), click-through below transparent menu/status surfaces. Layers:
+  `NSVisualEffectView` backdrop in the Oxygen mask with its filters replaced by KWin's
+  blur (σ per strength from simulating KWin's dual-Kawase shaders on an impulse; CA
+  `inputRadius` ≈ σ in points, measured) and `ContrastEffect::colorMatrix` with Oxygen's
+  plasmarc (0.3/0.5/1.9; exact affine `0.15·S(1.9)·x + 0.175`), `marginWidth` = KWin
+  expandSize, backdrop `scale` = KWin downsampling; then shadow tiles; then the frame.
+  KWin's noise (≤4/255 before ×0.15) is omitted. A bare `CABackdropLayer` in our window is
+  ignored by WindowServer; AppKit's effect view is required.
+- Exporter writes KSvg fixed margins (`margins` lines; north/south 6, thick 8) and the
+  eight `shadow-*` tiles with `shadow` hint margins (8). PNG pieces are byte-identical.
+- Status native slots map against the panel frame (exact native positions on a full-width
+  docked panel); KDE content insets apply to packed fallback and the menu start.
+
+Not yet KDE-complete: adaptive opacity (opaque `solid/` artwork when a maximized window
+touches), floatingness animation and de-floating, fit/custom content length across
+owners, and pixel comparison against a real Plasma session. The backdrop composite could
+not be verified by screen capture from a test harness (captures are unreliable for
+backdrops and one captured other screen content; that file was deleted). Verify by eye.
+`tests/menubar-multi-owner.py` currently fails at HEAD too: WindowServer reports the
+disposable owners' native status windows off screen on this desktop (environmental).
+
+### Status lifecycle fix — preserve during visual corrections
+
+`status.mm` associates a weak removed-item set with each native window using the
+stable `mak4MenubarStatusClosedItems` selector key. A retained removed status item
+cannot be rehosted by a later runtime build; the weak set does not retain it.
+Window reuse by a different item remains eligible. The removed window is ordered
+out explicitly. The status regression fixture retains the removed item/window,
+attempts to expose that window, upgrades runtimes, and checks that it stays removed.
+
+### Foreground fixture and tests
+
+`tests/menubar-status.py` creates a disposable signed application bundle for the
+fixture. The fixture becomes a regular foreground app with a small window/menu,
+waits for native slots, and restores the previous application and cursor. The
+bundle/window are removed. Tests must run serially with the native bar visible.
+
+New `tests/menu-panel.cpp` checks image ownership, cache reuse/eviction, directional
+assets, scale/geometry, missing artwork and failure handling. New
+`tests/menu-background.mm` checks clipped seams at 1x/2x and idle redraw behavior.
+`tests/menubar-bar.mm` checks artwork configuration, invalid-config preservation
+and geometry alongside its existing native menu/AX behavior checks. The Makefile
+links `build/menu-panel.o` into the relevant runtimes and exposes dedicated tests.
+
+## Existing compatibility foundation
+
+The app-menu preview retains original NSMenu actions and submenu tracking, uses
+cached CoreText models, coalesces mutations, switches roots with mouse/arrows,
+and supports tested AX press/cancel and restoration. Status hosting moves intact
+native content trees, supports custom views, adopts newly created items inside
+instrumented owners, and preserves fitting native cross-owner slots. Local
+compaction is reported as `packedGroups`; shared compressed layout is pending.
+Native Cmd-drag is constrained to the real native bar's vertical span.
+
+Control Center placement uses a scoped public window-setter hook and restores
+native module anchors. Five active module types have three-position live checks;
+inactive Now Playing preserves its no-popup behavior. This is partial native
+compatibility, not a complete independently recreated Control Center.
+
+Wi-Fi public/native events share coalesced fresh RSSI reads, with session/interface
+checks rejecting stale results. Typed native hooks forward original arguments.
+ThreadSanitizer and actual callback delivery have recorded evidence. End-to-end
+RF-to-icon latency remains unmeasured. See `research/REA.md` for conversion scope.
+
+## Verification and evidence
+
+Completed logs in ignored `research/local/current-pass/`:
+
+| Log | Verified scope |
+| --- | --- |
+| `all-tests.log` | `make test` passed at its recorded revision |
+| `status-final-regression.log` | Latest status fixture including removed-item upgrade; zero failures |
+| `final-test-menubar-bar.log` | Menu behavior, AX, geometry, validation and teardown |
+| `final-test-menu-panel.log`, `final-test-menu-background.log` | Cache/background consistency |
+| `oxygen-final-pixels.log` | Shared renderer/native layer checks |
+| `test-menubar-status-native.log` | Plain/sandbox loading, idle layout and restore |
+| `test-menubar-multi-owner.log` | Two-owner slot placement and exact ownership restoration |
+| `test-menubar-titles-native.log` | Owner loading, idle counters, upgrade and restore |
+| `module-oxygen.log` | Native Control Center module behavior/restoration at three positions |
+
+Earlier aggregate `final-results.json` and `native-results.json` include status
+failures from a different fixture revision; use the latest individual status log.
+Passing logs establish their recorded scope, not one complete final integration
+run of every subsequent edit. Visual experiments and screenshots are under
+`live-panels/`, with command logs in `live-panels-defaults.log`. Those captures
+are not accepted design references. Native item identity was preserved for eight
+Control Center hosts in both experimental configurations, followed by restoration.
+
+Useful commands, run foreground integrations sequentially:
 
 ```bash
 make test
+make test-menu-panel test-menu-background
 make test-menubar-bar test-menubar-events test-menubar-control-port
-make test-menubar-status test-menubar-multi-owner test-menubar-status-native
+make test-menubar-status
+make test-menubar-multi-owner
+make test-menubar-status-native
 make test-menubar-titles-native
 ```
 
-Run foreground checks sequentially with a visible native menu bar. Recorded scope:
-[controlcenter-compatibility-2026-10-17.json](controlcenter-compatibility-2026-10-17.json).
-Raw live module matrix: `research/local/controlcenter-modules-final-pass2/`.
-Current test evidence is scoped; full replacement performance remains unproven.
+Full-replacement CPU/GPU/memory/wakeup and latency parity remains unproven.
+Stop analysis tools and model helpers before performance measurement.
 
-## Remaining work
+## REA and Dock analysis
 
-1. Shared Oxygen background and consistent configuration for menu/status panels.
-2. Cross-owner compressed layout and automatic instrumentation of new owners.
-3. Keyboard/AX module opening, right/Option-click, active media, open-module
-   resizing/movement, physical dragging and restore during drag.
-4. Multiple displays/scales, RTL, hotplug, Spaces and fullscreen; real VoiceOver.
-5. Native-bar suppression and screen reservation with safe restoration.
-6. Thicker-panel Dock items without Trash, and integrated floating mode.
-7. Whole-system latency/CPU/GPU/memory/wakeup gates, then retire redundant paths.
+The working local REA/Ghidra workflow is documented in `research/REA.md`.
+REA revision: `e5ee3ac658cd10ba23700e1757c86ce0a4520406` in
+`research/local/rea`. Ghidra 12.1.4, Temurin 25.0.4.1 and isolated Node 24.18.0
+are configured. Apple binaries and raw pseudocode stay ignored. Static-session
+projects are ephemeral; saved session results are the reproducible evidence.
+Do not promise a persistent GUI project for an ephemeral session.
 
-The raw injector can retain initial-load mappings when worker exit is unconfirmed.
-The loaded-runtime control channel avoids further worker loads for commands.
+Dock analysis added in this working tree:
 
-## Tools and operation
+- Binary: `research/local/binaries/Dock-arm64e`.
+- UUID: `485b91459ff03738b6fddc9d9eb50e6c`.
+- SHA-256: `e71245cf14e3ae243e909108dad7a27c06a95db2d527bd594a3c68aeba3b81e2`.
+- Metadata: 4,004 Objective-C implementations.
+- Evidence: `research/local/current-pass/rea-dock/`, five completed requests,
+  four selected functions decompiled; concise candidate tracked summary is
+  `research/dock-items.json` (currently untracked).
 
-Use [REA.md](REA.md) for the pinned REA/Ghidra workflow. Claude CLI model `opus`
-selects Opus 5.5; OpenCode model is `opencode/big-pickle`. Delegate bounded source
-areas and inspect their output before applying findings. Keep helper transcripts
-in ignored `research/local/`. All Markdown reports current state only.
+`DOCKInstallTransaction dockContents` associates numeric identifiers with native
+tiles under a mutex; `tileForIdentifer:` looks them up through `NSMapGet`.
+`Tile fileURL` resolves resource/bookmark URLs. Base `Tile bundleIdentifier`
+returns nil; the desktop-tile override is identified but not decompiled in that
+batch. Live ABI, item lifetime and action routing remain unvalidated. No Dock
+applications have been integrated into the replacement. Never use recovered
+Swift signatures or guessed object offsets as validated runtime interfaces.
 
-Administrator commands can share one authenticated pass:
+## Helpers and administrator access
+
+Claude CLI model `opus` ran Opus 5.5 for scoped configuration/backend work.
+OpenCode `opencode/big-pickle` supplied a repository audit; findings require source
+verification and its suggested deletions were not applied. Reports/prompts are
+in `research/local/current-pass/claude-*` and `big-pickle-*`. Keep helper scopes
+bounded; prohibit global stash/reset and live desktop mutations. Do not terminate
+the user's existing OpenCode server.
+
+The existing administrator broker can share one authentication per pass:
 
 ```bash
 research/tools/admin-pass start
@@ -81,5 +204,19 @@ MAK4_ADMIN_PASS=1 ./mak4 menubar status
 research/tools/admin-pass stop
 ```
 
-The broker uses a peer-UID-checked UNIX socket, an executable allowlist and
-expiry. Homebrew and ordinary app-owner preview commands run as the login user.
+It uses a peer-UID-checked UNIX socket, executable allowlist and expiry. It is
+available, not automatically started. No elevation was used for this handoff.
+
+## Next execution order
+
+1. Look at the composed panel live (`menubar-status-preview on ControlCenter` +
+   `menubar-preview on APP`); then adaptive opacity and floatingness per Panel.qml.
+2. Review and commit coherent uncommitted changes with scoped verification.
+3. Complete cross-owner compressed layout and automatic new-owner instrumentation.
+4. Validate keyboard/AX module opening, right/Option-click, active media, live
+   module movement/resizing, physical drag and restore during tracking.
+5. Cover multi-display/DPR, RTL, hotplug, Spaces, fullscreen and real VoiceOver.
+6. Implement native-bar suppression/screen reservation with exact safe restoration.
+7. Integrate Dock applications/items without Trash; add optional floating mode later.
+8. Measure whole-system latency/resources against native, then remove redundant
+   paths only after their replacements pass compatibility and performance gates.

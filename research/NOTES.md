@@ -48,6 +48,11 @@ tracks loaded paths against process birth time and observes launches when watchi
 
 ## Oxygen panels and Dock
 
+The existing injected Dock and bar are the accepted visual reference.
+Replacement surfaces require exact KDE 6 Oxygen rendering, including its
+transparency and screen-contact border rules. No custom replacement design
+is approved.
+
 `src/dock/frame.hpp` implements Oxygen FrameSvg composition from exported
 `assets/oxygen-panel/pieces.tsv` and PNG pieces. Draw the center, apply its mask,
 then paint enabled borders. Solid mask centers use fills. Border flags are
@@ -88,6 +93,8 @@ schedule coalesced layouts. A batched WindowServer query reads actual native
 slots; fitting layouts preserve foreign-owner gaps. Narrow layouts use local
 packing, reported by `packedGroups`. Window events adopt new supported items
 inside an already instrumented owner. `customViews` enables SwiftUI/legacy views.
+Removed items are remembered weakly on their closed native windows across runtime
+builds; a new item reusing a window remains eligible.
 
 Control Center's custom module windows are bounded by a typed public
 `setFrameTopLeftPoint:` wrapper on their named class. A hosted press associates
@@ -100,6 +107,17 @@ retargeted gestures only within its real bar's vertical span.
 status glyphs. Public and native Wi-Fi callbacks coalesce fresh reads through a
 session-aware channel. Native callback encodings are checked before hooking.
 Battery notifications coalesce reads; artwork changes invalidate composites.
+
+`surface-config.hpp` shares configuration parsing and placement.
+`panel-image.cpp` supplies a bounded immutable Oxygen image cache through the
+shared Dock renderer, loading only requested directional pieces. Solid mask
+centers retain their color instead of a source bitmap. Renderer resources release
+on error. `panel-background.hpp` clips full-bar images into menu/status viewports;
+an opaque configured base covers overlapping owner panels. This experimental
+composition and its all-border option do not establish KDE 6 visual fidelity.
+Draw calls use cached pixels; configuration/layout creates images. Restore clears
+caches, and reapply reuses them. `panelStyle` selects separator/frame/solid.
+The controller copies artwork into a content-addressed sandbox-readable directory.
 
 Widgets are outside replacement scope. Integrated Dock items exclude Trash.
 Full native reservation, off-bar dragging, compressed cross-owner coordination,

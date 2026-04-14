@@ -40,11 +40,12 @@ The complete replacement is under development on `menubar-replacement`.
 
 ## Replacement requirements and current scope
 
-The replacement targets native menu and status behavior with an Oxygen-themed
-bar background and icons. Widgets are excluded. The preferred default is an
+The replacement targets native menu and status behavior with KDE 6 Oxygen
+rendering. The existing injected Dock and menu bar are the accepted visual
+reference; replacement work must preserve their appearance. Widgets are excluded. The preferred default is an
 attached, thin top bar with one desktop-facing separator, matching the current
-injected bar. Configurable height and a complete Oxygen frame support a thicker
-Plasma-style panel. Moving Dock applications/items into that panel, excluding
+injected bar. Configurable height must also support a thicker Plasma-style panel
+using Oxygen's own rendering and edge rules. Moving Dock applications/items into that panel, excluding
 Trash, is pending. Floating placement is an optional later integrated mode.
 Full compatibility and whole-system performance parity remain acceptance gates.
 
@@ -72,10 +73,37 @@ reordering is pending. Native placeholders and reservation remain in place.
 ./mak4 menubar-status-preview off ControlCenter
 ```
 
-Configure previews in `config/menubar.json` and reapply. `edge` accepts `top`,
-`bottom` or `floating`; floating `x`, `y`, `width` use points relative to each
-screen's bottom-left corner. Menu height is 18–96 points; status height is
-24–96 points. Font, text, selection and background colors are configurable.
+Configure previews in `config/menubar.json` and reapply. The options are Plasma
+6's own panel settings, computed with the same rules as `PanelView`
+(`src/menubar/panel-geometry.hpp`, cited against Plasma 6.4.6):
+
+| Key | Values (default) | Plasma setting |
+| --- | --- | --- |
+| `location` | `top`, `bottom` (`top`) | Position |
+| `thickness` | points, clamped to 20 … half the screen height (`24`) | Panel height |
+| `lengthMode` | `fill`, `fit`, `custom` (`fill`) | Width: fill / fit content / custom |
+| `alignment` | `left`, `center`, `right` (`center`) | Alignment |
+| `offset`, `minLength`, `maxLength` | points; custom length only, offset ignored when centred | Ruler |
+| `floating` | boolean (`false`) | Floating: 8 pt gap on every side (Oxygen has no floating hints) |
+
+Borders follow Plasma's screen-contact rule: a docked panel drops the border on
+its own edge, and any border that reaches a screen edge is dropped too. So the
+default full-width top panel shows only Oxygen's desktop-facing separator; a
+shorter or floating panel draws its free ends. Applets go inside Plasma's content
+insets (KSvg fixed margins plus `smallSpacing`, limited by `spacingAtMinSize`).
+
+As in Plasma there is one panel background. The process named by
+`backgroundOwner` (default `com.apple.controlcenter`) shows it in a click-through
+window per display below the menu and status surfaces, which are transparent.
+Its layer holds the cached Oxygen image, so redraws cost nothing while geometry
+is unchanged. `panelAssets: false` uses a plain `background` color instead.
+Font, text and selection colors are configurable. Content length is not yet
+shared between owners, so `fit` and `custom` take their longest allowed length.
+The background also carries what KWin draws for a Plasma panel: the blurred and
+contrast-adjusted backdrop inside the Oxygen mask (`blurStrength` 0–15, KWin's
+default 15; `contrast` uses Oxygen's plasmarc values) and the panel shadow from
+Oxygen's `shadow-*` tiles (`shadow: false` to omit). Adaptive opacity and the
+floating animation are not implemented yet.
 `customViews: true` also hosts legacy and SwiftUI custom status views.
 `packedGroups` reports local compaction; shared compressed layouts are pending.
 Status commands require a named running owner or `--pid PID`.
@@ -161,6 +189,7 @@ make test
 make test-menubar-bar test-menubar-events test-menubar-control-port
 make test-menubar-status test-menubar-multi-owner test-menubar-status-native
 make test-menubar-titles test-menubar-titles-native test-menubar-layers
+make test-menu-panel test-menu-background
 make test-inject
 ```
 
