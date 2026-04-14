@@ -5,6 +5,7 @@
   "alignment": "center",
   "floating": false,
   "customViews": true,
+  "clock": true,
   "fontSize": 14,
   "text": [0.95, 0.95, 0.95],
   "background": [0.16, 0.18, 0.20],

@@ -18,7 +18,7 @@ inline std::string validate(NSDictionary *config){
     if(!choice(@"lengthMode",@[@"fill",@"fit",@"custom"]))return "ERROR: invalid lengthMode.\n";
     if(!choice(@"alignment",@[@"left",@"center",@"right"]))return "ERROR: invalid alignment.\n";
     if(config[@"blurStrength"] && [config[@"blurStrength"] doubleValue]>15)return "ERROR: blurStrength is KWin's 0 (off) to 15.\n";
-    for(NSString *key in @[@"floating",@"customViews",@"contrast",@"shadow"]){
+    for(NSString *key in @[@"floating",@"customViews",@"contrast",@"shadow",@"clock"]){
         id v=config[key];
         if(v && v!=(id)kCFBooleanTrue && v!=(id)kCFBooleanFalse)return "ERROR: "+std::string(key.UTF8String)+" must be a boolean.\n";
     }
