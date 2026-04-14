@@ -21,6 +21,8 @@ build/%-core: src/%.cpp src/iconcache.hpp src/fit.hpp src/preview.hpp
 	$(CXX) $(CXXFLAGS) $< $(CACHE_LIBS) $(LDLIBS) -o $@
 
 # --- injected dylibs (native loads; LLDB for Finder launch-time loading) ---
+build/menubar-titles.dylib build/menubar-bar.dylib build/menubar-status.dylib build/menubar-status-test.dylib build/menubar-status-second.dylib build/menubar-titles build/menubar-bar build/menubar-status: src/menubar/control-port.hpp
+
 build/dock-tile.dylib: src/dock/tile.cpp src/dock/image.hpp src/dock/port.hpp src/iconcache.hpp
 	@mkdir -p build
 	$(CXX) $(DYLIB) $< $(CACHE_LIBS) -o $@
@@ -238,6 +240,18 @@ test-menubar-status: build/menubar-status.dylib build/menubar-status build/menub
 .PHONY: test-menubar-status-native
 test-menubar-status-native: build/menubar-status.dylib build/menubar-status
 	python3 tests/menubar-status-native.py
+
+build/menubar-control-port-test: tests/menubar-control-port.mm src/menubar/control-port.hpp
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) -fobjc-arc $< -framework Foundation -o $@
+
+.PHONY: test-menubar-control-port
+test-menubar-control-port: build/menubar-control-port-test
+	python3 tests/menubar-control-port.py
+
+.PHONY: test-menubar-multi-owner
+test-menubar-multi-owner: build/menubar-status.dylib build/menubar-status
+	python3 tests/menubar-multi-owner.py
 
 build/menubar-icon-host-test: tests/menubar-icon-host.mm src/menubar/icons.cpp src/menubar/wifi-events.hpp src/dock/port.hpp src/iconcache.hpp
 	@mkdir -p build

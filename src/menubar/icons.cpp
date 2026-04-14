@@ -333,9 +333,10 @@ void trackSound(bool start) {
 }
 
 // Battery: notify(3) posts only when the percentage, the power source or the
-// battery set changes. Plasma's battery names: the level in 10% steps, -charging on
+// battery set changes; one change often posts several, read once together. Plasma's battery names: the level in 10% steps, -charging on
 // AC power, battery-100-charged once full on AC.
 std::vector<int> batteryTokens;
+bool batteryQueued = false; // main thread only
 bool batteryPercentShown() {
   CFPreferencesAppSynchronize(CFSTR("com.apple.controlcenter"));
   auto value = CFPreferencesCopyValue(CFSTR("BatteryShowPercentage"), CFSTR("com.apple.controlcenter"),
@@ -377,7 +378,11 @@ void trackBattery(bool start) {
   // powerd's percentage key (IOKit's private kIOPSNotifyPercentChange), then the public ones.
   for (auto name : {"com.apple.system.powersources.percent", kIOPSNotifyPowerSource, kIOPSNotifyAttach}) {
     int token;
-    if (notify_register_dispatch(name, &token, dispatch_get_main_queue(), ^(int) { updateBattery(); }) == NOTIFY_STATUS_OK)
+    if (notify_register_dispatch(name, &token, dispatch_get_main_queue(), ^(int) {
+          if (batteryQueued) return;
+          batteryQueued = true;
+          dispatch_async(dispatch_get_main_queue(), ^{ batteryQueued = false; if (!batteryTokens.empty()) updateBattery(); });
+        }) == NOTIFY_STATUS_OK)
       batteryTokens.push_back(token);
   }
   updateBattery();
@@ -425,10 +430,22 @@ void wifiQuality(id self, SEL, id name, long rssi, double) {
       if (auto level = wifiChannel.take(); level && wifiClient && items[Wifi].on) showWifi(*level);
     });
 }
-void wifiChanged(id self, SEL, id) {
-  uint32_t session = sessionOf(self);
-  dispatch_async(dispatch_get_main_queue(), ^{ if (currentSession(session)) updateWifi(); });
+// Power, link, SSID and mode events, and ControlCenter's own (below), all ask for the same
+// fresh read: a burst from any mix of them is one updateWifi() on the main thread.
+std::atomic<uint32_t> wifiReadQueued{0}; // the session whose read is on the main queue
+void queueWifiRead(uint32_t session) {
+  if (!session || (session & 1) || session != wifiChannel.session()) return;
+  // A callback paused before restart must not replace a newer queued session.
+  uint32_t queued=wifiReadQueued;
+  do { if(queued==session || queued>session)return; }
+  while(!wifiReadQueued.compare_exchange_weak(queued,session));
+  dispatch_async(dispatch_get_main_queue(), ^{
+    uint32_t queued = session;
+    wifiReadQueued.compare_exchange_strong(queued, 0); // before reading: a later event queues its own
+    if (currentSession(session)) updateWifi();
+  });
 }
+void wifiChanged(id self, SEL, id) { queueWifiRead(sessionOf(self)); }
 void wifiInterrupted(id self, SEL) {
   uint32_t session = sessionOf(self);
   dispatch_async(dispatch_get_main_queue(), ^{
@@ -457,18 +474,12 @@ struct NativeHook {
 NativeHook wifiNativeHooks[] = {{"didUpdateUIState:previous:", "v32@0:8Q16Q24", (IMP)wifiNativeUIState},
                                 {"didFindScanResults:", "v24@0:8@16", (IMP)wifiNativeScan}};
 std::atomic<uint32_t> wifiNativeSession{0}; // the Wi-Fi session hooked; 0 when idle
-std::atomic<uint32_t> wifiNativeQueued{0};  // the session whose read is on the main queue
 std::atomic<unsigned long> wifiNativeReports{0};
 std::string wifiNative; // the hooks' state, for list
 void wifiNativeEvent(uint32_t session) {
   if (!session || session != wifiNativeSession) return;
   ++wifiNativeReports;
-  if (wifiNativeQueued.exchange(session) == session) return; // that read is still to come
-  dispatch_async(dispatch_get_main_queue(), ^{
-    uint32_t queued = session;
-    wifiNativeQueued.compare_exchange_strong(queued, 0); // before reading: a later event queues its own
-    if (session == wifiNativeSession && currentSession(session)) updateWifi();
-  });
+  queueWifiRead(session);
 }
 void wifiNativeUIState(id self, SEL cmd, unsigned long state, unsigned long previous) {
   uint32_t session = wifiNativeSession;
@@ -885,7 +896,14 @@ void runtime::handle(const std::vector<std::string> &args, std::ostringstream &o
   if (cmd == "set") {
     need(args.size() >= 2, "set needs the icon directory");
     auto kinds = selected(args, 2);
-    if (assets != args[1]) { clearIcons(); assets = args[1]; }
+    if (assets != args[1]) {
+      clearIcons(); assets = args[1];
+      // Composites and layer contents hold the old artwork until redrawn.
+      for (int k = 0; k < KindCount; k++) {
+        releaseComposite(Kind(k));
+        if (items[k].overlay) msg<void>(items[k].overlay, "setNeedsDisplay:", true);
+      }
+    }
     need(iconImage("go-up", true), "No Oxygen status icons in " + assets);
     if (controlCenter) observeWindows(true);
     for (auto k : kinds) turn(k, true);

@@ -1,6 +1,111 @@
 # Menu-bar replacement and reverse-engineering handoff
 
-## Current pass: 2026-10-17
+## Latest continuation: 2026-10-17
+
+The desktop uses the native menu bar with injected Oxygen icons. Replacement
+previews are off after checks; ControlCenter retained PID 43895, and T3 was never
+closed. Work remains on `menubar-replacement`. This section supersedes older
+status/limitation statements below. Full 1:1 compatibility and whole-system
+performance parity have **not** been achieved.
+
+Claude CLI actually used `claude-opus-5-5` in three scoped runs; OpenCode used
+`opencode/big-pickle` for a bounded independent review. Reports and complete
+streams are ignored local artifacts:
+
+- `research/local/opus-compatibility-2026-10-17.{md,jsonl}`: native Cmd-drag.
+- `research/local/big-pickle-compatibility-2026-10-17.{md,jsonl}`: review;
+  cross-owner packing reproduced, other AX/keyboard claims remain unverified.
+- `research/local/opus-popup-bounds-pass2.{md,jsonl}`: native module bounds.
+- `research/local/opus-status-adoption-pass2.{md,jsonl}`: new-item adoption.
+- `research/local/big-pickle-final-pass2.{md,jsonl}`: final lifecycle review.
+
+REA completed another eight-query session, decompiling seven of seven placement
+functions: `research/local/rea-compatibility-pass2/`, evidence bundle
+`research/local/rea-compatibility-evidence.json`. Function-start validation
+established `0x100252038` as the caller's real entry and seeded `0x1000e1d00`.
+The native coordinator obtains a source rectangle from the real status view,
+then calls public `setFrameTopLeftPoint:`. Reproduce through the tracked
+`research/tools/rea-control-center --placement NEW_DIRECTORY`; details in
+[REA.md](REA.md). No guessed Swift calling convention is used in the runtime.
+
+Implemented continuation:
+
+- A shared CFMessagePort command channel in `src/menubar/control-port.hpp`:
+  subsequent menu title/bar/status commands go to the owner's main loop without
+  another loader worker. Initial loading remains native. A loader verification
+  error can coexist with a valid endpoint; uncertain command deliveries are never
+  replayed. **Raw injector worker-exit/mapping retention is still unresolved.**
+- Native status Cmd-drag works when the host overlaps the real native bar.
+  Bottom/floating drag is refused because native WindowServer tracking follows
+  the physical cursor and can remove an item outside its real bar.
+- Fitting native slots retain gaps/interleaving across owners. Two signed real
+  AppKit processes reproduced the old overlap and now pass. `packedGroups`
+  exposes local compaction for narrow/unknown slots; cross-owner compression is
+  still unfinished.
+- Custom views remain opt-in with `customViews:true`. Control Center's eight
+  real SwiftUI status items were hosted successfully. Its 490×822 module opened
+  at y−414 from a y400 host before the fix; the scoped public setter now bounds
+  or flips it while preserving native content, size and the ten-point shadow
+  margin. Wi-Fi-specific checking then exposed a horizontal overflow to x1555
+  on the 1440-point display; the bounds now correct that overflow too.
+  A second fix records the native requested top/source displacement
+  so an open module returns vertically to its native anchor during restore.
+- New status windows are adopted automatically from public occlusion/move/resize
+  notifications, deferred out of AppKit setup with a generation guard. Closed
+  retained windows are rejected. Unsupported windows await explicit refresh.
+- Public and native Wi-Fi callbacks share a fresh read. Regression reproduced
+  an old-session callback splitting a newer session's burst; validation/CAS fixes
+  it. ThreadSanitizer passes. Prior Claude's battery-burst coalescing and asset
+  composite invalidation are retained. Latest icons were hot-applied.
+
+Reproducible checks:
+
+```bash
+make test
+make test-menubar-bar test-menubar-events test-menubar-control-port
+make test-menubar-status test-menubar-multi-owner test-menubar-status-native
+make test-menubar-titles-native
+research/tools/controlcenter-check CONTROL_CENTER_PID NEW_OUTPUT_DIRECTORY
+```
+
+The last command is opt-in and opens/closes only the native module without
+changing settings. It saves/restores shared preview configuration and checks
+native content size, on-screen placement, original status-root ownership and
+the still-open module's native anchor. Do not run foreground AppKit tests
+concurrently with it. The probe accepts an explicit Control Center PID and
+records geometry/classes only. Live files are under
+`research/local/controlcenter-*-pass2/`; final verified paths are recorded in
+the tracked compatibility evidence JSON.
+The final live run is `research/local/controlcenter-final-pass2/`; its three
+restored-open snapshots all match stock `{{960,54},{490,822}}`. The final native
+status integrations are `research/local/status-final-verified-pass2.log`.
+The post-reload icon capture `research/local/icons-final-pass2.log` records an
+actual native delegate event and an RSSI refresh, while the public quality
+counter remains zero. That demonstrates delivery, not measured RF latency.
+The later module matrix with the horizontal fix is
+`research/local/controlcenter-modules-final-pass2/`. Now Playing is currently
+inactive and opens no stock module, so its check is explicitly marked
+`--expect-no-popup`; this does not establish active media controls parity.
+An AppKit fixture run overlapped live tests and failed with unavailable native
+WindowServer slots and cascading cleanup failures. Its isolated rerun passes:
+`research/local/status-bounds-isolated-pass2.log`. Keep foreground tests serial.
+
+Remaining gates, in implementation order:
+
+1. AX/keyboard-opened native modules and right-click/Option-click, module size
+   changes and source movement while open; current placement association starts
+   on ordinary left press. Physical Cmd-drag/ghosts and restore mid-drag need
+   interactive validation. Off-bar reordering requires a separate design.
+2. Global cross-owner layout under compression and newly launched status owners.
+   Current automatic discovery is inside an already instrumented owner only.
+3. Multi-display/scale/RTL, hotplug, Spaces/fullscreen, native keyboard status
+   navigation and actual VoiceOver, then native-bar suppression/reservation.
+4. Full native-versus-replacement latency and CPU/GPU/memory/wakeup gates with
+   REA/model helpers stopped. Idle layout and warm-title tests do not establish
+   complete replacement performance parity. Retire superseded render paths only
+   after those gates pass and restoration is proven.
+
+## Earlier pass: 2026-10-17
 
 The desktop still uses the native bar with injected Oxygen icons. No persistent
 injector process is needed after loading; the complete replacement previews
@@ -88,6 +193,37 @@ review is `research/local/big-pickle-replacement-2026-10-17.md`.
 Native-event implementation/review: `research/local/opus-native-wifi-events-2026-10-17.md`;
 Big Pickle's REA summary: `research/local/big-pickle-rea-2026-10-17.md`.
 Full JSONL logs retain each helper's intermediate work.
+
+Custom-view rehosting (follow-up pass, same day): `"customViews": true` in
+bar.json now also hosts `item.view` owners, the category Control Center's
+SwiftUI items belong to. The whole `NSStatusBarContentView` root moves, so the
+view and any overlays inside it (Oxygen icons) keep their own event handling; no
+proxy class is installed. An app-local event monitor, installed only while a
+custom view is hosted, refuses Cmd-press/drag in hosts (`unsupported`). The
+disposable suite (23 checks) shows the view's own click opening an NSPopover
+anchored to the panel. Two lifecycle facts were measured, not assumed: the open
+popover is an `_NSPopoverWindow` child of the host, and restoring left it
+floating at the closed panel's position. `unhost` now moves visible children to
+the native window, offset by the root's WindowServer displacement, so they stay
+open and attached. In the other direction, AppKit itself closes a popover whose
+view leaves its window (`shown` becomes 0 after the window is ordered out);
+re-showing that window would leave an unmanaged zombie, so hosting deliberately
+does nothing there. Native status windows consume Cmd-press for their own drag.
+Default remains off; live Control Center was **not** rehosted, and its module
+windows' MenuPositionCoordinator placement while hosted is still unverified.
+
+Icon runtime optimizations from OpenCode Big Pickle's read-only review
+(`research/local/big-pickle-icons-perf-2026-10-17.md`), each checked against the
+code before acceptance: CoreWLAN's public power/link/SSID/mode callbacks now
+share the native hooks' single queued main-thread read (previously one blocking
+CoreWLAN read per callback); the three battery notify(3) keys a single change
+posts are read once together (one IOKit/prefs read instead of three); changing
+the assets directory drops cached composites and redraws attached overlays.
+A mixed public/native burst test asserts one read; Wi-Fi tests pass under
+ThreadSanitizer. Rejected as incorrect or negligible: the claimed
+`alternateImage` forwarding bug (the off path already calls Apple's alternate
+IMP), caching failed decodes (deliberate), per-layout hash lookups and key
+strings (only after explicit redraws). These changes are not yet hot-applied.
 
 Remaining replacement gates: actual Control Center custom-view/popup lifecycle,
 cross-owner placement/order and drag behavior, native screen reservation and

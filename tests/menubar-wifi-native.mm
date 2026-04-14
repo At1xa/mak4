@@ -98,6 +98,12 @@ int main() { @autoreleasepool { try {
   require(lastCmd.load() == sel_registerName(ui) && lastState == 7 && lastPrevious == 3, "_cmd or arguments changed");
   drain();
   require(reads == 2, "a later event was lost");
+  // CoreWLAN's own power/link/SSID events share that read with the native ones.
+  dispatch_apply(50, dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^(size_t i) {
+    if (i % 2) queueWifiRead(session); else fire(delegate, 1);
+  });
+  drain();
+  require(reads == 3, "public and native events were not coalesced into one read");
 
   // A read queued by a stopped session is dropped; the next session queues its own.
   fire(delegate, 2);
@@ -105,10 +111,10 @@ int main() { @autoreleasepool { try {
   session = wifiChannel.start();
   hookWifiNative("MAK4TestWiFiDelegate", session);
   drain();
-  require(reads == 2, "a stale session's read ran");
+  require(reads == 3, "a stale session's read ran");
   fire(delegate, 2);
   drain();
-  require(reads == 3, "the new session's event was blocked by the stale one");
+  require(reads == 4, "the new session's event was blocked by the stale one");
 
   // A callback already inside Apple's implementation belongs to the session at
   // entry, even if stop/restart happens before that original implementation returns.
@@ -124,7 +130,7 @@ int main() { @autoreleasepool { try {
   require(dispatch_group_wait(inFlight, dispatch_time(DISPATCH_TIME_NOW, 5 * NSEC_PER_SEC)) == 0,
           "original callback did not finish");
   holdUI = false; drain();
-  require(reads == 3, "a callback in flight before restart queued a fresh session's read");
+  require(reads == 4, "a callback in flight before restart queued a fresh session's read");
   dispatch_release(inFlight); dispatch_release(uiEntered); dispatch_release(uiResume);
 
   // Stopped: exactly Apple's implementations again, still called, nothing read.
@@ -133,7 +139,7 @@ int main() { @autoreleasepool { try {
   int before = uiCalls + scanCalls;
   fire(delegate, 4);
   drain();
-  require(uiCalls + scanCalls == before + 4 && reads == 3, "restored callbacks changed");
+  require(uiCalls + scanCalls == before + 4 && reads == 4, "restored callbacks changed");
 
   // Another hook wraps ours: it is kept, ours forwards idly, and is never wrapped twice.
   hookWifiNative("MAK4TestWiFiDelegate", session);
@@ -143,12 +149,12 @@ int main() { @autoreleasepool { try {
   require(method_getImplementation(method) == (IMP)foreignUI, "another hook was clobbered");
   require(impOf(native, scan) == (IMP)nativeScan, "the unwrapped hook was not restored");
   before = uiCalls; fire(delegate, 1); drain();
-  require(uiCalls == before + 1 && foreignCalls == 1 && reads == 3, "an idle wrapped hook read or lost the call");
+  require(uiCalls == before + 1 && foreignCalls == 1 && reads == 4, "an idle wrapped hook read or lost the call");
   session = wifiChannel.start();
   hookWifiNative("MAK4TestWiFiDelegate", session);
   require(method_getImplementation(method) == (IMP)foreignUI && impOf(native, scan) == wifiNativeHooks[1].hook, "rehook rewrapped");
   before = uiCalls; fire(delegate, 1); drain();
-  require(uiCalls == before + 1 && foreignCalls == 2 && reads == 4, "a kept hook did not forward once and read");
+  require(uiCalls == before + 1 && foreignCalls == 2 && reads == 5, "a kept hook did not forward once and read");
   method_setImplementation(method, foreignNext); // the other hook removes itself
   unhookWifiNative();
   require(impOf(native, ui) == (IMP)nativeUI && impOf(native, scan) == (IMP)nativeScan, "not restored after the other hook left");
@@ -162,6 +168,12 @@ int main() { @autoreleasepool { try {
   require(method_getImplementation(method) == wifiNativeHooks[0].hook, "a dropped hook was not reinstalled");
   unhookWifiNative();
   require(impOf(native, ui) == (IMP)nativeUI && impOf(native, scan) == (IMP)nativeScan, "final restoration");
+
+  // A late public callback from a previous client cannot replace the new client's
+  // queued marker and cause two reads of the same current state.
+  uint32_t stale = session;session=wifiChannel.start();int beforeReads=reads;
+  queueWifiRead(session);queueWifiRead(stale);queueWifiRead(session);drain();
+  require(reads==beforeReads+1,"a late public callback split the current burst into multiple reads");
 
   [delegate release]; [wifiClient release]; wifiClient = nil; wifiChannel.stop();
   puts("PASS: native Wi-Fi delegate hooks forward typed arguments, coalesce reads, drop stale sessions, restore exactly, keep foreign wrappers and skip incompatible ABIs");

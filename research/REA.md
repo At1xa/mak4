@@ -151,3 +151,42 @@ edges, native/SwiftUI layout-direction checks and shadow insets, with a caller
 at `0x100252168`. `0x1000e177c` cancels an observer indexed by window number.
 These provide the next concrete positioning/lifecycle targets. Their full
 Swift calling convention and the origin of the input rectangles remain unknown.
+
+## Placement follow-up
+
+The next session completed all eight requests and decompiled all seven selected
+functions. Local evidence is `research/local/rea-compatibility-pass2/` and
+`research/local/rea-compatibility-evidence.json`. Reproduce its query recipe with:
+
+```bash
+research/tools/rea-control-center --placement research/local/rea-placement-new
+```
+
+This recipe admits placement addresses only for the known image UUID and checks
+the two missing function seeds against Mach-O `LC_FUNCTION_STARTS`. The call at
+`0x100252168` belongs to entry `0x100252038`; it is not itself an entry. The
+coordinator at `0x1000e1d00` reads the status item's screen, native-window height
+and source rectangle, then calls the public `setFrameTopLeftPoint:` on its
+module window. Source helper `0x10034f438` uses the actual status view's bounds
+and `_NSAccessibilityFrameInView`. The placement path includes layout direction,
+screen bounds, shadow insets and a six-point margin. Its Swift calling convention
+remains incomplete; no recovered Swift signature or ivar offset is used at runtime.
+
+The live probe confirms the source rectangle follows the rehosted SwiftUI view.
+On this 1440×900 screen the native 490×822 module opens at y54; from a floating
+host at y400 it instead opened at y−414. The replacement therefore wraps the
+verified public setter on `ControlCenterApp.ModuleWindow` only, associates its
+placement with a press in a hosted custom item, and bounds its position.
+It preserves native content/actions, dimensions and the measured ten-point
+horizontal shadow margin. A subsequent Wi-Fi-specific live check exposed a
+horizontal overflow too: its 510-point frame reached x1555 on a 1440-point screen
+from the floating host. Horizontal placement is now clamped at the shadow margin
+when native placement goes farther outside it; normal native positions are kept.
+`moduleHook=unavailable` leaves native behavior when class/encoding checks fail.
+
+`research/tools/controlcenter-probe PID inspect|click|dismiss [MODULE]` records
+only selected status-item and visible-window geometry/classes. It does not read
+network names or content, change settings, swap Swift object classes, or call
+unknown Swift functions. `research/tools/controlcenter-check PID NEW_DIRECTORY`
+checks all three positions and restores the prior configuration and native roots.
+These are opt-in live interaction tools, separate from the static REA recipe.
