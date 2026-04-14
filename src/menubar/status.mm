@@ -12,6 +12,7 @@
 #include <optional>
 #include <string>
 #include <vector>
+#include "surface-config.hpp"
 #ifndef MAK4_STATUS_CLASS
 #define MAK4_STATUS_CLASS MAK4StatusView
 #endif
@@ -130,11 +131,6 @@ std::optional<bool> flag(id object,const char *name){
     SEL selector=sel_registerName(name);Method method=class_getInstanceMethod(object_getClass(object),selector);
     if(!method || strcmp(method_getTypeEncoding(method),"B16@0:8"))return std::nullopt;
     return ((BOOL(*)(id,SEL))objc_msgSend)(object,selector);
-}
-NSColor *color(NSArray *values, NSColor *fallback){
-    if(![values isKindOfClass:NSArray.class] || values.count!=3)return fallback;
-    for(id value in values)if(![value isKindOfClass:NSNumber.class] || [value doubleValue]<0 || [value doubleValue]>1)return fallback;
-    return [NSColor colorWithSRGBRed:[values[0] doubleValue] green:[values[1] doubleValue] blue:[values[2] doubleValue] alpha:1];
 }
 void scheduleLayout();
 void unhost(MAK4_STATUS_ENTRY *entry);
@@ -581,16 +577,6 @@ void unhost(MAK4_STATUS_ENTRY *entry){
     }else {[panel orderOut:nil];[panel close];}
     [entries removeObject:entry];
 }
-NSRect barFrame(NSScreen *screen){
-    NSRect frame=screen.frame;frame.size.height=height;
-    NSString *edge=configuration[@"edge"] ?: @"bottom";
-    if([edge isEqual:@"top"])frame.origin.y=NSMaxY(screen.frame)-height;
-    else if([edge isEqual:@"floating"]){
-        frame.origin.x+=[configuration[@"x"] doubleValue];frame.origin.y+=[configuration[@"y"] doubleValue];
-        double width=[configuration[@"width"] doubleValue];if(width>0)frame.size.width=std::min(width,(double)screen.frame.size.width);
-    }
-    return frame;
-}
 // NSWindow.frame of a status window can be stale; WindowServer owns its real position.
 // One WindowServer query for exactly these windows; never a global window list.
 void nativeFrames(const std::vector<MAK4_STATUS_ENTRY *> &shown){
@@ -636,7 +622,7 @@ void layout(){
     }
     for(auto &group:groups){
         if(group.first>=screens.count)continue;
-        NSScreen *screen=screens[group.first];NSRect bar=barFrame(screen);
+        NSScreen *screen=screens[group.first];NSRect bar=menuSurface::frame(configuration,screen.frame,height);
         auto &list=group.second;
         std::stable_sort(list.begin(),list.end(),[](MAK4_STATUS_ENTRY *a,MAK4_STATUS_ENTRY *b){return NSMaxX(a->native)>NSMaxX(b->native);});
         CGFloat inset=NSIsEmptyRect(list.front()->native)?0:std::max(0.0,(double)(NSMaxX(screen.frame)-NSMaxX(list.front()->native)));
@@ -749,9 +735,8 @@ extern "C" const char *mak4_menubar_status_call(const char *command,const char *
             NSData *data=[NSData dataWithContentsOfFile:file];NSError *error=nil;
             id parsed=data?[NSJSONSerialization JSONObjectWithData:data options:0 error:&error]:nil;
             if(![parsed isKindOfClass:NSDictionary.class]){*response="ERROR: missing or invalid bar.json.\n";return;}
-            for(NSString *key in @[@"height",@"x",@"y",@"width"])
-                if(parsed[key] && (![parsed[key] isKindOfClass:NSNumber.class] || !std::isfinite([parsed[key] doubleValue]))){*response="ERROR: invalid bar geometry.\n";return;}
-            if(parsed[@"edge"] && ![@[@"top",@"bottom",@"floating"] containsObject:parsed[@"edge"]]){*response="ERROR: invalid edge.\n";return;}
+            if(!menuSurface::validGeometry(parsed,false)){*response="ERROR: invalid bar geometry.\n";return;}
+            if(!menuSurface::validEdge(parsed)){*response="ERROR: invalid edge.\n";return;}
             if(parsed[@"customViews"] && parsed[@"customViews"]!=(id)kCFBooleanTrue && parsed[@"customViews"]!=(id)kCFBooleanFalse){*response="ERROR: customViews must be a boolean.\n";return;}
             // Retire whichever build is live through the shared slot; dlsym only finds the first
             // loaded image, which still covers builds that predate the slot.
@@ -766,9 +751,8 @@ extern "C" const char *mak4_menubar_status_call(const char *command,const char *
                 proxies=objc_getAssociatedObject(NSApp,key);
                 if(!proxies){proxies=[NSMutableSet new];objc_setAssociatedObject(NSApp,key,proxies,OBJC_ASSOCIATION_RETAIN_NONATOMIC);}
             }
-            height=parsed[@"height"]?[parsed[@"height"] doubleValue]:32;
-            height=std::max(24.0,std::min(96.0,(double)height));
-            background=color(parsed[@"background"],[NSColor colorWithSRGBRed:0.16 green:0.18 blue:0.20 alpha:1]);
+            height=menuSurface::height(parsed,24);
+            background=menuSurface::color(parsed[@"background"],[NSColor colorWithSRGBRed:0.16 green:0.18 blue:0.20 alpha:1]);
             hostCustom=[parsed[@"customViews"] boolValue];
             if(hostCustom && hookModules()){
                 moduleState="on";modules=[NSMapTable weakToWeakObjectsMapTable];

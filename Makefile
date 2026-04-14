@@ -170,7 +170,7 @@ build/menubar-titles: src/menubar/title-controller.mm src/inject/main.cpp src/in
 	codesign --force --sign - --entitlements src/inject/entitlements.plist $@
 
 # Separate, configurable surface; opt-in preview until geometry/status parity is verified.
-build/menubar-bar.dylib: src/menubar/bar.mm src/menubar/native-events.hpp
+build/menubar-bar.dylib: src/menubar/bar.mm src/menubar/native-events.hpp src/menubar/surface-config.hpp
 	@mkdir -p build
 	$(CXX) $(DYLIB) -fobjc-arc -DMAK4_BAR_VIEW=MAK4BarView_$$(shasum -a 256 $^ | shasum -a 256 | cut -c1-16) $< -framework AppKit -framework CoreText -o $@
 
@@ -179,9 +179,9 @@ build/menubar-bar: src/menubar/title-controller.mm src/inject/main.cpp src/injec
 	$(CXX) -arch arm64e $(CXXFLAGS) -fobjc-arc -DMAK4_INJECT_LIBRARY -DMAK4_MENU_RUNTIME='"menubar-bar"' -DMAK4_MENU_ENTRY='"mak4_menubar_bar_call"' -DMAK4_MENU_STATE='"menu-bar"' -DMAK4_MENU_STYLE='"/config/menubar.json"' -DMAK4_MENU_STYLE_FILE='"bar.json"' src/menubar/title-controller.mm src/inject/main.cpp src/inject/bootstrap.S -framework AppKit -o $@
 	codesign --force --sign - --entitlements src/inject/entitlements.plist $@
 
-build/menubar-status.dylib: src/menubar/status.mm
+build/menubar-status.dylib: src/menubar/status.mm src/menubar/surface-config.hpp
 	@mkdir -p build
-	$(CXX) $(DYLIB) -fobjc-arc -DMAK4_STATUS_CLASS=MAK4StatusView_$$(shasum -a 256 $< | cut -c1-16) $< -framework AppKit -o $@
+	$(CXX) $(DYLIB) -fobjc-arc -DMAK4_STATUS_CLASS=MAK4StatusView_$$(shasum -a 256 $^ | shasum -a 256 | cut -c1-16) $< -framework AppKit -o $@
 
 build/menubar-status: src/menubar/title-controller.mm src/inject/main.cpp src/inject/bootstrap.S src/inject/api.hpp src/inject/entitlements.plist
 	@mkdir -p build
@@ -225,14 +225,14 @@ build/menubar-status-test: tests/menubar-status.mm
 	$(CXX) -arch arm64e $(CXXFLAGS) -fobjc-arc $< -framework AppKit -o $@
 
 .PHONY: test-menubar-status
-build/menubar-status-test.dylib: src/menubar/status.mm
+build/menubar-status-test.dylib: src/menubar/status.mm src/menubar/surface-config.hpp
 	@mkdir -p build
-	$(CXX) $(DYLIB) -fobjc-arc -DMAK4_STATUS_CLASS=MAK4StatusTest_$$(shasum -a 256 $< | cut -c1-16) $< -framework AppKit -o $@
+	$(CXX) $(DYLIB) -fobjc-arc -DMAK4_STATUS_CLASS=MAK4StatusTest_$$(shasum -a 256 $^ | shasum -a 256 | cut -c1-16) $< -framework AppKit -o $@
 
 # A second build with its own class names, as after an update while one is still loaded.
-build/menubar-status-second.dylib: src/menubar/status.mm
+build/menubar-status-second.dylib: src/menubar/status.mm src/menubar/surface-config.hpp
 	@mkdir -p build
-	$(CXX) $(DYLIB) -fobjc-arc -DMAK4_STATUS_CLASS=MAK4StatusSecond_$$(shasum -a 256 $< | cut -c1-16) $< -framework AppKit -o $@
+	$(CXX) $(DYLIB) -fobjc-arc -DMAK4_STATUS_CLASS=MAK4StatusSecond_$$(shasum -a 256 $^ | shasum -a 256 | cut -c1-16) $< -framework AppKit -o $@
 
 test-menubar-status: build/menubar-status.dylib build/menubar-status build/menubar-status-test build/menubar-status-test.dylib build/menubar-status-second.dylib
 	./build/menubar-status-test "$(CURDIR)/build/menubar-status-test.dylib" "$(CURDIR)/build/menubar-status-second.dylib"

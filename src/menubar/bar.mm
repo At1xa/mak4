@@ -5,6 +5,7 @@
 #import <objc/runtime.h>
 #import <objc/message.h>
 #include "native-events.hpp"
+#include "surface-config.hpp"
 #include <dlfcn.h>
 #include <algorithm>
 #include <cmath>
@@ -347,11 +348,6 @@ bool keyTrackingEvent(id tracking,NSEvent *event){
     }
     return false;
 }
-NSColor *color(NSArray *values, NSColor *fallback){
-    if(![values isKindOfClass:NSArray.class] || values.count!=3)return fallback;
-    for(id value in values)if(![value isKindOfClass:NSNumber.class] || [value doubleValue]<0 || [value doubleValue]>1)return fallback;
-    return [NSColor colorWithSRGBRed:[values[0] doubleValue] green:[values[1] doubleValue] blue:[values[2] doubleValue] alpha:1];
-}
 id source(NSMenuItem *item, bool first){
     if(item==appleItem)return @"";
     if(item.attributedTitle.length)return item.attributedTitle;
@@ -429,26 +425,18 @@ void dispose(NSPanel *panel){
 void layout(){
     for(NSPanel *panel in panels)dispose(panel);
     [panels removeAllObjects];
-    height=configuration[@"height"]?[configuration[@"height"] doubleValue]:32;
-    height=std::max(18.0,std::min(96.0,(double)height));
+    height=menuSurface::height(configuration,18);
     CGFloat size=configuration[@"fontSize"]?[configuration[@"fontSize"] doubleValue]:14;
     size=std::max(8.0,std::min(32.0,(double)size));
     NSString *fontName=configuration[@"font"];
     font=fontName?[NSFont fontWithName:fontName size:size]:nil;
     if(!font)font=[NSFont menuBarFontOfSize:size];
-    foreground=color(configuration[@"text"],NSColor.whiteColor);
-    NSColor *background=color(configuration[@"background"],[NSColor colorWithSRGBRed:0.16 green:0.18 blue:0.20 alpha:1]);
-    NSColor *selection=color(configuration[@"selection"],[NSColor colorWithSRGBRed:0.22 green:0.40 blue:0.60 alpha:1]);
+    foreground=menuSurface::color(configuration[@"text"],NSColor.whiteColor);
+    NSColor *background=menuSurface::color(configuration[@"background"],[NSColor colorWithSRGBRed:0.16 green:0.18 blue:0.20 alpha:1]);
+    NSColor *selection=menuSurface::color(configuration[@"selection"],[NSColor colorWithSRGBRed:0.22 green:0.40 blue:0.60 alpha:1]);
     model=build();
     for(NSScreen *screen in NSScreen.screens){
-        NSRect frame=screen.frame;
-        frame.size.height=height;
-        NSString *edge=configuration[@"edge"] ?: @"bottom";
-        if([edge isEqual:@"top"])frame.origin.y=NSMaxY(screen.frame)-height;
-        else if([edge isEqual:@"floating"]){
-            frame.origin.x+=[configuration[@"x"] doubleValue];frame.origin.y+=[configuration[@"y"] doubleValue];
-            double width=[configuration[@"width"] doubleValue];if(width>0)frame.size.width=std::min(width,(double)screen.frame.size.width);
-        }
+        NSRect frame=menuSurface::frame(configuration,screen.frame,height);
         NSPanel *panel=[[MAK4_BAR_PANEL alloc] initWithContentRect:frame styleMask:NSWindowStyleMaskBorderless|NSWindowStyleMaskNonactivatingPanel backing:NSBackingStoreBuffered defer:NO];
         panel.identifier=@"mak4.menu-preview";panel.level=NSStatusWindowLevel+1;
         panel.hidesOnDeactivate=NO;panel.releasedWhenClosed=NO;panel.hasShadow=NO;
@@ -493,9 +481,8 @@ extern "C" const char *mak4_menubar_bar_call(const char *command,const char *pat
             NSData *data=[NSData dataWithContentsOfFile:file];NSError *error=nil;
             id parsed=data?[NSJSONSerialization JSONObjectWithData:data options:0 error:&error]:nil;
             if(![parsed isKindOfClass:NSDictionary.class]){*response="ERROR: missing or invalid bar.json.\n";return;}
-            for(NSString *key in @[@"height",@"fontSize",@"x",@"y",@"width"])
-                if(parsed[key] && (![parsed[key] isKindOfClass:NSNumber.class] || !std::isfinite([parsed[key] doubleValue]))){*response="ERROR: invalid bar geometry.\n";return;}
-            if((parsed[@"edge"] && ![@[@"top",@"bottom",@"floating"] containsObject:parsed[@"edge"]]) ||
+            if(!menuSurface::validGeometry(parsed,true)){*response="ERROR: invalid bar geometry.\n";return;}
+            if(!menuSurface::validEdge(parsed) ||
                (parsed[@"font"] && ![parsed[@"font"] isKindOfClass:NSString.class])){*response="ERROR: invalid edge or font.\n";return;}
             if(parsed[@"appleMenu"] && ![parsed[@"appleMenu"] isKindOfClass:NSNumber.class]){*response="ERROR: invalid Apple menu setting.\n";return;}
             // Retire whichever build is live through the shared slot; dlsym only finds the first

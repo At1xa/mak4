@@ -99,8 +99,8 @@ static NSRect popupFrame(){
 }
 // A window's on-screen WindowServer frame in Cocoa coordinates, empty when it is not on screen.
 static NSRect windowBounds(NSWindow *window){
-    NSRect result=NSZeroRect;CGWindowID number=(CGWindowID)window.windowNumber;
-    CFArrayRef ids=CFArrayCreate(nullptr,(const void **)&number,1,nullptr);
+    NSRect result=NSZeroRect;const void *number=(void *)(uintptr_t)window.windowNumber;
+    CFArrayRef ids=CFArrayCreate(nullptr,&number,1,nullptr);
     CFArrayRef list=CGWindowListCreateDescriptionFromArray(ids);CFRelease(ids);
     NSDictionary *info=[(__bridge NSArray *)list firstObject];CGRect bounds;
     if([info[(id)kCGWindowIsOnscreen] boolValue] && CGRectMakeWithDictionaryRepresentation((__bridge CFDictionaryRef)info[(id)kCGWindowBounds],&bounds))
@@ -108,6 +108,17 @@ static NSRect windowBounds(NSWindow *window){
     if(list)CFRelease(list);
     return result;
 }
+// WindowServer uses the physical cursor during native status dragging. Keep it
+// at the fixture's synthetic press and restore its original position afterward.
+struct DragCursor {
+    CGPoint saved;
+    DragCursor(){CGEventRef event=CGEventCreate(nullptr);saved=CGEventGetLocation(event);CFRelease(event);}
+    ~DragCursor(){CGWarpMouseCursorPosition(saved);}
+    void move(NSView *view){
+        NSPoint point=[view.window convertPointToScreen:[view convertPoint:NSMakePoint(NSMidX(view.bounds),NSMidY(view.bounds)) toView:nil]];
+        CGWarpMouseCursorPosition(CGPointMake(point.x,NSMaxY(NSScreen.screens.firstObject.frame)-point.y));
+    }
+};
 static void writeConfig(NSString *directory,NSDictionary *config){
     NSData *data=[NSJSONSerialization dataWithJSONObject:config options:0 error:nil];
     require([data writeToFile:[directory stringByAppendingPathComponent:@"bar.json"] atomically:YES],"config write failed");
@@ -173,6 +184,12 @@ int main(int argc,char **argv){@autoreleasepool{
     NSView *customRoot=customWindow.contentView;NSRect customRootFrame=customRoot.frame,customFrame=customView.frame;
 #pragma clang diagnostic pop
     Native menuNative=capture(menuItem),actionNative=capture(actionItem);
+    if(NSIsEmptyRect(windowBounds(menuNative.window)) || NSIsEmptyRect(windowBounds(actionNative.window))){
+        fputs("Native status tests require a visible menu bar; leave fullscreen and rerun.\n",stderr);
+        for(NSStatusItem *item in @[menuItem,actionItem,customItem])[NSStatusBar.systemStatusBar removeStatusItem:item];
+        [NSFileManager.defaultManager removeItemAtPath:directory error:nil];
+        return 2;
+    }
     int failures=0;
     auto check=[&](const char *name,auto body){
         try{
@@ -276,6 +293,7 @@ int main(int argc,char **argv){@autoreleasepool{
         NSWindow *host=actionItem.button.window;
         unsigned before=actions;unsigned long refused=counter(call,"unsupported"),started=counter(call,"drags"),presented=counter(call,"presents");
         for(NSStatusItem *item in @[actionItem,menuItem]){
+            DragCursor cursor;cursor.move(item.button);
             __block unsigned opens=0;onOpen=^(NSMenu *opened){++opens;[opened cancelTrackingWithoutAnimation];};
             postOne(item.button,NSEventTypeLeftMouseDown,NSEventModifierFlagCommand);settle();
             require(nativeDragging(item),"native drag not started from the host");
@@ -512,6 +530,7 @@ int main(int argc,char **argv){@autoreleasepool{
         NSMutableDictionary *top=[config mutableCopy];top[@"edge"]=@"top";top[@"height"]=@32;writeConfig(directory,top);
         call("set",directory.UTF8String);
         unsigned long started=counter(call,"drags");
+        DragCursor cursor;cursor.move(customView);
         postOne(customView,NSEventTypeLeftMouseDown,NSEventModifierFlagCommand);settle();
         require(nativeDragging(customItem) && customView.clicks==clicks+1,"custom cmd-press did not start the native drag");
         postOne(customView,NSEventTypeLeftMouseDragged,NSEventModifierFlagCommand);
