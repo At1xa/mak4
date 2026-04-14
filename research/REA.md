@@ -102,3 +102,28 @@ on the transaction map. `Tile fileURL` resolves URL resources/bookmarks. Base
 `Tile bundleIdentifier` returns nil; desktop tiles provide an override.
 Runtime ABI, generation handling and action routing remain integration gates.
 The future thick panel consumes application/items; Trash stays separate.
+
+## Dock screen reservation and native-bar hiding (2026-10-17)
+
+Sessions: `research/local/rea-dock-reservation-{,callers-,decompile-}*` on the same Dock
+image (UUID `485b91459ff03738b6fddc9d9eb50e6c`). Dock imports the primitives a replacement
+panel needs; their only resolved call sites:
+
+- `SLSSetDockRectWithOrientation` (stub `0x1002e7aa0`) is called only from
+  `FUN_10003572c` (callers `0x100018364`, `0x100036274`, `0x100065610`, `0x1000656e0`,
+  `0x100067810`). Arguments: x, y, w, h as doubles (x comes from `FUN_100018d1c`), the
+  global connection `DAT_1003ebee0`, a caller-supplied 32-bit value (display), and an
+  orientation code: 2 by default, 3 when `DAT_1003ec110 == 1`, 4 when it is 2. The last
+  rect is cached and identical calls are skipped. Before the call Dock posts
+  `CGSPostBroadcastNotification(0x4b1, {float x,y,w,h; display; orientation}, 0x18)`.
+- `CGSSetMenuBarBounds` (stub `0x1002e6ac0`, four callers): `FUN_10014c30c` resets it with
+  `(0,0,0,0, -2.0, connection, 1)`.
+- `SLSTransactionSetMenuBarSystemOverrideAlpha` (stub `0x1002e7cb0`, five callers):
+  `FUN_10010e894` sets an animated alpha per space id in a list on a transaction, or
+  `SLSTransactionClearMenuBarSystemOverrideAlphas(transaction)` to restore.
+- `SLSGetDisplayMenubarHeight` is read from `FUN_100229fcc`.
+
+These are signatures recovered from call sites; the exact types (display id vs. other
+32-bit value, float vs. double for alpha) still need validation against SkyLight before
+any call. Next: decompile `FUN_100018d1c` and the five reservation callers, then
+SkyLight's implementations.

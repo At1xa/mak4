@@ -185,12 +185,8 @@ loading uses LLDB. Unconfirmed loader-worker exit retains mappings safely.
 ## Verification and reference
 
 ```bash
-make test
-make test-menubar-bar test-menubar-events test-menubar-control-port
-make test-menubar-status test-menubar-multi-owner test-menubar-status-native
-make test-menubar-titles test-menubar-titles-native test-menubar-layers
-make test-menu-panel test-menu-background
-make test-inject
+make test        # fast, no foreground windows
+make test-live   # foreground suites, run alone with the native bar visible
 ```
 
 Run foreground AppKit/live interaction tests sequentially with an unlocked,

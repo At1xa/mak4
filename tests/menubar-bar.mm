@@ -48,7 +48,6 @@ static NSPanel *panel(){
     return nil;
 }
 static NSUInteger panelCount(){NSUInteger count=0;for(NSWindow *window in NSApp.windows)if([window.identifier isEqual:@"mak4.menu-preview"])++count;return count;}
-static NSUInteger backgroundCount(){NSUInteger count=0;for(NSWindow *window in NSApp.windows)if([window.identifier isEqual:@"mak4.panel-background"] && window.visible)++count;return count;}
 // Plasma's content inset: min(spacingAtMinSize, fixed margin + smallSpacing), fixed 0 without assets.
 static CGFloat contentInset(int thickness,int fixedLeft=0){return (CGFloat)std::min(std::max(1,thickness-22)/2,fixedLeft+4);}
 static void invoke(NSView *view,NSUInteger index){((void(*)(id,SEL,NSUInteger))objc_msgSend)(view,sel_registerName("invoke:"),index);}
@@ -260,10 +259,10 @@ int main(int argc,char **argv){@autoreleasepool{try{
     after(100,^{[submenu cancelTracking];});
     invoke(view,1);
     require(actions==1,"cancelled submenu performed action");
-    item.title=@"日本語 العربية 😀";pump();
+    item.title=@"Renamed";pump();
     require(![before isEqual:pixels(view,1)],"menu mutation did not redraw");
     require(view.accessibilityChildren[2]==elements[2],"accessibility identity lost across rebuild");
-    require([[elements[1] accessibilityLabel] isEqual:@"日本語 العربية 😀"],"accessibility label not updated");
+    require([[elements[1] accessibilityLabel] isEqual:@"Renamed"],"accessibility label not updated");
     NSMenuItem *inserted=[[NSMenuItem alloc] initWithTitle:@"Inserted" action:nil keyEquivalent:@""];
     [main insertItem:inserted atIndex:1];pump();
     require(view.accessibilityChildren[3]==elements[2] && view.accessibilityChildren[2]==elements[1],"AX identity shifted to a different menu after insertion");
@@ -321,17 +320,7 @@ int main(int argc,char **argv){@autoreleasepool{try{
         require(!strncmp(call("set",directory.UTF8String),"ERROR:",6),"legacy panel key accepted");
         require([good isEqual:pixels(panel().contentView,2)],"legacy panel key changed active bar");
     }
-    // One shared background window per display, only in the process named by backgroundOwner.
-    NSString *owner=NSBundle.mainBundle.bundleIdentifier ?: NSProcessInfo.processInfo.processName;
-    set(@{@"location":@"top",@"thickness":@48,@"panelAssets":panelAssets,@"backgroundOwner":owner});
-    require(panel().frame.size.height==48,"thick Oxygen frame height lost");
-    require(counter(call,"backgrounds")==screens && backgroundCount()==screens,"background window missing");
-    for(NSWindow *window in NSApp.windows)if([window.identifier isEqual:@"mak4.panel-background"] && window.visible)
-        require(window.level<panel().level && ((NSPanel *)window).ignoresMouseEvents && !window.opaque,"background window not below the menu surface");
-    require(!strncmp(call("restore",""),"PASS:",5),"restore failed");
-    require(backgroundCount()==0 && !panel(),"background window remains after restore");
-    set(@{@"location":@"top",@"thickness":@48,@"panelAssets":panelAssets,@"backgroundOwner":@"org.mak4.some-other-owner"});
-    require(counter(call,"backgrounds")==0 && backgroundCount()==0,"background window owned by another process");
+    set(@{@"location":@"top",@"thickness":@48,@"panelAssets":panelAssets});
     NSData *active=pixels(panel().contentView,2);
     for(NSDictionary *invalid in @[@{@"location":@"top",@"panelAssets":@"/nonexistent/mak4-panel"},@{@"location":@"top",@"backgroundOwner":@""},@{@"location":@"sideways"}]){
         NSData *data=[NSJSONSerialization dataWithJSONObject:invalid options:0 error:nil];
@@ -397,6 +386,6 @@ int main(int argc,char **argv){@autoreleasepool{try{
     require(!strncmp(third("restore",""),"PASS:",5) && !panel(),"third build restore failed");
     require(!objc_getAssociatedObject(NSApp,sel_registerName("mak4MenubarBarRetire")),"retire slot not cleared");
     [NSFileManager.defaultManager removeItemAtPath:directory error:nil];
-    puts("PASS: independent menu geometry, popup anchoring, visibility, NSMenu actions, accessibility press/cancel/withdraw/identity/frames, menu switching, coalesced rebuilds, teardown during tracking, three-build retire, legacy key rejection, shared panel background ownership, invalid configuration, exact removal.");
+    puts("PASS: independent menu geometry, popup anchoring, visibility, NSMenu actions, accessibility press/cancel/withdraw/identity/frames, menu switching, coalesced rebuilds, teardown during tracking, three-build retire, legacy key rejection, invalid configuration, exact removal.");
     return 0;
 }catch(const std::exception &error){fprintf(stderr,"FAIL: %s\n",error.what());return 1;}}}

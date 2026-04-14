@@ -56,12 +56,11 @@ RF-to-screen latency and their total CPU cost remain unmeasured.
 
 ```bash
 make test
-make test-menubar-bar test-menubar-status test-menubar-multi-owner
-make test-menubar-control-port test-menubar-events
-make test-menu-panel test-menu-background
-make test-menubar-status-native test-menubar-titles-native
+make test        # fast, no foreground windows
+make test-live   # foreground suites, run alone with the native bar visible
 make benchmark-buttons benchmark-previews
-make test-menubar-titles
+make test        # fast, no foreground windows
+make test-live   # foreground suites, run alone with the native bar visible
 ```
 
 Run foreground integrations sequentially. Stop REA/Ghidra and model helpers before

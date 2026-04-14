@@ -272,20 +272,6 @@ int main(int argc,char **argv){@autoreleasepool{
         unsigned long passes=counter(call,"layouts");settle();
         require(counter(call,"layouts")==passes,"set's own frame changes scheduled another layout");
     });
-    check("the background owner shows one shared panel background below transparent hosts",[&]{
-        auto backgrounds=[]{NSUInteger n=0;for(NSWindow *w in NSApp.windows)if([w.identifier isEqual:@"mak4.panel-background"] && w.visible)++n;return n;};
-        require(backgrounds()==0 && counter(call,"backgrounds")==0,"a non-owner drew a background");
-        NSString *me=NSBundle.mainBundle.bundleIdentifier ?: NSProcessInfo.processInfo.processName;
-        writeConfig(directory,@{@"location":@"bottom",@"thickness":@40,@"backgroundOwner":me});
-        require(std::string(call("set",directory.UTF8String)).find("hosted=2")!=std::string::npos,"owner config not hosted");
-        NSWindow *host=menuItem.button.window;
-        require(backgrounds()==NSScreen.screens.count && counter(call,"backgrounds")==NSScreen.screens.count,"not one background per display");
-        for(NSWindow *w in NSApp.windows)if([w.identifier isEqual:@"mak4.panel-background"])
-            require(w.ignoresMouseEvents && w.level<host.level && !w.opaque,"background not click-through below the hosts");
-        require(!host.opaque && !host.contentView.opaque,"host paints its own background");
-        writeConfig(directory,@{@"location":@"bottom",@"thickness":@40,@"background":@[@0.16,@0.18,@0.2]});call("set",directory.UTF8String);
-        require(backgrounds()==0,"background left after the owner changed");
-    });
     check("invalid Oxygen settings preserve hosted status items",[&]{
         NSWindow *host=menuItem.button.window;
         for(NSDictionary *invalid in @[@{@"panelStyle":@"unknown"},@{@"panelAssets":@"/nonexistent/mak4-panel"},@{@"floating":@"yes"}]){

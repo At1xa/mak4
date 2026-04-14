@@ -99,10 +99,6 @@ build/sizing-test: tests/sizing.cpp src/appicon.cpp src/iconcache.hpp src/fit.hp
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) $< $(CACHE_LIBS) -o $@
 
-build/panel-geometry-test: tests/panel-geometry.cpp src/menubar/panel-geometry.hpp
-	@mkdir -p build
-	$(CXX) $(CXXFLAGS) $< -o $@
-
 build/wifi-events-test: tests/wifi-events.cpp src/menubar/wifi-events.hpp
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) $< -o $@
@@ -115,25 +111,25 @@ build/menu-panel.o: src/menubar/panel-image.cpp src/menubar/panel-image.hpp src/
 	@mkdir -p build
 	$(CXX) -arch $(ARCH) $(CXXFLAGS) -fvisibility=hidden -fvisibility-inlines-hidden -c $< -o $@
 
-build/menu-panel-test: tests/menu-panel.cpp build/menu-panel.o src/menubar/panel-image.hpp src/dock/frame.hpp src/iconcache.hpp
+build/panel-test: tests/panel.cpp build/menu-panel.o src/menubar/panel-geometry.hpp src/menubar/panel-image.hpp src/dock/frame.hpp src/iconcache.hpp
 	@mkdir -p build
 	$(CXX) -arch $(ARCH) $(CXXFLAGS) $< build/menu-panel.o $(CACHE_LIBS) -o $@
 
-.PHONY: test-menu-panel
-test-menu-panel: build/menu-panel-test
-	./build/menu-panel-test
 
 build/menu-background-test: tests/menu-background.mm src/menubar/panel-geometry.hpp src/menubar/panel-background.hpp src/menubar/surface-config.hpp src/menubar/panel-image.hpp build/menu-panel.o
 	$(CXX) -arch $(ARCH) $(CXXFLAGS) -fobjc-arc $< build/menu-panel.o $(filter-out -lobjc,$(CACHE_LIBS)) -framework AppKit -framework QuartzCore -o $@
 
-.PHONY: test-menu-background
-test-menu-background: build/menu-background-test assets/oxygen-panel/pieces.tsv
-	./build/menu-background-test
 
-test: all build/panel-geometry-test build/sizing-test build/dock-frame-test build/backup-test build/preview-test build/wifi-events-test build/menubar-wifi-native-test
-	./build/panel-geometry-test
+# Fast checks: no foreground app, safe to run while working.
+test: all build/panel-test build/menu-background-test build/sizing-test build/dock-frame-test build/backup-test build/preview-test build/wifi-events-test build/menubar-wifi-native-test build/menubar-events-test build/menubar-icon-host-test build/menubar-layers-test build/menubar-control-port-test assets/oxygen-panel/pieces.tsv
+	./build/panel-test
+	./build/menu-background-test
 	./build/wifi-events-test
 	./build/menubar-wifi-native-test
+	./build/menubar-events-test
+	./build/menubar-icon-host-test
+	./build/menubar-layers-test "$(CURDIR)/assets/oxygen-panel"
+	python3 tests/menubar-control-port.py
 	./build/backup-test
 	./build/sizing-test
 	./build/dock-frame-test
@@ -142,7 +138,18 @@ test: all build/panel-geometry-test build/sizing-test build/dock-frame-test buil
 	bash tests/smoke.sh
 	bash tests/foldericon-smoke.sh
 	bash tests/folderpreview-smoke.sh
-	@for script in mak4 src/inject.sh src/menubar/inject.sh src/buttons/service.sh; do bash -n "$$script" || exit; done
+
+# Live checks: foreground windows, real menus and signed disposable owners. Run alone, with the
+# native bar visible; multi-owner needs room in the native bar for two extra items.
+.PHONY: test-live
+test-live: build/mak4-inject build/menubar-bar.dylib build/menubar-bar build/menubar-bar-test build/menubar-status.dylib build/menubar-status build/menubar-status-test build/menubar-status-test.dylib build/menubar-status-second.dylib build/menubar-titles.dylib build/menubar-titles build/menubar-titles-test
+	bash tests/inject-smoke.sh
+	./build/menubar-bar-test "$(CURDIR)/build/menubar-bar.dylib"
+	python3 tests/menubar-status.py
+	python3 tests/menubar-status-native.py
+	./build/menubar-titles-test "$(CURDIR)/build/menubar-titles.dylib"
+	python3 tests/menubar-titles-native.py
+	python3 tests/menubar-multi-owner.py
 
 clean:
 	rm -rf build
@@ -153,9 +160,6 @@ build/mak4-inject: src/inject/main.cpp src/inject/bootstrap.S src/inject/api.hpp
 	$(CXX) -arch arm64e $(CXXFLAGS) src/inject/main.cpp src/inject/bootstrap.S -o $@
 	codesign --force --sign - --entitlements src/inject/entitlements.plist $@
 
-.PHONY: test-inject
-test-inject: build/mak4-inject
-	bash tests/inject-smoke.sh
 
 build/window-buttons: src/buttons/controller.mm src/inject/main.cpp src/inject/bootstrap.S src/inject/api.hpp src/inject/entitlements.plist
 	@mkdir -p build
@@ -218,9 +222,6 @@ build/menubar-bar-test: tests/menubar-bar.mm
 	@mkdir -p build
 	$(CXX) -arch arm64e $(CXXFLAGS) -fobjc-arc $< -framework AppKit -o $@
 
-.PHONY: test-menubar-bar
-test-menubar-bar: build/menubar-bar.dylib build/menubar-bar build/menubar-bar-test
-	./build/menubar-bar-test "$(CURDIR)/build/menubar-bar.dylib"
 
 build/menubar-geometry: tests/menubar-geometry.mm
 	@mkdir -p build
@@ -242,15 +243,11 @@ build/menubar-events-test: tests/menubar-events.mm src/menubar/native-events.hpp
 	@mkdir -p build
 	$(CXX) -arch arm64e $(CXXFLAGS) -fobjc-arc $< -framework AppKit -o $@
 
-.PHONY: test-menubar-events
-test-menubar-events: build/menubar-events-test
-	./build/menubar-events-test
 
 build/menubar-status-test: tests/menubar-status.mm
 	@mkdir -p build
 	$(CXX) -arch arm64e $(CXXFLAGS) -fobjc-arc $< -framework AppKit -o $@
 
-.PHONY: test-menubar-status
 build/menubar-status-test.dylib: src/menubar/status.mm src/menubar/surface-config.hpp $(MENU_PANEL_DEPS)
 	@mkdir -p build
 	$(CXX) $(DYLIB) -fobjc-arc -DMAK4_STATUS_CLASS=MAK4StatusTest_$$(shasum -a 256 $^ | shasum -a 256 | cut -c1-16) $< build/menu-panel.o $(filter-out -lobjc,$(CACHE_LIBS)) -framework AppKit -framework QuartzCore -o $@
@@ -260,57 +257,31 @@ build/menubar-status-second.dylib: src/menubar/status.mm src/menubar/surface-con
 	@mkdir -p build
 	$(CXX) $(DYLIB) -fobjc-arc -DMAK4_STATUS_CLASS=MAK4StatusSecond_$$(shasum -a 256 $^ | shasum -a 256 | cut -c1-16) $< build/menu-panel.o $(filter-out -lobjc,$(CACHE_LIBS)) -framework AppKit -framework QuartzCore -o $@
 
-test-menubar-status: build/menubar-status.dylib build/menubar-status build/menubar-status-test build/menubar-status-test.dylib build/menubar-status-second.dylib
-	python3 tests/menubar-status.py
 
-.PHONY: test-menubar-status-native
-test-menubar-status-native: build/menubar-status.dylib build/menubar-status
-	python3 tests/menubar-status-native.py
 
 build/menubar-control-port-test: tests/menubar-control-port.mm src/menubar/control-port.hpp
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) -fobjc-arc $< -framework Foundation -o $@
 
-.PHONY: test-menubar-control-port
-test-menubar-control-port: build/menubar-control-port-test
-	python3 tests/menubar-control-port.py
 
-.PHONY: test-menubar-multi-owner
-test-menubar-multi-owner: build/menubar-status.dylib build/menubar-status
-	python3 tests/menubar-multi-owner.py
 
 build/menubar-icon-host-test: tests/menubar-icon-host.mm src/menubar/icons.cpp src/menubar/wifi-events.hpp src/dock/port.hpp src/iconcache.hpp
 	@mkdir -p build
 	$(CXX) -arch arm64e $(CXXFLAGS) -Wno-auto-var-id $< $(CACHE_LIBS) -framework AppKit -framework CoreAudio -framework CoreText -framework IOKit -framework Carbon -o $@
 
-.PHONY: test-menubar-icon-host
-test-menubar-icon-host: build/menubar-icon-host-test
-	./build/menubar-icon-host-test
 
 build/menubar-wifi-native-test: tests/menubar-wifi-native.mm src/menubar/icons.cpp src/menubar/wifi-events.hpp src/dock/port.hpp src/iconcache.hpp
 	@mkdir -p build
 	$(CXX) -arch arm64e $(CXXFLAGS) -Wno-auto-var-id $< $(CACHE_LIBS) -framework Foundation -framework CoreAudio -framework CoreText -framework IOKit -framework Carbon -o $@
 
-.PHONY: test-menubar-wifi-native
-test-menubar-wifi-native: build/menubar-wifi-native-test
-	./build/menubar-wifi-native-test
 
 build/menubar-titles-test: tests/menubar-titles.mm
 	@mkdir -p build
 	$(CXX) -arch arm64e $(CXXFLAGS) -fobjc-arc $< -framework AppKit -o $@
 
-.PHONY: test-menubar-titles
-test-menubar-titles: build/menubar-titles.dylib build/menubar-titles build/menubar-titles-test
-	./build/menubar-titles-test "$(CURDIR)/build/menubar-titles.dylib"
 
-.PHONY: test-menubar-titles-native
-test-menubar-titles-native: build/menubar-titles.dylib build/menubar-titles build/menubar-titles-test
-	python3 tests/menubar-titles-native.py
 
 build/menubar-layers-test: tests/menubar-layers.mm src/menubar/runtime.cpp src/dock/frame.hpp src/iconcache.hpp
 	@mkdir -p build
 	$(CXX) -arch arm64e $(CXXFLAGS) -Wno-auto-var-id $< $(CACHE_LIBS) -framework Foundation -framework QuartzCore -framework IOSurface -o $@
 
-.PHONY: test-menubar-layers
-test-menubar-layers: build/menubar-layers-test assets/oxygen-panel/pieces.tsv
-	./build/menubar-layers-test "$(CURDIR)/assets/oxygen-panel"

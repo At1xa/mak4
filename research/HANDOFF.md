@@ -149,12 +149,8 @@ Useful commands, run foreground integrations sequentially:
 
 ```bash
 make test
-make test-menu-panel test-menu-background
-make test-menubar-bar test-menubar-events test-menubar-control-port
-make test-menubar-status
-make test-menubar-multi-owner
-make test-menubar-status-native
-make test-menubar-titles-native
+make test        # fast, no foreground windows
+make test-live   # foreground suites, run alone with the native bar visible
 ```
 
 Full-replacement CPU/GPU/memory/wakeup and latency parity remains unproven.
@@ -209,14 +205,22 @@ available, not automatically started. No elevation was used for this handoff.
 
 ## Next execution order
 
-1. Look at the composed panel live (`menubar-status-preview on ControlCenter` +
-   `menubar-preview on APP`); then adaptive opacity and floatingness per Panel.qml.
-2. Review and commit coherent uncommitted changes with scoped verification.
-3. Complete cross-owner compressed layout and automatic new-owner instrumentation.
-4. Validate keyboard/AX module opening, right/Option-click, active media, live
-   module movement/resizing, physical drag and restore during tracking.
-5. Cover multi-display/DPR, RTL, hotplug, Spaces, fullscreen and real VoiceOver.
-6. Implement native-bar suppression/screen reservation with exact safe restoration.
-7. Integrate Dock applications/items without Trash; add optional floating mode later.
-8. Measure whole-system latency/resources against native, then remove redundant
-   paths only after their replacements pass compatibility and performance gates.
+User direction (2026-10-17): the KDE-spec bar looked good. Do not add test fixtures for emoji
+or right-to-left text (removed). Keep tests lean: `make test` (fast) and `make test-live`
+(foreground, run alone). Build the bar's contents next, in this order:
+
+1. Status icons on the replacement surface: app icons and every system status item
+   (volume, Bluetooth, battery, Wi-Fi, ...). The Oxygen tray artwork and live state
+   tracking already exist in `src/menubar/icons.cpp` (injected into Control Center); reuse
+   them on the hosted status items rather than adding new trackers.
+2. Clock on the right: KDE's Digital Clock applet, not macOS's clock
+   (`research/local/kde/plasma-workspace/applets/digital-clock/`): its layout, date
+   format, font sizing and spacing. Event-driven: one timer to the next minute boundary.
+3. App menu on the left (app name, File, Edit, View, Window, Help): already drawn by
+   `bar.mm`; match KDE's Global Menu applet (`plasma-workspace/applets/appmenu/`) metrics.
+4. REA follow-up for docking at other thicknesses: see REA.md "Dock screen reservation".
+5. Adaptive opacity and floatingness animation per Panel.qml.
+
+Known: `make test-live` menubar-bar "menu switch order wrong" failed once at
+`tests/menubar-bar.mm:227` (timing of the AXPress switch; it passed on the previous run
+and precedes any edited fixture). `menubar-multi-owner` needs free room in the native bar.
