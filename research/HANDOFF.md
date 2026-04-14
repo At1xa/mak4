@@ -17,7 +17,10 @@ streams are ignored local artifacts:
   cross-owner packing reproduced, other AX/keyboard claims remain unverified.
 - `research/local/opus-popup-bounds-pass2.{md,jsonl}`: native module bounds.
 - `research/local/opus-status-adoption-pass2.{md,jsonl}`: new-item adoption.
-- `research/local/big-pickle-final-pass2.{md,jsonl}`: final lifecycle review.
+- `research/local/big-pickle-final-pass2.jsonl`: optional final review's partial
+  stream. It made six read-only calls but produced no conclusion after eleven
+  minutes; the owned CLI/server were stopped. Do not count it as a completed
+  review. The earlier Big Pickle review above completed and informed the slot fix.
 
 REA completed another eight-query session, decompiling seven of seven placement
 functions: `research/local/rea-compatibility-pass2/`, evidence bundle
@@ -27,6 +30,9 @@ The native coordinator obtains a source rectangle from the real status view,
 then calls public `setFrameTopLeftPoint:`. Reproduce through the tracked
 `research/tools/rea-control-center --placement NEW_DIRECTORY`; details in
 [REA.md](REA.md). No guessed Swift calling convention is used in the runtime.
+The tracked recipe itself was subsequently rerun successfully; all eight calls,
+seven successful functions, evidence export and closure are saved in
+`research/local/rea-placement-verified-pass2/`.
 
 Implemented continuation:
 
