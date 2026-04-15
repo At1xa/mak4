@@ -152,16 +152,40 @@ inline NSImage *maskImage(CGImageRef mask,NSSize size){return mask?[[NSImage all
 // control points, so the same curves animate here as in Plasma.
 inline void animateOpacity(CALayer *layer,double target){
     if(!layer)return;
+    // QML's Behavior runs when the target changes, not for repeated assignments of
+    // the same target. Keep an in-flight fade's original deadline.
+    if(layer.opacity==(float)target)return;
     double from=layer.presentationLayer?layer.presentationLayer.opacity:layer.opacity;
     [CATransaction begin];[CATransaction setDisableActions:YES];
     layer.opacity=(float)target;
     [CATransaction commit];
-    if(std::fabs(from-target)<1e-6)return;
+    if(std::fabs(from-target)<1e-6){[layer removeAnimationForKey:@"panelOpacity"];return;}
     CABasicAnimation *animation=[CABasicAnimation animationWithKeyPath:@"opacity"];
     animation.fromValue=@(from);animation.toValue=@(target);
     animation.duration=kdePanel::longDuration/1000.0;
     animation.timingFunction=[CAMediaTimingFunction functionWithControlPoints:(float)kdePanel::outCubicControl[0] :(float)kdePanel::outCubicControl[1] :(float)kdePanel::outCubicControl[2] :(float)kdePanel::outCubicControl[3]];
     [layer addAnimation:animation forKey:@"panelOpacity"];
+}
+// Panel.qml:151-179 keeps the translucent frame at full opacity during a fade,
+// then makes it invisible at panelOpacity == 1. A discrete layer animation holds
+// it until that endpoint without a completion block or an idle timer. Fading back
+// shows it immediately. Missing optional solid artwork keeps the translucent frame.
+inline void animatePanelOpacity(CALayer *translucent,CALayer *opaque,double target){
+    if(!translucent || !opaque)return;
+    const bool changed=opaque.opacity!=(float)target;
+    animateOpacity(opaque,target);
+    const float visible=target==1 && opaque.contents?0:1;
+    if(!changed && translucent.opacity==visible)return;
+    [CATransaction begin];[CATransaction setDisableActions:YES];
+    translucent.opacity=visible;
+    [translucent removeAnimationForKey:@"translucentVisibility"];
+    if(!visible && [opaque animationForKey:@"panelOpacity"]){
+        CAKeyframeAnimation *hold=[CAKeyframeAnimation animationWithKeyPath:@"opacity"];
+        hold.values=@[@1,@0];hold.keyTimes=@[@0,@1];hold.calculationMode=kCAAnimationDiscrete;
+        hold.duration=kdePanel::longDuration/1000.0;
+        [translucent addAnimation:hold forKey:@"translucentVisibility"];
+    }
+    [CATransaction commit];
 }
 struct Background {
     NSMutableArray<NSPanel *> *windows=[NSMutableArray new];
@@ -275,10 +299,14 @@ struct Background {
         const bool pinned=config[@"panelCovered"]!=nil;
         const bool pinnedCovered=[config[@"panelCovered"] boolValue];
         const double reference=menuSurface::primaryHeight();
+        // Coverage cannot affect a non-adaptive opacity target. Do not query
+        // WindowServer for fixed modes or a pinned state; otherwise query once
+        // for all displays, rather than taking a separate snapshot for each.
+        NSArray *coverage=!pinned && appearance.mode==kdePanel::OpacityMode::Adaptive?coverageWindows():nil;
         for(NSUInteger i=0;i<windows.count;++i){
-            appearance.screenCovered=pinned?pinnedCovered:menuSurface::windowCovers(regions[i].rectValue,reference);
-            CALayer *opaque=windows[i].contentView.subviews.lastObject.layer.sublayers[ShadowLayers+1];
-            animateOpacity(opaque,kdePanel::resolve(appearance).opaque?1.0:0.0);
+            appearance.screenCovered=pinned?pinnedCovered:menuSurface::windowCovers(coverage,regions[i].rectValue,reference);
+            NSArray<CALayer *> *layers=windows[i].contentView.subviews.lastObject.layer.sublayers;
+            animatePanelOpacity(layers[ShadowLayers],layers[ShadowLayers+1],kdePanel::resolve(appearance).opaque?1.0:0.0);
         }
     }
     void clear(){for(NSPanel *panel in windows){[panel orderOut:nil];[panel close];}[windows removeAllObjects];[regions removeAllObjects];}

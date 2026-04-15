@@ -223,6 +223,8 @@ static const Entry *entryAt(MAK4_BAR_VIEW *view, NSInteger index){
         CGContextSetTextPosition(context,entry.rect.origin.x+6,round((self.bounds.size.height-entry.ascent-entry.descent)/2+entry.descent));
         CTLineDraw(entry.line,context);
     }
+    // A disabled menu title must not dim the separate Digital Clock applet.
+    CGContextSetAlpha(context,1);
     drawClock(context,self.bounds,dirty);
     CGContextRestoreGState(context);++draws;
 }

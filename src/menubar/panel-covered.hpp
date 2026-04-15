@@ -19,17 +19,20 @@ inline NSRect dodgeRegion(NSRect window,NSRect screen,const char *location,int d
     if(location && !std::strcmp(location,"bottom"))region.origin.y+=distance;else region.origin.y-=distance;
     return NSIntersectionRect(region,screen);
 }
-// True when a layer-0 window of another process overlaps `region`. Coordinates are Cocoa's
+// True when a layer-0 window overlaps `region`. Coordinates are Cocoa's
 // (origin bottom-left of the primary display); CGWindowBounds is y-down from the top of the
 // primary display, so y is mirrored. The desktop, hidden, minimized and transparent windows
 // are not on the list or are skipped; our own surfaces sit above layer 0.
-inline bool windowCovers(NSRect region,double primaryHeight){
-    NSArray *list=(__bridge_transfer NSArray *)CGWindowListCopyWindowInfo(kCGWindowListOptionOnScreenOnly|kCGWindowListExcludeDesktopElements,kCGNullWindowID);
+// The caller shares one WindowServer snapshot across all displays in an update.
+inline NSArray *coverageWindows(){
+    return (__bridge_transfer NSArray *)CGWindowListCopyWindowInfo(kCGWindowListOptionOnScreenOnly|kCGWindowListExcludeDesktopElements,kCGNullWindowID);
+}
+inline bool windowCovers(NSArray *list,NSRect region,double primaryHeight){
     if(!list || NSIsEmptyRect(region))return false;
-    const pid_t self=getpid();
     for(NSDictionary *info in list){
         if([info[(__bridge NSString *)kCGWindowLayer] intValue]!=0)continue; // the Dock, menu bar, our surfaces
-        if([info[(__bridge NSString *)kCGWindowOwnerPID] intValue]==self)continue;
+        // A background owner can also have ordinary application windows. Filter
+        // our surfaces by their layer, not by excluding the entire owner process.
         if([info[(__bridge NSString *)kCGWindowAlpha] doubleValue]<=0)continue;
         CGRect bounds=CGRectNull;
         if(!CGRectMakeWithDictionaryRepresentation((__bridge CFDictionaryRef)info[(__bridge NSString *)kCGWindowBounds],&bounds))continue;
