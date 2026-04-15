@@ -253,3 +253,8 @@ a physical first click reopen its existing PID and create its window. The fixtur
 exits and the original foreground app/state is restored. Exit tests cover timed
 expiry, SIGINT, SIGTERM and SIGHUP. Evidence: [panel-preview.json](panel-preview.json).
 No new private ABI or native UI suppression is exercised by these tests.
+
+Current user acceptance failures and REA priorities are recorded in
+[Claude execution handoff](CLAUDE_HANDOFF.md). Global application menu visuals
+already exist in KDE appmenu; native menu ownership belongs to AppKit/WindowServer.
+The task/clock host has no overview/fullscreen lifecycle or native UI suppression.

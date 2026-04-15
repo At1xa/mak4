@@ -27,14 +27,14 @@
     "png_artwork_scale": 2,
     "drawing_reads_files": false,
     "clock_text_matrix": "Set upright and explicitly restore original matrix",
-    "transient_whole_strip_inversion": "User-reported; not reproduced in startup captures",
+    "transient_whole_strip_inversion": "User confirms task icons are upside down; coordinate mismatch identified, fix pending",
     "startup_captures": {
       "heights": [
         24,
         48
       ],
       "frames_per_height": 3,
-      "result": "Upright icons and text",
+      "result": "Not an orientation/fidelity acceptance test; user confirms inverted icons and incorrect task glows",
       "paths": "research/local/panel-preview/live-{24,48}-{0,1,2}.png (ignored)"
     }
   },
@@ -107,11 +107,31 @@
     "opencode_big_pickle": "Bounded read-only review has no final report"
   },
   "remaining": [
-    "Unreproduced intermittent whole-strip inversion",
+    "Task icon/frame coordinate mismatch and incorrect Oxygen indicators",
     "Live app-menu/status/clock composition and native clock actions",
     "Overflow compression; real multi-display/DPR/hotplug validation",
     "Native Option/Command+Option, task menus, drag/drop, stacks, minimized windows and message/service receivers",
     "Native UI shutdown and system service compatibility",
     "Real Plasma pixel/compositor comparison and whole-system native-or-better performance"
+  ],
+  "user_acceptance": "FAILED",
+  "handoff": "CLAUDE_HANDOFF.md",
+  "coordinate_probe": {
+    "NSView_isFlipped": false,
+    "NSButton_isFlipped": true,
+    "task_button_overrides_isFlipped": false,
+    "icon_respectFlipped": false,
+    "fix_implemented": false
+  },
+  "user_observations": [
+    "Inverted application icons",
+    "Incorrect task underglows",
+    "Timed preview closed automatically",
+    "Overview shrinks strip instead of fade-only disappearance",
+    "Status applets absent",
+    "Global application menus absent",
+    "Absent in fullscreen",
+    "Native UI not disabled",
+    "Position below native bar"
   ]
 }

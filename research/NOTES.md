@@ -256,6 +256,8 @@ uses 2× panel/task artwork. First mouse reaches the task button without activat
 the host. AX includes the task group and clock text, with window-relative clock
 bounds. CoreText drawing sets an upright text matrix and restores the caller’s
 matrix explicitly, since Quartz graphics-state save/restore does not cover it.
-Startup captures at 24/48 points show upright content; the user-reported transient
-whole-strip inversion is not reproduced. Full component, mouse/AX reopen and
+The user confirms upside-down task icons and incorrect glows. NSButton reports
+`isFlipped=YES`; task drawing uses unflipped geometry and `respectFlipped:NO`.
+Coordinate correction and real KDE visual comparison remain pending. Desktop
+overview shrinks the host and fullscreen availability fails in the user test. Full component, mouse/AX reopen and
 exit/focus coverage is recorded in [panel-preview.json](panel-preview.json).

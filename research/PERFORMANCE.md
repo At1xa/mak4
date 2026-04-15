@@ -4,7 +4,9 @@ Full replacement performance parity is unproven. Promotion requires native-or-
 better menu-open/app-switch latency and total CPU, GPU, memory and wakeups with
 analysis tools stopped. Full replacement must disable native UI creation, rendering
 and update work; hidden or alpha-zero native windows do not satisfy that gate.
-The native bar remains available during development.
+The native bar remains available during development. The user test fails visual,
+overview/fullscreen and combined-content acceptance; native UI shutdown is absent.
+See [Claude execution handoff](CLAUDE_HANDOFF.md) for the current issue list.
 
 ## Current safeguards
 

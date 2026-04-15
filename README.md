@@ -145,7 +145,9 @@ Test the interactive components for one minute:
 The first command tests the thick strip; the second tests the thin strip. Run one
 at a time. Click an application to open/reopen it; Command-click a file target to
 reveal it in Finder. Ctrl-C stops early. Omit the seconds argument to keep the
-preview running. No sudo is needed. The temporary nonactivating strip sits below
+preview running. No sudo is needed. Known issues: inverted task icons/incorrect indicators,
+desktop-overview scaling and fullscreen availability. Visual acceptance is not
+complete. The temporary nonactivating strip sits below
 the native menu bar on the initial main display. The existing Dock, menu bar and
 status services remain active. This is the real task/clock component; live app-menu
 and status integration, clock actions and native UI shutdown remain pending.

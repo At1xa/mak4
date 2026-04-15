@@ -1,5 +1,11 @@
 # Current project handoff
 
+**Current user acceptance: failed.** Read [Claude execution handoff](CLAUDE_HANDOFF.md)
+first. Upside-down task icons and incorrect glows remain unresolved. The preview
+contains tasks/clock only; menus, status applets, native placement/shutdown and
+Mission Control/fullscreen behavior are incomplete. Passing component tests do
+not establish visual or replacement compatibility.
+
 ## Checkout and requirements
 
 Workspace: `/Users/a1/Documents/Source/downloaded/mak4`; branch:
@@ -189,9 +195,10 @@ stop cleanly. Minute/environment/wake invalidations are event-driven.
 Current coverage: 15 preview component checks; live physical first-click and AX
 press reopen the existing signed fixture PID; four exit modes preserve foreground
 focus and remove the test window. The foreground was not fullscreen in this live
-run; its state is inspected first and no fullscreen fixture is created. Startup
-captures at 24/48 points show upright icons/text. Intermittent whole-strip inversion
-reported by the user remains unreproduced. Evidence: [panel-preview.json](panel-preview.json);
+run; its state is inspected first and no fullscreen fixture is created. The user confirms upside-down task icons and incorrect indicators. A runtime
+probe confirms NSButton uses flipped coordinates while our task geometry/drawing
+assumes unflipped coordinates. The icon/frame fix is pending; captures do not
+establish visual correctness. Evidence: [panel-preview.json](panel-preview.json);
 raw captures/logs: `research/local/panel-preview/`.
 
 ## Configuration and verification
