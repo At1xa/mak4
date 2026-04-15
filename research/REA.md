@@ -209,8 +209,9 @@ starts. `Tile::open` at `0x1000570c4` forwards to `0x10003f43c`.
 `DOCKFileTile::doAction:fromKeyboard:` at `0x100039f24` branches on native tile
 state/type and schedules blocks through a coordinator; URL action at
 `0x100067ee4` schedules a block carrying the URL. Process-tile action at
-`0x10005dcc0` forwards to an unresolved Objective-C stub. Modifier meanings,
-coordinator helper signatures and launch/reopen side effects remain unvalidated.
+`0x10005dcc0` forwards to an unresolved Objective-C stub. Coordinator helper
+signatures and complete launch flags remain unvalidated; the opening-worker
+evidence below covers primary reopen and Command-click reveal.
 The task applet uses public activation/LaunchServices for primary presses; it does
 not call these recovered entries or claim complete Dock action compatibility.
 
@@ -222,12 +223,22 @@ entries: tile-open helper `0x10003f43c`, URL action block `0x100067f94`, tile wo
 The tile helper captures its bookmark under the native mutex, then dispatches a
 worker. That worker resolves bookmark/resource information, builds Apple-event
 parameters and calls `LSOpenFromURLSpec`. Native modifier branches also include
-Finder reveal and process-hide behavior. Full modifier/launch flags remain under
-validation; no recovered private entry is called by the replacement.
+Finder reveal and process-hide behavior. The worker masks flags with `0x180000`
+and routes `0x100000` (Command without Option) to the Finder-reveal branch.
+The adapter maps that case to `activateFileViewerSelectingURLs:` for file targets.
+Shift/Control are outside that recovered mask. Option and Command+Option behavior,
+including preference-dependent hiding, remain unimplemented. No recovered private
+entry is called by the replacement.
 
 The public adapter uses `NSWorkspace openApplicationAtURL:configuration:` for
 applications, reuses the selected installation and permits native open/reopen
 delivery. Files/URLs use `openURL:configuration:` with default handler policy.
 `make test-panel-reopen` verifies the callback/window behavior against a dedicated
 running windowless app, with the same PID and restored original fullscreen state.
-This validates primary reopen, not complete Dock action/service compatibility.
+The model resolves bookmarks before serialized paths, caches prepared preference
+rows for focus/hide/show updates and resolves the selected bookmark again for an
+explicit open/reveal. Filesystem fixtures cover moves and invalid-bookmark fallback.
+The 35 model and 27 task checks cover reveal routing, actual offscreen mouse
+tracking and modifier isolation for AX/programmatic presses. Current evidence:
+[dock-actions.json](dock-actions.json). Full Dock action/service compatibility
+remains unvalidated.

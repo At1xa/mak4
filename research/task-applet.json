@@ -15,10 +15,11 @@
     "Shared model subscriptions across displays; last subscriber releases collection",
     "Shared decoded artwork and bounded immutable frame cache",
     "Offscreen 2x composition over the existing Oxygen panel frame",
-    "Shared row allocation and shared KDE clock composition"
+    "Shared row allocation and shared KDE clock composition",
+    "Command-click Finder reveal with scoped modifiers and ordinary AX/programmatic presses"
   ],
   "verification": {
-    "task_applet_checks": 23,
+    "task_applet_checks": 27,
     "result": "pass",
     "make_test": "pass",
     "component_heights": [
@@ -46,7 +47,7 @@
       "0x10005dcc0",
       "0x100067ee4"
     ],
-    "scope": "Static action dispatch; coordinator signatures and modifier/reopen behavior unresolved",
+    "scope": "Static action dispatch; opening-worker evidence in panel-layout.json/dock-actions.json covers primary reopen and Command-click reveal",
     "evidence": "research/local/task-applet/rea-actions/ (ignored)"
   },
   "remaining": [
@@ -68,5 +69,6 @@
     "source": "https://raw.githubusercontent.com/KDE/kcolorscheme/v6.19.0/src/kcolorscheme.cpp",
     "scope": "Default Oxygen ButtonFocus role agrees with the SVG fallback; arbitrary palette overrides are not implemented."
   },
-  "layout_reopen_evidence": "panel-layout.json"
+  "layout_reopen_evidence": "panel-layout.json",
+  "dock_actions_evidence": "dock-actions.json"
 }

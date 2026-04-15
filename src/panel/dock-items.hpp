@@ -9,6 +9,11 @@ NSDictionary *preferences();
 NSArray<NSDictionary *> *applications();
 }
 
+typedef NS_ENUM(NSUInteger, MAK4DockAction) {
+    MAK4DockActionOpen,
+    MAK4DockActionReveal
+};
+
 @interface MAK4DockItems : NSObject
 @property(nonatomic, readonly) NSArray<NSDictionary *> *items;
 @property(nonatomic, readonly) NSUInteger revision;
@@ -24,4 +29,7 @@ NSArray<NSDictionary *> *applications();
 // through LaunchServices. Running applications still receive native reopen delivery.
 // No action is performed while collecting or watching the model.
 - (void)openItem:(NSString *)identity completion:(void (^)(NSError *error))completion;
+// Reveal accepts file URLs only. Completion confirms dispatch to Finder, not a
+// Finder-window or selection acknowledgment (Workspace exposes none).
+- (void)performAction:(MAK4DockAction)action item:(NSString *)identity completion:(void (^)(NSError *error))completion;
 @end

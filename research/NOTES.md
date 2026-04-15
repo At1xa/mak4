@@ -170,9 +170,23 @@ URL tiles use native `url`/`label` fields; folder items retain `showas`, `displa
 Stopping invalidates queued events and removes observers. Application presses use
 LaunchServices open/reopen with installation substitution disabled, so windowless
 apps receive reopen delivery. Other URLs retain the native default-opening policy.
-`panel-items list|watch|open ITEM_ID` exercises the backend without a panel window.
+Command-click reveals file targets with public Workspace file-viewer selection.
+Modifier flags belong to the mouse-tracking scope; AX/programmatic presses clear
+that scope. Unsupported action values and non-file reveal targets fail before
+calling Workspace. Finder selection acknowledgment is unavailable from this API.
 
-The combined task applet and native Dock message/service receivers remain pending.
+Bookmarks take precedence over serialized paths and use Foundation resolution
+without UI or volume mounting. Prepared preference rows cache resolved targets
+across focus/hide/show events. Launch/termination events refresh bookmark targets
+without rereading preferences; explicit actions resolve again at dispatch time.
+No native bookmarks/preferences are rewritten. An external move can leave a
+published URL/icon unchanged until a lifecycle/preference event or explicit refresh;
+opening/reveal still resolves the latest bookmark. Foundation decides resolution
+when an old path is occupied by a different file. Arbitrary filesystem path aliases
+are not deduplicated. Evidence: [dock-actions.json](dock-actions.json).
+`panel-items list|watch|open ITEM_ID|reveal ITEM_ID` exercises the backend without a panel window.
+
+Live combined task placement and native Dock message/service receivers remain pending.
 [Dock service evidence](dock-services.json) records the analyzed badge, custom-icon,
 progress and transaction paths. Full replacement requires disabling native UI work,
 not hiding windows, while preserving the required system-facing services.

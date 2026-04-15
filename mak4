@@ -27,7 +27,7 @@ Runtime features  (live Dock / Finder / WindowServer; SIP off, no files changed)
   menubar-titles    Experimental in-process menu titles   on off status watch [APP...]
   menubar-preview   Independent menu surface (config/menubar.json) on off status [APP...]
   menubar-status-preview  Experimental status surfaces   on off status refresh inspect APP...
-  panel-items       Independent panel Dock items/applet   list watch open ITEM_ID
+  panel-items       Independent panel Dock items/applet   list watch open/reveal ITEM_ID
                     Offscreen Oxygen panel/task PNG       render OUTPUT [HEIGHT]
   menubar-icons     Oxygen status icons in the menu bar   on off status list watch [ICON...]
                     ICON: sound wifi bluetooth battery nowplaying controlcenter keyboard

@@ -139,6 +139,7 @@ Status commands require a named running owner or `--pid PID`.
 ./mak4 panel-items list
 ./mak4 panel-items watch
 ./mak4 panel-items open 'ITEM_ID_FROM_LIST'
+./mak4 panel-items reveal 'FILE_ITEM_ID_FROM_LIST'
 ./mak4 panel-items render /tmp/oxygen-tasks.png 48
 ```
 
@@ -147,10 +148,15 @@ preferences, combines running apps from Workspace, and excludes Trash. It runs
 without injection or native tile objects. Workspace and preference events coalesce;
 unchanged snapshots produce no output. `open` asks LaunchServices to open/reopen
 the selected app installation, including a running app without windows. File and
-URL targets retain the native URL-opening policy. `render` writes an offscreen PNG of the
+URL targets retain the native URL-opening policy. `reveal` selects a file target
+in Finder. Task Command-click uses the same reveal action; AX and programmatic
+presses always use ordinary activation. Bookmark targets follow Foundation move
+resolution, without prompts, mounts or native preference writes. Resolved targets
+are cached for focus/hide/show updates and refreshed for launches, terminations,
+preference changes and explicit actions. `render` writes an offscreen PNG of the
 task applet and clock over the existing Oxygen panel artwork, using the live app list. It creates no visible desktop surface.
 The reusable native task view uses Oxygen’s task FrameSvg states and KDE 6 icon
-margins, with stable buttons, hover, primary activation and accessibility presses.
+margins, with stable buttons, hover, primary activation, Command-click and accessibility presses.
 Multiple views share model updates and artwork caches. Shared panel allocation and
 live task-app integration are pending; the native Dock remains active.
 Badge/progress/custom-icon receivers and Dock-owned system services remain work; see [native service findings](research/dock-services.json) and

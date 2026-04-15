@@ -35,7 +35,10 @@ The native bar remains available during development.
 - The independent Dock model uses Workspace/preference events and vnode metadata
   checks, coalesces event bursts, and publishes only changed immutable snapshots.
   App lifecycle/activation events reuse cached preferences; only preference events
-  or an explicit refresh invalidate them.
+  or an explicit refresh invalidate them. Resolved bookmark targets are cached for
+  activation/hide/unhide events. Launch/termination rebuilds the prepared target
+  rows from cached preferences. Explicit open/reveal resolves only its selected
+  bookmark, without UI or mounting. No polling or per-target vnode watchers are added.
   It has no polling timer or native tile/rendering dependency. A three-second live
   idle watch emitted only its initial snapshot; this is not a performance benchmark.
 - Task applet views share decoded Oxygen pieces and a bounded immutable frame
@@ -50,7 +53,8 @@ The native bar remains available during development.
   reads no files/state, and skips nonintersecting dirty regions.
 - Application activation uses one LaunchServices open/reopen operation instead of
   a process scan followed by direct activation. End-to-end native parity remains
-  unmeasured.
+  unmeasured. Command-click reveal makes one public Workspace dispatch; no
+  filesystem search or application launch is added by the adapter.
 - Finder preview rendering uses background workers and bounded caches.
 
 ## Recorded measurements

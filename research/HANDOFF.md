@@ -85,7 +85,7 @@ and full-width input ownership remain pending; keep that preview opt-in.
 ## Independent Dock integration
 
 `src/panel/dock-items.hpp` / `.mm` provide the task model without injection or
-native tile pointers. `./mak4 panel-items list|watch|open ITEM_ID` uses real Dock
+native tile pointers. `./mak4 panel-items list|watch|open ITEM_ID|reveal ITEM_ID` uses real Dock
 preferences and public Workspace/LaunchServices interfaces. Tests cover ordering,
 recents, identity, multiple processes, event coalescing, restoration of observer
 lifecycle and unchanged-snapshot suppression. Native URL fields and all four folder
@@ -112,7 +112,7 @@ cache reuse, hover restoration, primary/AX activation, stable identity after
 reordering, stale removed buttons, thin/thick geometry and shared model lifecycle.
 Multiple display views share model reads, immutable snapshots and decoded artwork.
 Task applet tests/renders use offscreen windows; no task surface remains running.
-The 23 component checks and full `make test` suite pass.
+The 27 task component checks and full `make test` suite pass.
 Current evidence: [task-applet.json](task-applet.json).
 
 The native view uses actual Oxygen `widgets/tasks.svg` through QtSvg-exported
@@ -138,9 +138,30 @@ popup/menu regressions pass in the ordinary fixture, and the original foreground
 app’s fullscreen state is restored. Both dedicated fixture processes have exited.
 T3 remains running. Evidence: [panel-layout.json](panel-layout.json); raw logs in
 `research/local/panel-layout/`, `research/local/panel-reopen/` and
-`research/local/menu-layout/`. Tests: 12 row/clock checks, 22 model checks, 23 task
-checks, full `make test`, controlled menu suite. No replacement desktop surface is
+`research/local/menu-layout/`. Tests: 12 row/clock checks, 35 model checks, 27 task
+checks, full `make test`, live reopen and the controlled menu suite. No replacement desktop surface is
 left running; injected Dock/bar remain the live setup.
+
+## Dock actions and bookmark targets
+
+Command-click uses `MAK4DockActionReveal` and public Workspace file-viewer
+selection. `panel-items reveal ITEM_ID` exposes the same action. Completion means
+that Finder dispatch returned, not that a Finder window or selection was observed.
+Non-file targets, removed identities and invalid action values fail safely. Mouse
+modifiers are scoped to tracking; AX/programmatic presses always open normally.
+Native Option and Command+Option behavior remains pending.
+
+Bookmark resolution precedes serialized paths and uses no UI/mounting. Prepared
+rows cache target resolution for focus/hide/show events. Launch/termination
+refreshes targets from cached preferences; explicit opening/reveal resolves its
+selected bookmark again. Native preferences and bookmark data are never rewritten.
+External moves can retain a stale displayed URL/icon until a lifecycle/preference
+notification or refresh; actions resolve again. Foundation owns old-path replacement
+semantics. Arbitrary path aliases and persistent identity across moves remain work.
+Evidence: [dock-actions.json](dock-actions.json); raw logs:
+`research/local/dock-actions/`. Full `make test`, 35 model checks, 27 task checks
+and live same-PID reopen pass; original fullscreen state is restored. The helper
+fixture has exited. No replacement desktop surface was enabled.
 
 ## Configuration and verification
 
@@ -203,9 +224,10 @@ reason/orientation exports; it is not a display identifier. The UUID-guarded
 authorization, reservation semantics, multiple-screen ownership and restoration
 remain unvalidated. No reservation/hiding mutation is implemented or exercised.
 
-Claude CLI `--model opus` is currently quota-limited. OpenCode Big Pickle is used
-for bounded read-only source review; verify its findings. Keep helper reports in
-ignored `research/local/`. No helper may reset/stash the checkout or mutate the
+Claude CLI `--model opus` and OpenCode Big Pickle are used for bounded read-only
+source review; verify their findings. Keep helper reports in
+ignored `research/local/`. The current Claude review reports no concrete action/AX findings; the bounded
+OpenCode review has no final report. No helper may reset/stash the checkout or mutate the
 live desktop without a specific bounded task. Preserve the user's OpenCode server.
 
 Administrator access can share one authentication through the existing broker:

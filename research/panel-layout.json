@@ -54,12 +54,13 @@
         "reopens": 0,
         "visibleWindow": false
       }
-    }
+    },
+    "dock_actions_evidence": "dock-actions.json"
   },
   "verification": {
     "row_clock_checks": 12,
-    "model_checks": 22,
-    "task_applet_checks": 23,
+    "model_checks": 35,
+    "task_applet_checks": 27,
     "make_test": "pass",
     "make_test_menu_layout": "pass",
     "same_pid_reopen_and_window_creation": "pass",
@@ -91,7 +92,7 @@
   "remaining": [
     "Cross-owner allocation and shared compressed-layout policy",
     "Native clock interaction/substitution and app-menu per-display metric audit",
-    "Native Dock modifiers, task menus, drag/drop and minimized windows",
+    "Native Option/Command+Option modifiers, task menus, drag/drop and minimized windows",
     "Native message/service receivers and native UI shutdown",
     "Plasma pixel/compositor comparison and whole-system performance"
   ]
