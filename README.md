@@ -85,6 +85,8 @@ Configure previews in `config/menubar.json` and reapply. The options are Plasma
 | `alignment` | `left`, `center`, `right` (`center`) | Alignment |
 | `offset`, `minLength`, `maxLength` | points; custom length only, offset ignored when centred | Ruler |
 | `floating` | boolean (`false`) | Floating: 8 pt gap on every side (Oxygen has no floating hints) |
+| `opacityMode` | `adaptive`, `opaque`, `translucent` (`adaptive`) | Panel opacity (`PanelView::OpacityMode`) |
+| `panelCovered` | boolean; pins the covered state, for testing | — |
 
 Borders follow Plasma's screen-contact rule: a docked panel drops the border on
 its own edge, and any border that reaches a screen edge is dropped too. So the
@@ -102,8 +104,17 @@ shared between owners, so `fit` and `custom` take their longest allowed length.
 The background also carries what KWin draws for a Plasma panel: the blurred and
 contrast-adjusted backdrop inside the Oxygen mask (`blurStrength` 0–15, KWin's
 default 15; `contrast` uses Oxygen's plasmarc values) and the panel shadow from
-Oxygen's `shadow-*` tiles (`shadow: false` to omit). Adaptive opacity and the
-floating animation are not implemented yet.
+Oxygen's `shadow-*` tiles (`shadow: false` to omit).
+The same background is Plasma's adaptive opacity: `opacityMode` selects `adaptive`
+(the default — translucent, and fully opaque while a window covers the panel),
+`opaque` or `translucent`, and the translucent and opaque Oxygen frames Plasma
+cross-fades are both drawn, the opaque one fading over Kirigami's `longDuration`
+with `Panel.qml`'s OutCubic curve. macOS only lets a window reach a top panel in
+full screen, so `panelCovered: true` (or `opacityMode: opaque`) shows the opaque
+appearance without one; the covered state is otherwise re-read when an app comes
+forward, the Space changes, or an app is hidden or quits. The floating animation
+when `floating: true` transitions between docked and floating is not implemented
+yet.
 `customViews: true` also hosts legacy and SwiftUI custom status views.
 `packedGroups` reports local compaction; shared compressed layouts are pending.
 Status commands require a named running owner or `--pid PID`.
