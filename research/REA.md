@@ -78,7 +78,10 @@ research/tools/wifi-scale
 ```
 
 Probes accept an explicit Control Center PID and record status-item/window
-geometry and classes. They open native modules without changing settings. The
+geometry and classes. The inventory also includes batched WindowServer bounds
+and on-screen flags keyed by window number; native AppKit frame fields can differ
+from the actual revealed position. Inspect the foreground app before fullscreen
+checks and reuse an existing fullscreen app. Probes open native modules without changing settings. The
 check restores native roots, configuration and open-module vertical anchors.
 Current live evidence covers five active module types and inactive Now Playing
 at top, bottom and floating positions. Modules keep native dimensions and a
@@ -150,3 +153,23 @@ Next: validate setter authorization, server-side menu-bar bounds handling,
 per-display effects, original-state capture and restoration before implementing
 native-bar suppression/reservation. No reservation or hiding setter has been
 called by this continuation. Dock applications/items in the panel exclude Trash.
+
+## Menu-bar visibility evidence
+
+`research/local/bar-recovery/controlcenter-dispatch.json` records REA’s 238
+Objective-C implementations for the thin Control Center image (SHA-256
+`32af71d6a5132ffeeeaa1923f86f4ee3f79e2c4d3d7a9055cc757128cdb1e36c`).
+AppKit’s saved Ghidra project exports visibility symbols, including native
+menu-bar presentation-instance queries and Space reveal notification labels.
+Production status hosting uses native window notifications and WindowServer slot
+visibility; no recovered Swift signature or guessed private visibility ABI is called.
+Live hide/reveal/click coverage is recorded in
+[bar-visibility-compatibility.json](bar-visibility-compatibility.json).
+
+Selective AppKit exports identify `+[NSMenu menuBarVisible]` at `0x183efd2dc`
+as an AppKit-presentation query (with a Carbon fallback). The presentation path
+asks the active/user menu-bar instance for visibility. Separate front/Space
+queries are at `0x184a82334` and `0x184a822fc`. These are distinct code paths;
+the exports do not establish that `menuBarVisible` tracks transient fullscreen
+reveal. Raw exports are in `research/local/decompiled/AppKit/`; no private calls
+from them are added to the runtime.

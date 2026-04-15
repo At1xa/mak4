@@ -25,8 +25,11 @@ total resource use remain acceptance gates.
   Dock FrameSvg port. Exported assets include translucent and solid Oxygen frames,
   fixed margins and shadow tiles. Exact whole-frame KSvg/compositor equivalence
   against a real Plasma session remains unproven.
-- `panel-background.hpp`: one click-through background per display, beneath the
-  transparent menu/status surfaces. Default owner: `com.apple.controlcenter`.
+- `panel-background.hpp`: native-height attached status previews reuse the native/
+  injected background. Thick/detached status previews have one click-through
+  background per display below the native menu window, only where native slots
+  are visible. Complete app-menu previews retain their own background.
+  Default owner: `com.apple.controlcenter`.
   Oxygen shadows, masked backdrop filters and cached frame layers are composed
   once. Gaussian blur approximates the measured KWin dual-Kawase spread; it is
   not a demonstrated pixel-identical KWin compositor.
@@ -50,6 +53,8 @@ total resource use remain acceptance gates.
 - `status.mm`: intact native content-tree hosting; native actions/custom views,
   coalesced layout, adoption inside instrumented owners, fitting native slots and
   exact restoration. Narrow layouts use local packing, reported as `packedGroups`.
+  Native slot visibility controls host visibility, including fullscreen auto-hide;
+  top hosts follow reveal displacement and use each display’s resolved height.
   Cross-owner compressed layout is not implemented. Cmd-drag uses native tracking
   only within the real native bar's vertical span.
 - Removed status-item identity is stored weakly on native windows across runtime
@@ -65,10 +70,14 @@ total resource use remain acceptance gates.
   sandbox-readable runtime directory. Loaded commands reuse a main-loop CFMessagePort;
   drawing/input do not use command IPC. Initial load still uses the native injector.
 
-The injected Dock and native menu-bar rendering paths are unchanged by the
-continuation's replacement-opacity fixes. No replacement runtime was enabled in
-real application owners during this continuation; test fixtures clean up their
-own surfaces. Verify actual owner status before changing the desktop.
+The live desktop uses the injected Oxygen Dock and native bar; replacement
+previews are off. WindowServer PID 162 runs
+`runtime-907101c5b0cb47f6.dylib`. Native layer rebuilds repair removed/reordered
+Oxygen children and rebind replacement backdrops, preserving cached artwork,
+foreground ordering and restoration. No WindowServer restart is required.
+Native File-menu mouse clicks and Escape dismissal pass in the existing
+fullscreen LibreWolf session. Complete app-menu-preview fullscreen visibility
+and full-width input ownership remain pending; keep that preview opt-in.
 
 ## Configuration and verification
 
@@ -84,23 +93,30 @@ make test        # fast component checks
 make test-live   # serial foreground/native-owner checks; native bar must be visible
 ```
 
-Continuation evidence, ignored under `research/local/continuation-pass/`:
+Current recovery evidence: [bar-visibility-compatibility.json](bar-visibility-compatibility.json).
+Ignored logs under `research/local/bar-recovery/`:
 
-- `test.log`: `make test` plus both replacement library builds passed.
-- `background-test.log`: cached geometry/backdrop checks, duplicate-target fade,
-  endpoint visibility, opaque-frame pixel composition and coverage filtering pass.
-- `bar-test.log`: native menu/AX/update/restore suite and disabled-title clock-pixel
-  regression pass after the clock drawing change.
-- `dock-reservation/`: completed REA session, seed/identity verification, six selected
-  caller/helper decompilations, evidence bundle and closed-session snapshot.
-- `dock-reservation-live.json`: successful UUID-guarded getter probe.
-- `skylight-reservation.log`: selective read-only exports from the persistent
-  SkyLight Ghidra project. See `REA.md` for the scope and remaining ABI questions.
+- `all-tests.log`: `make test` and both replacement libraries pass.
+- `status.log`: native window hide/show retains the item preference and host identity.
+- `background2.log`: status background level, click-through behavior and native-strip reuse.
+- `injected-layers.log`: removal/reordering, native backdrop replacement and restoration.
+- `existing-fullscreen-result.json`: seven Control Center hosts follow native
+  hidden → revealed → hidden slots; no duplicate background; physical File click
+  and Escape pass in the user’s existing fullscreen LibreWolf session.
+- `deploy.log`, `deployed-click.json`: updated injected runtime hot-applied;
+  physical native File click and Escape pass afterward.
+- `controlcenter-dispatch.json`, `appkit-visibility-symbols.log`: REA dispatch
+  metadata and selective saved-project Ghidra visibility export.
+
+Dock reservation static/getter evidence remains under
+`research/local/continuation-pass/`; see `REA.md` and `dock-reservation.json`.
 
 Earlier live Control Center coverage is recorded in
 `controlcenter-compatibility-2026-10-17.json`: five active module types and inactive
 Now Playing, three positions, restoration. It is not a new full `make test-live`
-run at current source. Foreground suites need serial execution; multi-owner tests
+run at current source. Before fullscreen checks, inspect the current foreground
+app and reuse it when already fullscreen. Do not launch another fullscreen fixture in that case.
+Foreground suites need serial execution; multi-owner tests
 need room in the native bar. The status fixture uses a disposable signed app and
 restores focus/cursor. Background captures do not establish real Plasma fidelity.
 Full replacement performance parity remains unproven; stop analysis/helpers
@@ -135,7 +151,9 @@ MAK4_ADMIN_PASS=1 ./mak4 menubar status
 research/tools/admin-pass stop
 ```
 
-No elevation or package changes were required in this continuation.
+Reuse an active broker for all allowed privileged commands during a pass. It
+expires after one hour or ten idle minutes and stores no password. The current
+bar update used that broker; no packages changed.
 
 ## Next work
 
@@ -151,8 +169,10 @@ No elevation or package changes were required in this continuation.
 5. Cover keyboard/AX module opening, right/Option-click, active media, live module
    movement/resize, physical dragging and restore during tracking.
 6. Validate multi-display/DPR, hotplug, Spaces/fullscreen and real VoiceOver.
-   Use each display's resolved geometry; several content metrics still use the
-   first screen. Do not add emoji or RTL fixtures (current user scope).
+   Status host heights use each display’s resolved geometry; audit the remaining
+   app-menu content metrics. Coordinate complete app-menu visibility/input with
+   native reveal before enabling it as the live default. Do not add emoji or RTL
+   fixtures (current user scope).
 7. Integrate Dock application/items without Trash, optional floating placement,
    actual Plasma visual comparison and whole-system performance gates. Remove
    superseded paths only after their replacements pass those gates.

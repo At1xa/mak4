@@ -9,6 +9,9 @@ analysis tools stopped. The native bar remains available during development.
 - Menu titles use cached CoreText lines; mutations coalesce into one shared model.
 - Menu/status input stays inside the owner, without AX IPC or polling.
 - Status layouts are event-driven and use one batched native-window geometry query.
+  Native-height attached hosts reuse the injected/native background, avoiding
+  duplicate images, backdrop effects and a full-width translucent window. Hidden
+  native slots keep their hosts offscreen. Injected layer repairs reuse cached art.
 - Width changes coalesce; unchanged idle layout counts are checked.
 - New status items use deferred, generation-checked window notifications.
 - Wi-Fi public/native bursts share fresh reads; stale sessions/interfaces are
@@ -68,7 +71,8 @@ make benchmark-buttons benchmark-previews
 Run foreground integrations sequentially. Stop REA/Ghidra and model helpers before
 benchmarking. Separate first-load cost, warm rendering, input latency and idle
 resource use. Test attached thin/thick panels, display scale, app switching,
-fullscreen, Spaces and restoration. Dock items in the replacement exclude Trash;
+fullscreen, Spaces and restoration. Inspect the current foreground app before
+fullscreen checks and reuse it when already fullscreen. Dock items in the replacement exclude Trash;
 widgets require no implementation or performance budget.
 
 Background tests cover cache consistency and the settled opaque-frame composition. KDE 6

@@ -94,9 +94,13 @@ default full-width top panel shows only Oxygen's desktop-facing separator; a
 shorter or floating panel draws its free ends. Applets go inside Plasma's content
 insets (KSvg fixed margins plus `smallSpacing`, limited by `spacingAtMinSize`).
 
-As in Plasma there is one panel background. The process named by
-`backgroundOwner` (default `com.apple.controlcenter`) shows it in a click-through
-window per display below the menu and status surfaces, which are transparent.
+The attached native-height status preview reuses the injected/native bar background.
+Thicker or detached previews use one click-through background per display from
+`backgroundOwner` (default `com.apple.controlcenter`), below the native menu window.
+Status hosts follow their native slots’ visibility and top-edge reveal displacement,
+including fullscreen auto-hide. Each display supplies its own host height.
+The complete app-menu preview supplies its own background below its menu surface;
+its fullscreen and input ownership coordination remain pending.
 Its layer holds cached Oxygen imagery; unchanged geometry requires no new
 application-side background rasterization. `panelAssets: false` uses a plain `background` color instead.
 Font, text and selection colors are configurable. Content length is not yet
@@ -206,7 +210,8 @@ make test-live   # foreground suites, run alone with the native bar visible
 ```
 
 Run foreground AppKit/live interaction tests sequentially with an unlocked,
-visible native menu bar. Never close T3.
+visible native menu bar. Before fullscreen checks, inspect the current foreground
+app; reuse it if it is already fullscreen. Never close T3.
 The opt-in native module check opens modules without changing settings:
 
 ```bash

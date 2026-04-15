@@ -61,7 +61,10 @@ Top=1, Bottom=2, Left=4, Right=8; corners require both adjacent borders.
 The native menu-bar runtime uses the north frame with its bottom border only.
 It inserts a cached layer above `SLMenuBarBackdropLayer` and below native titles
 and status items. Layer/display events handle reattachment, dimensions and
-scale. The desktop-facing single separator is the preferred attached-bar style.
+scale. Scoped layer setters repair removed/reordered panel children and adopt a
+replacement native backdrop while restoring the retired layer’s class/material.
+These repairs retain cached artwork and keep the panel below native foreground
+text. The desktop-facing single separator is the preferred attached-bar style.
 
 The Dock runtime themes `Dock.FloorLayer`. Nine-slice resizing handles animation;
 a resettable 150 ms settle timer produces the exact final render. Display scale
@@ -90,7 +93,10 @@ press/cancel. Nested tracking defers host disposal and cancels safely on restore
 Standard buttons retain actions through a scoped subclass; custom views keep
 native classes/events. Root geometry changes and native window notifications
 schedule coalesced layouts. A batched WindowServer query reads actual native
-slots; fitting layouts preserve foreign-owner gaps. Narrow layouts use local
+slots; fitting layouts preserve foreign-owner gaps. Hidden/unplaced slots hide
+their hosts without changing the application’s status-item visibility preference.
+Native window visibility notifications schedule layout, top hosts follow native
+reveal displacement, and host height comes from each display’s resolved surface. Narrow layouts use local
 packing, reported by `packedGroups`. Window events adopt new supported items
 inside an already instrumented owner. `customViews` enables SwiftUI/legacy views.
 Removed items are remembered weakly on their closed native windows across runtime
@@ -116,7 +122,10 @@ content length is not yet shared between owners.
 `panel-image.cpp` caches immutable rendered images, masks and directional artwork.
 `panel-background.hpp` supplies one click-through background per display, owned by
 `backgroundOwner` (Control Center by default), below transparent menu/status hosts.
-It draws Oxygen's shadow tiles, masked backdrop effects and cached frame images.
+Native-height attached status previews share the native/injected background and
+create no extra window. Thick/detached status backgrounds stay below the native
+menu window and hide on displays without visible native slots. Dedicated
+backgrounds draw Oxygen’s shadow tiles, masked backdrop effects and cached frames.
 The controller copies translucent and solid artwork into a content-addressed,
 sandbox-readable directory. Restoring releases caches and background windows.
 
@@ -138,3 +147,7 @@ trackers. Shared clock/status reservation and native clock substitution are pend
 Widgets are outside replacement scope. Integrated Dock items exclude Trash.
 Full native reservation, off-bar dragging, compressed cross-owner coordination,
 complete accessibility and whole-system performance remain pending.
+
+Fullscreen checks inspect the current foreground app first and reuse an existing
+fullscreen app. Live recovery evidence is in `bar-visibility-compatibility.json`;
+the injected Dock/bar are active and replacement previews are off.
