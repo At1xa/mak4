@@ -53,6 +53,11 @@ build/dock-call: src/dock/call.cpp
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) $< -framework CoreFoundation -o $@
 
+# Read-only native reservation diagnostic, admitted only for the analyzed SkyLight UUID.
+build/dock-reservation-probe: research/tools/dock-reservation-probe.mm
+	@mkdir -p build
+	$(CXX) -arch $(ARCH) $(CXXFLAGS) -fobjc-arc $< -framework AppKit -o $@
+
 # --- KDE sources and the artwork made from them ---------------------------------
 # Nothing KDE ships is kept in this repo: the three upstream checkouts are cloned
 # beside the sources (gitignored), and every asset drawn from them is generated

@@ -103,27 +103,50 @@ on the transaction map. `Tile fileURL` resolves URL resources/bookmarks. Base
 Runtime ABI, generation handling and action routing remain integration gates.
 The future thick panel consumes application/items; Trash stays separate.
 
-## Dock screen reservation and native-bar hiding (2026-10-17)
+## Dock screen reservation and native-bar hiding
 
-Sessions: `research/local/rea-dock-reservation-{,callers-,decompile-}*` on the same Dock
-image (UUID `485b91459ff03738b6fddc9d9eb50e6c`). Dock imports the primitives a replacement
-panel needs; their only resolved call sites:
+Current findings: [dock-reservation.json](dock-reservation.json). Dock image UUID:
+`485b91459ff03738b6fddc9d9eb50e6c`. The seeded REA session in
+`research/local/continuation-pass/dock-reservation/` completes four requests and
+six decompilations; every entry is verified against `LC_FUNCTION_STARTS`.
 
-- `SLSSetDockRectWithOrientation` (stub `0x1002e7aa0`) is called only from
-  `FUN_10003572c` (callers `0x100018364`, `0x100036274`, `0x100065610`, `0x1000656e0`,
-  `0x100067810`). Arguments: x, y, w, h as doubles (x comes from `FUN_100018d1c`), the
-  global connection `DAT_1003ebee0`, a caller-supplied 32-bit value (display), and an
-  orientation code: 2 by default, 3 when `DAT_1003ec110 == 1`, 4 when it is 2. The last
-  rect is cached and identical calls are skipped. Before the call Dock posts
-  `CGSPostBroadcastNotification(0x4b1, {float x,y,w,h; display; orientation}, 0x18)`.
-- `CGSSetMenuBarBounds` (stub `0x1002e6ac0`, four callers): `FUN_10014c30c` resets it with
-  `(0,0,0,0, -2.0, connection, 1)`.
-- `SLSTransactionSetMenuBarSystemOverrideAlpha` (stub `0x1002e7cb0`, five callers):
-  `FUN_10010e894` sets an animated alpha per space id in a list on a transaction, or
-  `SLSTransactionClearMenuBarSystemOverrideAlphas(transaction)` to restore.
-- `SLSGetDisplayMenubarHeight` is read from `FUN_100229fcc`.
+- `0x100018d1c` computes an integral rectangle from current Dock dimensions and
+  orientation. Size-change paths at `0x100065610`/`0x1000656e0` update it with
+  reason 1; display-change handling at `0x100067810` uses reason 4. The animation
+  thread at `0x100018364` refreshes it when relevant dimensions change.
+- Wrapper `0x10003572c` passes rectangle components in d0–d3, connection in w0,
+  reason in x1 and orientation in x2. Orientation codes are 2/3/4 for the
+  corresponding Dock orientation branches. The reason is not a display ID.
+- SkyLight `_SLSSetDockRectWithOrientation` (`0x185d567b4`) serializes four floats,
+  a 32-bit reason and 32-bit orientation into one-way Mach message `0x7306`.
+  `_SLSSetDockRectWithReason` (`0x185d566d8`) uses the same wire format with zero
+  orientation. The server handler stores these fields in session data; this alone
+  does not demonstrate screen-reservation effects.
+- `_SLSGetDockRectWithOrientation` (`0x185d56548`) takes a connection ID and output
+  pointers for CGRect, reason and orientation. The last two are 32-bit values.
+  `research/tools/dock-reservation-probe.mm` admits only the analyzed SkyLight
+  UUID `995bcbdd56563d16bfa10ab357c2a13e`. Its live getter returns rectangle
+  `(471,900,498,0)`, reason 5, orientation 2; public display/visible frames are
+  unchanged across the query. Reason values' full meanings remain unknown.
+- `_SLSSetMenuBarBounds` (`0x185d56b98`) validates revealAmount in [0,1] unless
+  its reset flag is set, serializes bounds/reveal/reset into message `0x7331`,
+  and reports invalid connection/reveal as error 1002. Dock's reset caller at
+  `0x10014c30c` uses zero bounds, reveal −2 and reset enabled.
+- Dock's `0x10010e894` builds per-Space menu-bar override-alpha transactions and
+  clears overrides for restoration. Transaction alpha ABI remains unvalidated.
 
-These are signatures recovered from call sites; the exact types (display id vs. other
-32-bit value, float vs. double for alpha) still need validation against SkyLight before
-any call. Next: decompile `FUN_100018d1c` and the five reservation callers, then
-SkyLight's implementations.
+Selective framework exports use the existing Ghidra project with read-only
+access; copies for this investigation are in
+`research/local/continuation-pass/skylight-reservation/`. The extracted shared-cache
+SkyLight file is not a standalone loadable Mach-O; use its existing project.
+Raw Apple pseudocode remains ignored.
+
+```bash
+make build/dock-reservation-probe
+./build/dock-reservation-probe  # getter only; no injection, setters or windows
+```
+
+Next: validate setter authorization, server-side menu-bar bounds handling,
+per-display effects, original-state capture and restoration before implementing
+native-bar suppression/reservation. No reservation or hiding setter has been
+called by this continuation. Dock applications/items in the panel exclude Trash.
