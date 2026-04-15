@@ -73,7 +73,10 @@
       "File/folder/URL targets and spacers",
       "Trash exclusion",
       "Event-coalesced immutable snapshots",
-      "Start/stop observer lifecycle"
+      "Start/stop observer lifecycle",
+      "Reusable Oxygen task applet with primary/AX activation",
+      "Shared multi-display model subscriptions and artwork cache",
+      "Offscreen panel/task rendering"
     ],
     "not_implemented": [
       "Task applet rendering in the combined panel",
@@ -125,5 +128,6 @@
     "activation": "Existing foreground app activated successfully with fullscreen unchanged",
     "system_services_mutated": false
   },
-  "serialization_evidence_directory": "research/local/panel-combo/rea-dock-serialization/ (ignored)"
+  "serialization_evidence_directory": "research/local/panel-combo/rea-dock-serialization/ (ignored)",
+  "task_applet_evidence": "task-applet.json"
 }

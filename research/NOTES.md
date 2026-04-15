@@ -172,3 +172,36 @@ The combined task applet and native Dock message/service receivers remain pendin
 [Dock service evidence](dock-services.json) records the analyzed badge, custom-icon,
 progress and transaction paths. Full replacement requires disabling native UI work,
 not hiding windows, while preserving the required system-facing services.
+
+## Oxygen task applet
+
+`src/panel/task-applet.mm` renders the icons-only horizontal task applet from the
+independent model. `tasks-export.cpp` uses QtSvg to export Oxygen’s
+`widgets/tasks.svg` into ignored `assets/oxygen-tasks/`. Prefix selection follows
+Plasma 6.4.6 `code/tools.js`; launcher, normal, focus and hover use supplied artwork.
+KDE supplies no idle launcher frame. `task-geometry.hpp` uses `Task.qml` and
+`layoutmetrics.js` normal-frame margins, default spacing and one-row geometry.
+The shared FrameSvg renderer has a separate unmasked `renderFrame` path, retaining
+fractional task borders and KSvg corner rounding/composition order. Masked panel
+rendering and the `Assets` structure layout remain intact.
+
+Native NSButtons retain identity across model updates/reordering; their labels,
+selected state and presses are accessible. Hover swaps cached images. Icon lookup
+happens during item adoption, never drawing. Removed buttons lose actions and are
+disabled even when retained externally. Multiple views share decoded artwork and
+bounded frame caches; model subscriptions share one Workspace/preferences observer
+set and snapshot. The last subscription retires collection unless the CLI owns it.
+
+`panel-items render OUTPUT [HEIGHT]` composes a 2x PNG offscreen, with the existing
+Oxygen panel frame and Finder logo. No window is ordered front. This validates a
+reusable component, not a complete desktop panel. Shared menu/status/task/clock
+allocation, live placement, native suppression, task menus, drag/drop, minimized
+window semantics, badge/progress/custom icons, KIconEffect hover processing, and
+whole-frame comparison with a real Plasma session remain pending. Hidden apps
+are not misrepresented as minimized windows.
+
+The task SVG’s used `currentColor` role is ButtonFocus. Oxygen’s Button color group
+has no focus override; its SVG default agrees with KColorScheme’s default focus
+color. The relevant defaults/loading rules are in
+[KColorScheme 6.19](https://raw.githubusercontent.com/KDE/kcolorscheme/v6.19.0/src/kcolorscheme.cpp).
+Arbitrary palette overrides are not implemented by the task exporter.

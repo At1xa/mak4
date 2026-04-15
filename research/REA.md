@@ -200,3 +200,16 @@ those fields and tests them. Extra-server connection setup chooses in-process or
 architecture-specific helper names, creates an XPC queue/connection and sends a
 setup request. Sender validation, endpoint transfer and complete application Dock
 messaging remain unvalidated; these exports alone do not enable native shutdown.
+
+## Dock primary action paths
+
+`research/local/task-applet/rea-actions/` is a completed four-request session with
+four successful decompilations, seeded against the admitted Dock image’s function
+starts. `Tile::open` at `0x1000570c4` forwards to `0x10003f43c`.
+`DOCKFileTile::doAction:fromKeyboard:` at `0x100039f24` branches on native tile
+state/type and schedules blocks through a coordinator; URL action at
+`0x100067ee4` schedules a block carrying the URL. Process-tile action at
+`0x10005dcc0` forwards to an unresolved Objective-C stub. Modifier meanings,
+coordinator helper signatures and launch/reopen side effects remain unvalidated.
+The task applet uses public activation/LaunchServices for primary presses; it does
+not call these recovered entries or claim complete Dock action compatibility.

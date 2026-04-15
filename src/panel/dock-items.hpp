@@ -13,6 +13,10 @@ NSArray<NSDictionary *> *applications();
 @property(nonatomic, readonly) NSArray<NSDictionary *> *items;
 @property(nonatomic, readonly) NSUInteger revision;
 @property(nonatomic, copy) void (^changed)(NSArray<NSDictionary *> *items, NSUInteger revision);
+// Multiple displays share one event source and immutable snapshot. A subscription
+// keeps collection active until removed; explicit start/stop is an independent owner.
+- (id)subscribe:(void (^)(NSArray<NSDictionary *> *items, NSUInteger revision))callback;
+- (void)unsubscribe:(id)token;
 - (void)start;
 - (void)stop;
 - (void)refresh;

@@ -89,15 +89,37 @@ preferences and public Workspace/LaunchServices interfaces. Tests cover ordering
 recents, identity, multiple processes, event coalescing, restoration of observer
 lifecycle and unchanged-snapshot suppression. Native URL fields and all four folder
 stack settings are covered by REA-derived fixtures. Existing-app activation
-preserves fullscreen. The live model contains eight items,
-four running; a three-second idle watch emitted no extra updates. Raw logs:
-`research/local/panel-combo/`. This backend is not yet drawn in the combined panel.
+preserves fullscreen. A three-second idle watch emitted no extra updates. Raw logs:
+`research/local/panel-combo/`. The reusable task applet is implemented in
+`src/panel/task-applet.mm`; shared
+allocation and live combined-panel placement remain pending. `./mak4 panel-items
+render OUTPUT [HEIGHT]` renders the live model offscreen over Oxygen artwork.
+No experimental desktop surface is enabled by that command.
 
 [Dock services](dock-services.json) inventories the native launch agent’s Mach
 services and REA’s badge/custom-icon/progress/transaction findings. App updates
 include XPC messages, not only application lifecycle changes. Endpoint registration,
 sender validation, native Dock menus, drag/drop, minimized windows, stacks and
 Dock-owned system service compatibility remain pending. Native services are intact.
+
+## Task applet verification
+
+`research/local/task-applet/` contains the full test/build logs, offscreen 24/48 pt
+PNGs, and the completed `rea-actions/` session (four native action entries).
+Component checks cover directional fallback, all task-frame states at 1x/2x,
+cache reuse, hover restoration, primary/AX activation, stable identity after
+reordering, stale removed buttons, thin/thick geometry and shared model lifecycle.
+Multiple display views share model reads, immutable snapshots and decoded artwork.
+Task applet tests/renders use offscreen windows; no task surface remains running.
+The 23 component checks and full `make test` suite pass.
+Current evidence: [task-applet.json](task-applet.json).
+
+The native view uses actual Oxygen `widgets/tasks.svg` through QtSvg-exported
+pieces; runtime code has no Qt dependency. The unmasked FrameSvg path preserves
+fractional task borders and KSvg composition order. The masked injected panel
+path and `Assets` structure layout are preserved. Real Plasma pixel/compositor
+comparison, KIconEffect hover processing, task menus, drag/drop, minimized-window
+semantics and native message/service receivers remain gates.
 
 ## Configuration and verification
 
@@ -193,7 +215,7 @@ bar update used that broker; no packages changed.
    app-menu content metrics. Coordinate complete app-menu visibility/input with
    native reveal before enabling it as the live default. Do not add emoji or RTL
    fixtures (current user scope).
-7. Render the independent Dock model as the Oxygen task applet; add compatible
+7. Allocate the implemented Oxygen task applet alongside menus/status/clock; add
    native message/service receivers and validate native UI shutdown. Then integrate
    optional floating placement,
    actual Plasma visual comparison and whole-system performance gates. Remove

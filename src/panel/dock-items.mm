@@ -119,11 +119,12 @@ NSArray<NSDictionary *> *applications(){
     dispatch_source_t _preferencesDirectory;
     struct stat _preferencesStat;
     NSString *_preferencesPath;
-    BOOL _started,_pending,_preferencesDirty;
+    BOOL _started,_pending,_preferencesDirty,_manualStart;
+    NSMutableDictionary *_subscribers;
     NSDictionary *_cachedPreferences;
     NSUInteger _revision,_generation;
 }
-- (instancetype)init {if((self=[super init]))_items=@[];return self;}
+- (instancetype)init {if((self=[super init])){_items=@[];_subscribers=[NSMutableDictionary new];}return self;}
 - (NSArray<NSDictionary *> *)items{return _items;}
 - (NSUInteger)revision{return _revision;}
 - (NSArray *)snapshot {
@@ -136,6 +137,9 @@ NSArray<NSDictionary *> *applications(){
     NSArray *next=[self snapshot];
     if([next isEqual:_items])return;
     _items=next;++_revision;if(self.changed)self.changed(_items,_revision);
+    for(id token in [_subscribers.allKeys copy]){
+        void (^callback)(NSArray *,NSUInteger)=_subscribers[token];if(callback)callback(_items,_revision);
+    }
 }
 - (void)schedule {
     if(!_started || _pending)return;
@@ -153,7 +157,18 @@ NSArray<NSDictionary *> *applications(){
         current.st_ctimespec.tv_sec!=_preferencesStat.st_ctimespec.tv_sec || current.st_ctimespec.tv_nsec!=_preferencesStat.st_ctimespec.tv_nsec;
     _preferencesStat=current;return changed;
 }
-- (void)start {
+- (id)subscribe:(void (^)(NSArray<NSDictionary *> *,NSUInteger))callback {
+    NSAssert(NSThread.isMainThread,@"Panel model runs on the main thread");
+    [self beginObserving];
+    NSString *token=NSUUID.UUID.UUIDString;_subscribers[token]=[callback copy];callback(_items,_revision);return token;
+}
+- (void)unsubscribe:(id)token {
+    NSAssert(NSThread.isMainThread,@"Panel model runs on the main thread");
+    if(token)[_subscribers removeObjectForKey:token];
+    if(!_manualStart && !_subscribers.count)[self endObserving];
+}
+- (void)start {_manualStart=YES;[self beginObserving];}
+- (void)beginObserving {
     NSAssert(NSThread.isMainThread,@"Panel model runs on the main thread");
     if(_started)return;_started=YES;++_generation;
     _workspaceObservers=[NSMutableArray new];__weak MAK4DockItems *weak=self;
@@ -175,7 +190,8 @@ NSArray<NSDictionary *> *applications(){
     }
     [self refresh];
 }
-- (void)stop {
+- (void)stop {_manualStart=NO;if(!_subscribers.count)[self endObserving];}
+- (void)endObserving {
     NSAssert(NSThread.isMainThread,@"Panel model runs on the main thread");
     _started=NO;_pending=NO;++_generation;_cachedPreferences=nil;
     for(id token in _workspaceObservers)[NSWorkspace.sharedWorkspace.notificationCenter removeObserver:token];_workspaceObservers=nil;

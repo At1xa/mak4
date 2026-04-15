@@ -38,6 +38,11 @@ The native bar remains available during development.
   or an explicit refresh invalidate them.
   It has no polling timer or native tile/rendering dependency. A three-second live
   idle watch emitted only its initial snapshot; this is not a performance benchmark.
+- Task applet views share decoded Oxygen pieces and a bounded immutable frame
+  cache across displays. Icons are cached by item identity; drawing reads neither
+  files nor application state. Unchanged snapshots skip view updates. Reordering
+  reuses buttons, while removed tasks release their icon/view slots. The last
+  model subscriber stops collection unless an explicit CLI watcher remains.
 - The Digital Clock caches time/date lines and schedules the next minute boundary.
 - Finder preview rendering uses background workers and bounded caches.
 

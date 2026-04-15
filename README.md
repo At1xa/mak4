@@ -138,15 +138,22 @@ Status commands require a named running owner or `--pid PID`.
 ./mak4 panel-items list
 ./mak4 panel-items watch
 ./mak4 panel-items open 'ITEM_ID_FROM_LIST'
+./mak4 panel-items render /tmp/oxygen-tasks.png 48
 ```
 
 This backend reads pinned/recent apps and file/folder/URL targets from Dock
 preferences, combines running apps from Workspace, and excludes Trash. It runs
 without injection or native tile objects. Workspace and preference events coalesce;
 unchanged snapshots produce no output. `open` activates a matching running app or
-opens its target through LaunchServices. It does not draw an applet or disable the
-native Dock. Badge/progress/custom-icon receivers and Dock-owned system services
-remain integration work; see [native service findings](research/dock-services.json).
+opens its target through LaunchServices. `render` writes an offscreen PNG of the
+task applet over the existing Oxygen
+panel artwork, using the live app list. It creates no visible desktop surface.
+The reusable native task view uses Oxygen’s task FrameSvg states and KDE 6 icon
+margins, with stable buttons, hover, primary activation and accessibility presses.
+Multiple views share model updates and artwork caches. Shared panel allocation and
+live task-app integration are pending; the native Dock remains active.
+Badge/progress/custom-icon receivers and Dock-owned system services remain work; see [native service findings](research/dock-services.json) and
+[task applet coverage](research/task-applet.json).
 
 ## Runtime features
 
