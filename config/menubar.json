@@ -4,6 +4,7 @@
   "lengthMode": "fill",
   "alignment": "center",
   "floating": false,
+  "opacityMode": "adaptive",
   "customViews": true,
   "clock": true,
   "fontSize": 14,

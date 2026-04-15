@@ -15,6 +15,7 @@ inline std::string validate(NSDictionary *config){
     for(NSString *key in @[@"thickness",@"offset",@"minLength",@"maxLength",@"fontSize",@"blurStrength"])
         if(!number(key))return "ERROR: invalid panel "+std::string(key.UTF8String)+".\n";
     if(!choice(@"location",@[@"top",@"bottom"]))return "ERROR: invalid location.\n";
+    if(!choice(@"opacityMode",@[@"adaptive",@"opaque",@"translucent"]))return "ERROR: invalid opacityMode.\n";
     if(!choice(@"lengthMode",@[@"fill",@"fit",@"custom"]))return "ERROR: invalid lengthMode.\n";
     if(!choice(@"alignment",@[@"left",@"center",@"right"]))return "ERROR: invalid alignment.\n";
     if(config[@"blurStrength"] && [config[@"blurStrength"] doubleValue]>15)return "ERROR: blurStrength is KWin's 0 (off) to 15.\n";
