@@ -43,7 +43,14 @@ The native bar remains available during development.
   files nor application state. Unchanged snapshots skip view updates. Reordering
   reuses buttons, while removed tasks release their icon/view slots. The last
   model subscriber stops collection unless an explicit CLI watcher remains.
-- The Digital Clock caches time/date lines and schedules the next minute boundary.
+- The shared Digital Clock renderer caches time/date lines. Only the active menu
+  owner schedules a next-minute timer; inactive owners retain cached glyphs and
+  handle locale/timezone/clock/wake invalidation lazily. Disabling the clock removes
+  its environment observers as well as its timer. Drawing clips to its slot,
+  reads no files/state, and skips nonintersecting dirty regions.
+- Application activation uses one LaunchServices open/reopen operation instead of
+  a process scan followed by direct activation. End-to-end native parity remains
+  unmeasured.
 - Finder preview rendering uses background workers and bounded caches.
 
 ## Recorded measurements

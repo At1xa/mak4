@@ -14,7 +14,8 @@
     "Removed/retained buttons cannot activate stale identities",
     "Shared model subscriptions across displays; last subscriber releases collection",
     "Shared decoded artwork and bounded immutable frame cache",
-    "Offscreen 2x composition over the existing Oxygen panel frame"
+    "Offscreen 2x composition over the existing Oxygen panel frame",
+    "Shared row allocation and shared KDE clock composition"
   ],
   "verification": {
     "task_applet_checks": 23,
@@ -49,7 +50,7 @@
     "evidence": "research/local/task-applet/rea-actions/ (ignored)"
   },
   "remaining": [
-    "Shared menu/status/task/clock allocation and live placement",
+    "Cross-owner measurements/allocation and live placement",
     "KIconEffect hover treatment and real Plasma pixel/compositor comparison",
     "Task menus, drag/drop, minimized windows and stacks UI",
     "Native Dock message/service receivers and native UI shutdown",
@@ -66,5 +67,6 @@
     ],
     "source": "https://raw.githubusercontent.com/KDE/kcolorscheme/v6.19.0/src/kcolorscheme.cpp",
     "scope": "Default Oxygen ButtonFocus role agrees with the SVG fallback; arbitrary palette overrides are not implemented."
-  }
+  },
+  "layout_reopen_evidence": "panel-layout.json"
 }

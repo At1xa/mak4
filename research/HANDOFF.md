@@ -48,10 +48,11 @@ system interfaces must continue to work; native shutdown is not implemented.
   event-driven mutations, mouse/arrow root switching and tested AX press/cancel.
   Global Menu item margins follow the cited KDE delegate metrics. The Apple menu
   is absent. Disabled menu titles do not alter the clock's drawing alpha.
-- `clock.hpp` and `bar.mm`: KDE Digital Clock compact layout, locale time/date,
-  cached lines and one timer to the next minute. The clock is currently drawn by
-  each app-menu preview. Shared clock/status allocation, native clock substitution,
-  clock interaction/accessibility and locale/time-zone/wake events remain pending.
+- `clock.hpp` and `panel/clock-renderer.hpp`: shared KDE Digital Clock layout and
+  cached drawing for menu/task composition. Only an active menu owner keeps a
+  minute timer. Locale/timezone/system-clock/wake notifications invalidate cached
+  content. Cross-owner clock/status allocation, native clock substitution and
+  clock interaction/accessibility remain pending.
 - `status.mm`: intact native content-tree hosting; native actions/custom views,
   coalesced layout, adoption inside instrumented owners, fitting native slots and
   exact restoration. Narrow layouts use local packing, reported as `packedGroups`.
@@ -121,6 +122,26 @@ path and `Assets` structure layout are preserved. Real Plasma pixel/compositor
 comparison, KIconEffect hover processing, task menus, drag/drop, minimized-window
 semantics and native message/service receivers remain gates.
 
+## Current layout/reopen integration
+
+`panel/row-geometry.hpp` is consumed by the task/clock compositor and the menu
+preview. It reserves leading menu/tasks and trailing status/clock slots using
+actual widths and Plasma spacing, rejecting overlap/invalid metrics. Native
+owner measurements and live combined-panel placement are not connected yet.
+`panel/clock-renderer.hpp` replaces the duplicate menu drawing path. Inactive menu
+owners have no minute timer; clock/environment changes are refreshed on activation.
+
+Application presses use LaunchServices application open/reopen with selected-
+installation substitution disabled; file/URL presses retain native default policy.
+The live fixture receives reopen on its existing PID and creates a window. Native
+popup/menu regressions pass in the ordinary fixture, and the original foreground
+app’s fullscreen state is restored. Both dedicated fixture processes have exited.
+T3 remains running. Evidence: [panel-layout.json](panel-layout.json); raw logs in
+`research/local/panel-layout/`, `research/local/panel-reopen/` and
+`research/local/menu-layout/`. Tests: 12 row/clock checks, 22 model checks, 23 task
+checks, full `make test`, controlled menu suite. No replacement desktop surface is
+left running; injected Dock/bar remain the live setup.
+
 ## Configuration and verification
 
 `config/menubar.json`: attached top, thickness 24, fill, centred, floating false,
@@ -133,6 +154,8 @@ until content length is shared across owners.
 ```bash
 make test        # fast component checks
 make test-live   # serial foreground/native-owner checks; native bar must be visible
+make test-menu-layout # controlled foreground context for native popup regressions
+make test-panel-reopen # existing-PID reopen/window creation and foreground restore
 ```
 
 Current recovery evidence: [bar-visibility-compatibility.json](bar-visibility-compatibility.json).
@@ -199,9 +222,10 @@ bar update used that broker; no packages changed.
 
 ## Next work
 
-1. Integrate the KDE clock with status layout and replace the native clock's visual
-   slot, preserving native interaction/AX. Currently both surfaces can occupy the
-   same right-hand region. Share allocation before extending bar contents.
+1. Feed cross-owner measurements into the implemented row allocator, integrate
+   the shared KDE clock with status layout and replace the native clock’s visual
+   slot while preserving interaction/AX. Native-clock and preview allocation are
+   still independent. Audit first-screen metrics in the app-menu preview.
 2. Finish event-driven coverage for move/resize and source-derived floatingness
    geometry animation. Fixed floating geometry exists; transition math is tested,
    but geometry is not driven by `floatingnessTarget`.

@@ -20,7 +20,8 @@ NSArray<NSDictionary *> *applications();
 - (void)start;
 - (void)stop;
 - (void)refresh;
-// Activates an existing process, or opens the recorded URL through LaunchServices.
+// Opens/reopens the exact application installation, or opens a file/folder/URL
+// through LaunchServices. Running applications still receive native reopen delivery.
 // No action is performed while collecting or watching the model.
 - (void)openItem:(NSString *)identity completion:(void (^)(NSError *error))completion;
 @end

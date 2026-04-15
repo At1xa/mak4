@@ -11,9 +11,18 @@ static NSDictionary *app(NSString *url,NSString *bundle,int pid,bool active=fals
 static NSDictionary *find(NSArray *items,NSString *url){for(NSDictionary *item in items)if([item[@"url"] isEqual:url])return item;return nil;}
 @interface FixtureItems : MAK4DockItems
 @property(nonatomic,copy) NSArray *fixture;
+@property(nonatomic,copy) NSString *lastKind;
+@property(nonatomic,strong) NSURL *lastURL;
+@property(nonatomic,strong) NSWorkspaceOpenConfiguration *lastConfiguration;
 @end
 @implementation FixtureItems
 - (NSArray *)snapshot{return self.fixture;}
+- (void)openApplication:(NSURL *)url configuration:(NSWorkspaceOpenConfiguration *)configuration completion:(void (^)(NSRunningApplication *,NSError *))completion {
+ self.lastKind=@"application";self.lastURL=url;self.lastConfiguration=configuration;completion(nil,nil);
+}
+- (void)openURL:(NSURL *)url configuration:(NSWorkspaceOpenConfiguration *)configuration completion:(void (^)(NSRunningApplication *,NSError *))completion {
+ self.lastKind=@"url";self.lastURL=url;self.lastConfiguration=configuration;completion(nil,nil);
+}
 @end
 static void pump(){[NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];}
 int main(){@autoreleasepool{
@@ -49,6 +58,11 @@ int main(){@autoreleasepool{
     [model refresh];check(model.revision==revision && changes==1,"Unchanged refresh does not publish or increment revision");
     __block BOOL rejected=NO;[model openItem:@"missing:identity" completion:^(NSError *error){rejected=error!=nil;}];
     check(rejected,"Stale/unknown activation targets fail without opening an app");
+    __block BOOL opened=NO;[model openItem:find(items,@"file:///Apps/A.app")[@"id"] completion:^(NSError *error){opened=error==nil;}];pump();
+    check(opened && [model.lastKind isEqual:@"application"] && [model.lastURL.absoluteString isEqual:@"file:///Apps/A.app"],"Running app clicks use application open/reopen delivery");
+    check(!model.lastConfiguration.createsNewApplicationInstance && !model.lastConfiguration.allowsRunningApplicationSubstitution,"Activation reuses the selected installation and cannot substitute another version");
+    opened=NO;[model openItem:@"https://example.org/" completion:^(NSError *error){opened=error==nil;}];pump();
+    check(opened && [model.lastKind isEqual:@"url"] && model.lastConfiguration.allowsRunningApplicationSubstitution,"Non-application targets retain the native URL-opening policy");
     [model start];[model start];model.fixture=stopped;
     for(int i=0;i<5;++i)[NSWorkspace.sharedWorkspace.notificationCenter postNotificationName:NSWorkspaceDidTerminateApplicationNotification object:nil];
     pump();check(model.revision==revision+1 && changes==2,"Workspace event bursts publish one updated snapshot");

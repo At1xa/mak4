@@ -213,3 +213,21 @@ state/type and schedules blocks through a coordinator; URL action at
 coordinator helper signatures and launch/reopen side effects remain unvalidated.
 The task applet uses public activation/LaunchServices for primary presses; it does
 not call these recovered entries or claim complete Dock action compatibility.
+
+## Native opening workers and current public adapter
+
+Two completed sessions under `research/local/panel-layout/` decompile four verified
+entries: tile-open helper `0x10003f43c`, URL action block `0x100067f94`, tile worker
+`0x10003f5cc` and URL worker `0x100068058`. Each seed matches `LC_FUNCTION_STARTS`.
+The tile helper captures its bookmark under the native mutex, then dispatches a
+worker. That worker resolves bookmark/resource information, builds Apple-event
+parameters and calls `LSOpenFromURLSpec`. Native modifier branches also include
+Finder reveal and process-hide behavior. Full modifier/launch flags remain under
+validation; no recovered private entry is called by the replacement.
+
+The public adapter uses `NSWorkspace openApplicationAtURL:configuration:` for
+applications, reuses the selected installation and permits native open/reopen
+delivery. Files/URLs use `openURL:configuration:` with default handler policy.
+`make test-panel-reopen` verifies the callback/window behavior against a dedicated
+running windowless app, with the same PID and restored original fullscreen state.
+This validates primary reopen, not complete Dock action/service compatibility.

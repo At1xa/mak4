@@ -126,8 +126,9 @@ one WindowServer snapshot across displays; fixed-opacity modes skip the scan.
 Window movement or resizing without one of these events is not yet observed. The floating animation
 when `floating: true` transitions between docked and floating is not implemented
 yet.
-The KDE clock is currently drawn by the app-menu preview. Shared clock/status
-space allocation and replacement of the native clock remain pending.
+The KDE clock renderer is shared by the app-menu preview and offscreen task/clock
+composition. A common row allocator prevents occupied slots from overlapping.
+Cross-owner allocation and replacement of the native clock remain pending.
 `customViews: true` also hosts legacy and SwiftUI custom status views.
 `packedGroups` reports local compaction; shared compressed layouts are pending.
 Status commands require a named running owner or `--pid PID`.
@@ -144,10 +145,10 @@ Status commands require a named running owner or `--pid PID`.
 This backend reads pinned/recent apps and file/folder/URL targets from Dock
 preferences, combines running apps from Workspace, and excludes Trash. It runs
 without injection or native tile objects. Workspace and preference events coalesce;
-unchanged snapshots produce no output. `open` activates a matching running app or
-opens its target through LaunchServices. `render` writes an offscreen PNG of the
-task applet over the existing Oxygen
-panel artwork, using the live app list. It creates no visible desktop surface.
+unchanged snapshots produce no output. `open` asks LaunchServices to open/reopen
+the selected app installation, including a running app without windows. File and
+URL targets retain the native URL-opening policy. `render` writes an offscreen PNG of the
+task applet and clock over the existing Oxygen panel artwork, using the live app list. It creates no visible desktop surface.
 The reusable native task view uses Oxygen’s task FrameSvg states and KDE 6 icon
 margins, with stable buttons, hover, primary activation and accessibility presses.
 Multiple views share model updates and artwork caches. Shared panel allocation and
@@ -234,6 +235,8 @@ loading uses LLDB. Unconfirmed loader-worker exit retains mappings safely.
 ```bash
 make test        # fast, no foreground windows
 make test-live   # foreground suites, run alone with the native bar visible
+make test-menu-layout # menu regressions in a controlled normal foreground fixture
+make test-panel-reopen # same-PID reopen/window creation and foreground restoration
 ```
 
 Run foreground AppKit/live interaction tests sequentially with an unlocked,

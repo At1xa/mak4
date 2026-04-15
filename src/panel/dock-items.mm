@@ -202,16 +202,21 @@ NSArray<NSDictionary *> *applications(){
     NSDictionary *item=nil;for(NSDictionary *candidate in _items)if([candidate[@"id"] isEqual:identity]){item=candidate;break;}
     if(!item || [item[@"role"] isEqual:@"spacer"]){completion([NSError errorWithDomain:@"mak4.panel" code:1 userInfo:@{NSLocalizedDescriptionKey:@"Panel target is unavailable"}]);return;}
     NSURL *url=[NSURL URLWithString:item[@"url"] ?: @""];
-    for(NSNumber *pid in item[@"pids"]){
-        NSRunningApplication *app=[NSRunningApplication runningApplicationWithProcessIdentifier:pid.intValue];
-        // A PID may have been recycled since the published snapshot.
-        if(app && !app.terminated && url && [panelDock::normalizedURL(app.bundleURL.absoluteString) isEqual:item[@"url"]]){
-            [app unhide];if([app activateWithOptions:0]){completion(nil);return;}
-        }
-    }
     if(!url){completion([NSError errorWithDomain:@"mak4.panel" code:2 userInfo:@{NSLocalizedDescriptionKey:@"Panel target has no resolved URL"}]);return;}
     NSWorkspaceOpenConfiguration *configuration=NSWorkspaceOpenConfiguration.configuration;
-    [NSWorkspace.sharedWorkspace openURL:url configuration:configuration completionHandler:^(NSRunningApplication *,NSError *error){dispatch_async(dispatch_get_main_queue(),^{completion(error);});}];
+    configuration.createsNewApplicationInstance=NO;
+    // Different installed versions remain distinct targets. LaunchServices owns
+    // activation and application open/reopen delivery, including windowless apps.
+    if([item[@"role"] isEqual:@"application"])configuration.allowsRunningApplicationSubstitution=NO;
+    void (^finished)(NSRunningApplication *,NSError *)=^(NSRunningApplication *,NSError *error){dispatch_async(dispatch_get_main_queue(),^{completion(error);});};
+    if([item[@"role"] isEqual:@"application"])[self openApplication:url configuration:configuration completion:finished];
+    else [self openURL:url configuration:configuration completion:finished];
+}
+- (void)openApplication:(NSURL *)url configuration:(NSWorkspaceOpenConfiguration *)configuration completion:(void (^)(NSRunningApplication *,NSError *))completion {
+    [NSWorkspace.sharedWorkspace openApplicationAtURL:url configuration:configuration completionHandler:completion];
+}
+- (void)openURL:(NSURL *)url configuration:(NSWorkspaceOpenConfiguration *)configuration completion:(void (^)(NSRunningApplication *,NSError *))completion {
+    [NSWorkspace.sharedWorkspace openURL:url configuration:configuration completionHandler:completion];
 }
 - (void)dealloc {
     for(id token in _workspaceObservers)[NSWorkspace.sharedWorkspace.notificationCenter removeObserver:token];
