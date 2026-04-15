@@ -202,7 +202,12 @@ struct Background {
                 NSView *overlay=[[NSView alloc] initWithFrame:view.bounds];
                 overlay.wantsLayer=YES;overlay.autoresizingMask=NSViewWidthSizable|NSViewHeightSizable;
                 NSMutableArray *layers=[NSMutableArray new];
-                for(int t=0;t<ShadowLayers+2;++t)[layers addObject:[CALayer layer]];
+                for(int t=0;t<ShadowLayers+2;++t){
+                    CALayer *layer=[CALayer layer];
+                    // Panel.qml:141 has no initialiser, so panelOpacity starts at 0 (translucent).
+                    if(t==ShadowLayers+1)layer.opacity=0;
+                    [layers addObject:layer];
+                }
                 overlay.layer.sublayers=layers;
                 [view addSubview:effect];[view addSubview:overlay];
                 panel.contentView=view;[windows addObject:panel];

@@ -272,7 +272,8 @@ or right-to-left text (removed). Keep tests lean: `make test` (fast) and `make t
   cross-fades the opaque layer with Core Animation control points that are exactly OutCubic.
   `opacityMode` (`adaptive`/`opaque`/`translucent`, default `adaptive`) and `panelCovered`
   (pins the covered state for testing) are the new config keys; the preview status line reports
-  the resulting `opacity=N%`.
+  the resulting `opacity=N%`. Oxygen's opaque and translucent panel masks are byte-identical, so
+  `Panel.qml:73`'s `panelMask` switch needs no equivalent here.
 - Item 5, floatingness — the animation *math* is done and tested; the geometry animation is
   not. With `floating: false` (the default) `floatingness` is always 0, so nothing is missing
   from the default panel. To finish: drive `floatingness` with the tested curves, recompute the
