@@ -55,6 +55,13 @@ The native bar remains available during development.
   a process scan followed by direct activation. End-to-end native parity remains
   unmeasured. Command-click reveal makes one public Workspace dispatch; no
   filesystem search or application launch is added by the adapter.
+- Interactive task/clock testing and PNG export use one composition view and the
+  same frame caches. Export forces 2× artwork independently of the display scale.
+  The temporary host uses AppKit event dispatch, signal sources and a one-shot
+  expiry without exit polling. Stop removes subscriptions, minute timers and
+  environment/wake observers. Background rasterization happens on size/scale
+  changes; steady drawing uses cached imagery/glyphs. No native work is suppressed
+  by the test host, so its resource use does not establish replacement parity.
 - Finder preview rendering uses background workers and bounded caches.
 
 ## Recorded measurements
@@ -89,6 +96,7 @@ RF-to-screen latency and their total CPU cost remain unmeasured.
 ```bash
 make test        # fast checks
 make test-live   # foreground suites; run serially with native bar visible
+make test-panel-preview # serial interactive input/exit checks
 make benchmark-buttons benchmark-previews
 ```
 

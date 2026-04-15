@@ -93,7 +93,11 @@ void draw(CGContextRef context,NSRect bounds,NSRect dirty,CGFloat end=0){
     CGFloat width=this->content.width,y=this->contentBottom,blockHeight=this->content.height;
     NSRect block=NSMakeRect(bounds.size.width-end-width,y,width,blockHeight);
     if(!NSIntersectsRect(block,dirty))return;
+    CGAffineTransform previousText=CGContextGetTextMatrix(context);
     CGContextSaveGState(context);CGContextSetAlpha(context,1);
+    // AppKit can leave an inverted text matrix in a view drawing context.
+    // CoreText uses our upright, unflipped panel coordinates.
+    CGContextSetTextMatrix(context,CGAffineTransformIdentity);
     CGContextClipToRect(context,CGRectMake(block.origin.x,this->contentBottom,width,this->contentHeight));
     auto baseline=[&](CGFloat bottom,CGFloat band,double ascent,double descent){
         return round(bottom+(band-ascent-descent)/2+descent);
@@ -126,6 +130,8 @@ void draw(CGContextRef context,NSRect bounds,NSRect dirty,CGFloat end=0){
         }
     }
     CGContextRestoreGState(context);
+    // Quartz does not include the text matrix in its saved graphics state.
+    CGContextSetTextMatrix(context,previousText);
 }
 };
 }}

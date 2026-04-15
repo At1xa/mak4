@@ -1,5 +1,5 @@
 {
-  "scope": "Reusable Oxygen icons-only task applet and offscreen panel composition; not a live combined replacement",
+  "scope": "Reusable Oxygen icons-only task applet, offscreen composition and interactive component host; not a complete desktop replacement",
   "oxygen_revision": "4ac6bae59ccc4140cad2dc585f2946aa78f99b7f",
   "kde_reference": "plasma-desktop 6.4.6 Task.qml, code/tools.js and code/layoutmetrics.js; KSvg FrameSvg composition",
   "source_artwork": "oxygen/desktoptheme/oxygen/widgets/tasks.svg",
@@ -16,7 +16,10 @@
     "Shared decoded artwork and bounded immutable frame cache",
     "Offscreen 2x composition over the existing Oxygen panel frame",
     "Shared row allocation and shared KDE clock composition",
-    "Command-click Finder reveal with scoped modifiers and ordinary AX/programmatic presses"
+    "Command-click Finder reveal with scoped modifiers and ordinary AX/programmatic presses",
+    "Interactive task/clock test strip and shared PNG composition",
+    "First-mouse activation in nonactivating panels",
+    "Explicit offscreen artwork scale"
   ],
   "verification": {
     "task_applet_checks": 27,
@@ -70,5 +73,6 @@
     "scope": "Default Oxygen ButtonFocus role agrees with the SVG fallback; arbitrary palette overrides are not implemented."
   },
   "layout_reopen_evidence": "panel-layout.json",
-  "dock_actions_evidence": "dock-actions.json"
+  "dock_actions_evidence": "dock-actions.json",
+  "interactive_preview_evidence": "panel-preview.json"
 }

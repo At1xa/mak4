@@ -58,7 +58,7 @@
     "dock_actions_evidence": "dock-actions.json"
   },
   "verification": {
-    "row_clock_checks": 12,
+    "row_clock_checks": 14,
     "model_checks": 35,
     "task_applet_checks": 27,
     "make_test": "pass",
@@ -95,5 +95,6 @@
     "Native Option/Command+Option modifiers, task menus, drag/drop and minimized windows",
     "Native message/service receivers and native UI shutdown",
     "Plasma pixel/compositor comparison and whole-system performance"
-  ]
+  ],
+  "interactive_preview_evidence": "panel-preview.json"
 }

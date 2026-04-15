@@ -138,7 +138,7 @@ popup/menu regressions pass in the ordinary fixture, and the original foreground
 app’s fullscreen state is restored. Both dedicated fixture processes have exited.
 T3 remains running. Evidence: [panel-layout.json](panel-layout.json); raw logs in
 `research/local/panel-layout/`, `research/local/panel-reopen/` and
-`research/local/menu-layout/`. Tests: 12 row/clock checks, 35 model checks, 27 task
+`research/local/menu-layout/`. Tests: 14 row/clock checks, 35 model checks, 27 task
 checks, full `make test`, live reopen and the controlled menu suite. No replacement desktop surface is
 left running; injected Dock/bar remain the live setup.
 
@@ -163,6 +163,37 @@ Evidence: [dock-actions.json](dock-actions.json); raw logs:
 and live same-PID reopen pass; original fullscreen state is restored. The helper
 fixture has exited. No replacement desktop surface was enabled.
 
+## Interactive test command
+
+```bash
+./mak4 panel-items preview 48 60
+./mak4 panel-items preview 24 60
+```
+
+Run one at a time. Seconds are optional; Ctrl-C closes the preview early. It is a
+nonactivating test strip below the native bar on the initial main display, using
+real model snapshots, Oxygen tasks/panel artwork and the shared clock. It changes
+no preferences, services or screen reservation. App clicks open/reopen and Command-
+click reveals file targets. The clock exposes text to AX; clock actions remain
+pending. Closing the test removes its window, subscription, timer and observers.
+The existing injected Dock/bar remain the default desktop.
+
+`panel/preview.mm` supplies one composition view for interactive testing and PNG
+export. The export forces 2× panel/task artwork. Task buttons accept first mouse
+in nonactivating panels. The clock isolates/restores its text matrix and alpha;
+AX clock bounds follow window movement. Overflow withholds non-fitting controls
+and reports the condition; native compression is pending. AppKit handles events
+without exit/model polling. SIGINT/SIGTERM/SIGHUP and optional one-shot expiry all
+stop cleanly. Minute/environment/wake invalidations are event-driven.
+
+Current coverage: 15 preview component checks; live physical first-click and AX
+press reopen the existing signed fixture PID; four exit modes preserve foreground
+focus and remove the test window. The foreground was not fullscreen in this live
+run; its state is inspected first and no fullscreen fixture is created. Startup
+captures at 24/48 points show upright icons/text. Intermittent whole-strip inversion
+reported by the user remains unreproduced. Evidence: [panel-preview.json](panel-preview.json);
+raw captures/logs: `research/local/panel-preview/`.
+
 ## Configuration and verification
 
 `config/menubar.json`: attached top, thickness 24, fill, centred, floating false,
@@ -177,6 +208,7 @@ make test        # fast component checks
 make test-live   # serial foreground/native-owner checks; native bar must be visible
 make test-menu-layout # controlled foreground context for native popup regressions
 make test-panel-reopen # existing-PID reopen/window creation and foreground restore
+make test-panel-preview # real click/AX, foreground preservation and exit cleanup
 ```
 
 Current recovery evidence: [bar-visibility-compatibility.json](bar-visibility-compatibility.json).
@@ -226,8 +258,8 @@ remain unvalidated. No reservation/hiding mutation is implemented or exercised.
 
 Claude CLI `--model opus` and OpenCode Big Pickle are used for bounded read-only
 source review; verify their findings. Keep helper reports in
-ignored `research/local/`. The current Claude review reports no concrete action/AX findings; the bounded
-OpenCode review has no final report. No helper may reset/stash the checkout or mutate the
+ignored `research/local/`. Claude source review covers the preview lifecycle/input/rendering paths. The
+bounded OpenCode preview review has no final report. No helper may reset/stash the checkout or mutate the
 live desktop without a specific bounded task. Preserve the user's OpenCode server.
 
 Administrator access can share one authentication through the existing broker:

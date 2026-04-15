@@ -38,6 +38,7 @@ std::shared_ptr<oxygenTask::Theme> taskTheme(const std::string &directory){
  [frame drawInRect:self.bounds fromRect:NSZeroRect operation:NSCompositingOperationSourceOver fraction:1];
  [self.iconImage drawInRect:self.iconRect fromRect:NSZeroRect operation:NSCompositingOperationSourceOver fraction:1 respectFlipped:NO hints:nil];
 }
+- (BOOL)acceptsFirstMouse:(NSEvent *)event{(void)event;return YES;}
 - (BOOL)isAccessibilitySelected{return self.active;}
 // Modifier state belongs to the mouse-tracking scope, never a stale app event.
 - (void)mouseDown:(NSEvent *)event {
@@ -104,6 +105,7 @@ std::shared_ptr<oxygenTask::Theme> taskTheme(const std::string &directory){
  [self invalidateIntrinsicContentSize];self.needsLayout=YES;
 }
 - (void)setFinderIcon:(NSImage *)icon{_finderIcon=icon;for(NSDictionary *item in _items)if([item[@"bundleIdentifier"] isEqual:@"com.apple.finder"])_buttons[item[@"id"]].iconImage=icon ?: _icons[item[@"id"]];self.needsDisplay=YES;}
+- (void)setRenderingScale:(CGFloat)scale{NSParameterAssert(scale==0 || scale==1 || scale==2);if(_renderingScale==scale)return;_renderingScale=scale;self.needsLayout=YES;}
 - (void)setTopEdge:(BOOL)top{if(_topEdge==top)return;_topEdge=top;[self invalidateIntrinsicContentSize];self.needsLayout=YES;}
 - (NSSize)intrinsicContentSize {
  if(!_theme)return NSMakeSize(0,NSHeight(self.bounds));
@@ -116,7 +118,7 @@ std::shared_ptr<oxygenTask::Theme> taskTheme(const std::string &directory){
  [super layout];if(!_theme)return;
  auto m=_theme->margins(_topEdge);double height=NSHeight(self.bounds);if(height<=0)return;
  double width=kdeTask::maximumWidth(height,{m.left,m.top,m.right,m.bottom}),x=0;
- double scale=self.window.backingScaleFactor ?: NSScreen.mainScreen.backingScaleFactor;if(scale!=1 && scale!=2)scale=2;
+ double scale=self.renderingScale ?: self.window.backingScaleFactor ?: NSScreen.mainScreen.backingScaleFactor;if(scale!=1 && scale!=2)scale=2;
  for(NSDictionary *item in _items){
   MAK4TaskButton *button=_buttons[item[@"id"]];
   if(button){

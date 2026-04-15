@@ -242,3 +242,14 @@ The 35 model and 27 task checks cover reveal routing, actual offscreen mouse
 tracking and modifier isolation for AX/programmatic presses. Current evidence:
 [dock-actions.json](dock-actions.json). Full Dock action/service compatibility
 remains unvalidated.
+
+## Interactive validation of the public action adapter
+
+`panel-items preview [HEIGHT] [SECONDS]` hosts the real Oxygen task/clock view
+with the REA-derived primary/open and Command-reveal mapping. It calls public
+Workspace APIs and leaves native Dock/menu services intact. The live test finds
+the signed windowless fixture’s task through AX, then verifies both AX press and
+a physical first click reopen its existing PID and create its window. The fixture
+exits and the original foreground app/state is restored. Exit tests cover timed
+expiry, SIGINT, SIGTERM and SIGHUP. Evidence: [panel-preview.json](panel-preview.json).
+No new private ABI or native UI suppression is exercised by these tests.

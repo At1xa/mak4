@@ -30,7 +30,7 @@ when required. Cache changes can require Finder/Dock refresh.
 | `menubar-titles` | Opt-in cached CoreText title renderer in native app menus |
 | `menubar-preview` | Opt-in independent app-menu surface |
 | `menubar-status-preview` | Opt-in surface for one app's native status items |
-| `panel-items` | Independent panel Dock-item model: list, event stream and activation |
+| `panel-items` | Interactive Oxygen task/clock preview, Dock-item model and activation |
 | `theme` | Oxygen icon theme through IconServices |
 | `appicon` | Individual application artwork through IconServices |
 | `foldericon` | Folder, drive and type artwork through IconServices |
@@ -135,6 +135,21 @@ Status commands require a named running owner or `--pid PID`.
 
 ## Independent Dock-item model
 
+Test the interactive components for one minute:
+
+```bash
+./mak4 panel-items preview 48 60
+./mak4 panel-items preview 24 60
+```
+
+The first command tests the thick strip; the second tests the thin strip. Run one
+at a time. Click an application to open/reopen it; Command-click a file target to
+reveal it in Finder. Ctrl-C stops early. Omit the seconds argument to keep the
+preview running. No sudo is needed. The temporary nonactivating strip sits below
+the native menu bar on the initial main display. The existing Dock, menu bar and
+status services remain active. This is the real task/clock component; live app-menu
+and status integration, clock actions and native UI shutdown remain pending.
+
 ```bash
 ./mak4 panel-items list
 ./mak4 panel-items watch
@@ -153,8 +168,8 @@ in Finder. Task Command-click uses the same reveal action; AX and programmatic
 presses always use ordinary activation. Bookmark targets follow Foundation move
 resolution, without prompts, mounts or native preference writes. Resolved targets
 are cached for focus/hide/show updates and refreshed for launches, terminations,
-preference changes and explicit actions. `render` writes an offscreen PNG of the
-task applet and clock over the existing Oxygen panel artwork, using the live app list. It creates no visible desktop surface.
+preference changes and explicit actions. `render` writes a 2× offscreen PNG of the same task/clock composition used by
+`preview`, over the existing Oxygen panel artwork and live app list. It creates no visible desktop surface.
 The reusable native task view uses Oxygen’s task FrameSvg states and KDE 6 icon
 margins, with stable buttons, hover, primary activation, Command-click and accessibility presses.
 Multiple views share model updates and artwork caches. Shared panel allocation and
@@ -243,6 +258,7 @@ make test        # fast, no foreground windows
 make test-live   # foreground suites, run alone with the native bar visible
 make test-menu-layout # menu regressions in a controlled normal foreground fixture
 make test-panel-reopen # same-PID reopen/window creation and foreground restoration
+make test-panel-preview # interactive clicks/AX, focus preservation and clean exit
 ```
 
 Run foreground AppKit/live interaction tests sequentially with an unlocked,

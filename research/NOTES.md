@@ -211,7 +211,8 @@ bounded frame caches; model subscriptions share one Workspace/preferences observ
 set and snapshot. The last subscription retires collection unless the CLI owns it.
 
 `panel-items render OUTPUT [HEIGHT]` composes tasks and the shared KDE clock in a
-2x PNG, with the existing Oxygen panel frame and Finder logo. No window is ordered front. This validates a
+2x PNG through the shared `panel/preview.mm` composition view, with the existing
+Oxygen panel frame and Finder logo. No window is ordered front by `render`. This validates a
 reusable component, not a complete desktop panel. Shared menu/status/task/clock
 allocation, live placement, native suppression, task menus, drag/drop, minimized
 window semantics, badge/progress/custom icons, KIconEffect hover processing, and
@@ -240,3 +241,21 @@ panel press reaches its existing PID and creates a window through native reopen.
 fixture. Both capture the original fullscreen state before launch, restore the
 original foreground app, and terminate only the fixture identified by bundle ID
 and URL. They create no fullscreen test app. Evidence: `panel-layout.json`.
+
+## Interactive replacement-component testing
+
+`panel-items preview [HEIGHT] [SECONDS]` shows the real task/clock composition in
+one nonactivating strip below the native menu bar. Defaults: 24 points, no expiry.
+Ctrl-C, SIGTERM, SIGHUP or optional timed expiry closes the host and retires all
+collection/clock observers. It reserves no screen space and changes no native UI
+or services. This is an interactive component host; live menu/status composition,
+clock actions, native suppression and full compatibility remain pending.
+
+The PNG renderer and interactive host share layout/drawing; export explicitly
+uses 2× panel/task artwork. First mouse reaches the task button without activating
+the host. AX includes the task group and clock text, with window-relative clock
+bounds. CoreText drawing sets an upright text matrix and restores the caller’s
+matrix explicitly, since Quartz graphics-state save/restore does not cover it.
+Startup captures at 24/48 points show upright content; the user-reported transient
+whole-strip inversion is not reproduced. Full component, mouse/AX reopen and
+exit/focus coverage is recorded in [panel-preview.json](panel-preview.json).

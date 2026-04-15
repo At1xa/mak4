@@ -5,11 +5,12 @@
 #include <limits>
 static unsigned failures;
 static void check(bool value,const char *message){printf("%s: %s\n",value?"PASS":"FAIL",message);if(!value)++failures;}
-static NSData *paint(panelClock::Renderer &clock,bool dim=false,bool dirty=true,bool marker=false){
+static NSData *paint(panelClock::Renderer &clock,bool dim=false,bool dirty=true,bool marker=false,bool invertedText=false,CGAffineTransform *textAfter=nullptr){
  NSMutableData *data=[NSMutableData dataWithLength:512*64*4];CGColorSpaceRef space=CGColorSpaceCreateDeviceRGB();
  CGContextRef context=CGBitmapContextCreate(data.mutableBytes,512,64,8,512*4,space,kCGImageAlphaPremultipliedLast);CGColorSpaceRelease(space);
- CGContextSetTextMatrix(context,CGAffineTransformIdentity);CGContextSetAlpha(context,dim?0.3:1);
+ CGContextSetTextMatrix(context,invertedText?CGAffineTransformMakeScale(1,-1):CGAffineTransformIdentity);CGContextSetAlpha(context,dim?0.3:1);
  clock.draw(context,NSMakeRect(0,0,512,64),dirty?NSMakeRect(0,0,512,64):NSMakeRect(0,0,1,1),4);
+ if(textAfter)*textAfter=CGContextGetTextMatrix(context);
  if(marker){CGContextSetRGBFillColor(context,1,1,1,1);CGContextFillRect(context,CGRectMake(0,0,2,2));}
  CGContextRelease(context);return data;
 }
@@ -27,7 +28,10 @@ int main(){@autoreleasepool{
  panelClock::Renderer clock;clock.enabled=true;clock.font=[NSFont menuBarFontOfSize:14];clock.foreground=NSColor.whiteColor;clock.contentHeight=22;clock.contentBottom=1;
  NSDate *date=[NSDate dateWithTimeIntervalSince1970:1767225600];clock.build(date);
  check(clock.oneLine && clock.content.width>0 && clock.timeText.length && clock.dateText.length,"Shared clock resolves the KDE compact single-line state");
- NSData *normal=paint(clock),*dim=paint(clock,true);check([normal isEqual:dim],"Clock drawing is independent of a preceding disabled menu's alpha");
+ NSData *normal=paint(clock),*dim=paint(clock,true);
+ check([normal isEqual:paint(clock,false,true,false,true)],"Clock text stays upright when AppKit supplies an inverted text matrix");
+ CGAffineTransform afterText;paint(clock,false,true,false,true,&afterText);
+ check(CGAffineTransformEqualToTransform(afterText,CGAffineTransformMakeScale(1,-1)),"Clock rendering restores the caller's text matrix");check([normal isEqual:dim],"Clock drawing is independent of a preceding disabled menu's alpha");
  NSData *marker=paint(clock,true,true,true);const uint8_t *bytes=(const uint8_t *)marker.bytes;
  unsigned markerAlpha=0;for(size_t row=0;row<64;++row)markerAlpha=std::max(markerAlpha,(unsigned)bytes[(row*512)*4+3]);
  check(markerAlpha>60 && markerAlpha<100,"Clock rendering restores its caller's graphics state");
