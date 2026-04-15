@@ -151,3 +151,24 @@ complete accessibility and whole-system performance remain pending.
 Fullscreen checks inspect the current foreground app first and reuse an existing
 fullscreen app. Live recovery evidence is in `bar-visibility-compatibility.json`;
 the injected Dock/bar are active and replacement previews are off.
+
+## Independent panel Dock model
+
+`src/panel/dock-items.mm` merges Dock preferences and public Workspace application
+records into immutable snapshots. URL identities distinguish installed copies;
+multiple processes aggregate running/active/hidden state. Finder and native pinned
+order precede recent/transient apps and other items. Trash is excluded. Unchanged
+snapshots retain the current revision. Workspace notifications, Dock preference
+notifications and parent-directory vnode events coalesce without a polling timer.
+The vnode path checks only the Dock plist’s metadata before scheduling a refresh.
+Workspace events reuse cached preferences; preference events invalidate that cache.
+URL tiles use native `url`/`label` fields; folder items retain `showas`, `displayas`,
+`arrangement` and `preferreditemsize`, as verified by REA serialization exports.
+Stopping invalidates queued events and removes observers. Activation validates a
+running PID’s current bundle URL, then uses native app activation or LaunchServices.
+`panel-items list|watch|open ITEM_ID` exercises the backend without a panel window.
+
+The combined task applet and native Dock message/service receivers remain pending.
+[Dock service evidence](dock-services.json) records the analyzed badge, custom-icon,
+progress and transaction paths. Full replacement requires disabling native UI work,
+not hiding windows, while preserving the required system-facing services.

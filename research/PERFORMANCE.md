@@ -2,7 +2,9 @@
 
 Full replacement performance parity is unproven. Promotion requires native-or-
 better menu-open/app-switch latency and total CPU, GPU, memory and wakeups with
-analysis tools stopped. The native bar remains available during development.
+analysis tools stopped. Full replacement must disable native UI creation, rendering
+and update work; hidden or alpha-zero native windows do not satisfy that gate.
+The native bar remains available during development.
 
 ## Current safeguards
 
@@ -30,6 +32,12 @@ analysis tools stopped. The native bar remains available during development.
 - Adaptive opacity uses Core Animation for its fade and endpoint visibility.
   Duplicate targets keep the current animation. Coverage takes one WindowServer
   snapshot per update across displays; fixed modes and pinned states skip it.
+- The independent Dock model uses Workspace/preference events and vnode metadata
+  checks, coalesces event bursts, and publishes only changed immutable snapshots.
+  App lifecycle/activation events reuse cached preferences; only preference events
+  or an explicit refresh invalidate them.
+  It has no polling timer or native tile/rendering dependency. A three-second live
+  idle watch emitted only its initial snapshot; this is not a performance benchmark.
 - The Digital Clock caches time/date lines and schedules the next minute boundary.
 - Finder preview rendering uses background workers and bounded caches.
 

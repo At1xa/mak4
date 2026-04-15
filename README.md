@@ -30,6 +30,7 @@ when required. Cache changes can require Finder/Dock refresh.
 | `menubar-titles` | Opt-in cached CoreText title renderer in native app menus |
 | `menubar-preview` | Opt-in independent app-menu surface |
 | `menubar-status-preview` | Opt-in surface for one app's native status items |
+| `panel-items` | Independent panel Dock-item model: list, event stream and activation |
 | `theme` | Oxygen icon theme through IconServices |
 | `appicon` | Individual application artwork through IconServices |
 | `foldericon` | Folder, drive and type artwork through IconServices |
@@ -48,6 +49,9 @@ injected bar. Configurable height must also support a thicker Plasma-style panel
 using Oxygen's own rendering and edge rules. Moving Dock applications/items into that panel, excluding
 Trash, is pending. Floating placement is an optional later integrated mode.
 Full compatibility and whole-system performance parity remain acceptance gates.
+Replacement mode must disable native UI creation/rendering/update work and preserve
+required system interfaces. Hiding the native surfaces does not meet that requirement;
+native shutdown is not implemented.
 
 The menu preview retains original NSMenu models, actions, shortcuts and native
 submenu tracking. Mouse/arrow root switching, accessibility press/cancel,
@@ -127,6 +131,22 @@ space allocation and replacement of the native clock remain pending.
 `customViews: true` also hosts legacy and SwiftUI custom status views.
 `packedGroups` reports local compaction; shared compressed layouts are pending.
 Status commands require a named running owner or `--pid PID`.
+
+## Independent Dock-item model
+
+```bash
+./mak4 panel-items list
+./mak4 panel-items watch
+./mak4 panel-items open 'ITEM_ID_FROM_LIST'
+```
+
+This backend reads pinned/recent apps and file/folder/URL targets from Dock
+preferences, combines running apps from Workspace, and excludes Trash. It runs
+without injection or native tile objects. Workspace and preference events coalesce;
+unchanged snapshots produce no output. `open` activates a matching running app or
+opens its target through LaunchServices. It does not draw an applet or disable the
+native Dock. Badge/progress/custom-icon receivers and Dock-owned system services
+remain integration work; see [native service findings](research/dock-services.json).
 
 ## Runtime features
 

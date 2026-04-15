@@ -140,7 +140,8 @@ build/menu-background-test: tests/menu-background.mm src/menubar/panel-geometry.
 
 
 # Fast checks: no foreground app, safe to run while working.
-test: all build/panel-test build/menu-background-test build/sizing-test build/dock-frame-test build/backup-test build/preview-test build/wifi-events-test build/clock-test build/panel-appearance-test build/menubar-wifi-native-test build/menubar-events-test build/menubar-icon-host-test build/menubar-layers-test build/menubar-control-port-test assets/oxygen-panel/pieces.tsv assets/oxygen-panel/solid/pieces.tsv
+test: all build/panel-items-test build/panel-test build/menu-background-test build/sizing-test build/dock-frame-test build/backup-test build/preview-test build/wifi-events-test build/clock-test build/panel-appearance-test build/menubar-wifi-native-test build/menubar-events-test build/menubar-icon-host-test build/menubar-layers-test build/menubar-control-port-test assets/oxygen-panel/pieces.tsv assets/oxygen-panel/solid/pieces.tsv
+	./build/panel-items-test
 	./build/panel-test
 	./build/menu-background-test
 	./build/wifi-events-test
@@ -306,3 +307,12 @@ build/menubar-layers-test: tests/menubar-layers.mm src/menubar/runtime.cpp src/d
 	@mkdir -p build
 	$(CXX) -arch arm64e $(CXXFLAGS) -Wno-auto-var-id $< $(CACHE_LIBS) -framework Foundation -framework QuartzCore -framework IOSurface -o $@
 
+
+# Independent panel task model: public LaunchServices/Workspace, no native Dock host.
+build/panel-items: src/panel/items-cli.mm src/panel/dock-items.mm src/panel/dock-items.hpp
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) -fobjc-arc src/panel/items-cli.mm src/panel/dock-items.mm -framework AppKit -o $@
+
+build/panel-items-test: tests/panel-items.mm src/panel/dock-items.mm src/panel/dock-items.hpp
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) -fobjc-arc tests/panel-items.mm src/panel/dock-items.mm -framework AppKit -o $@

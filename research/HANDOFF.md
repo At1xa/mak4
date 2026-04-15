@@ -13,7 +13,9 @@ visual designs. Default: attached thin top panel, one desktop-facing separator.
 Configurable thickness must support Dock applications/items, excluding Trash.
 Thickness does not imply more borders. Floating is an optional later integrated
 mode. Widgets and the Apple-logo menu are excluded. Native-or-better latency and
-total resource use remain acceptance gates.
+total resource use remain acceptance gates. Full replacement must disable native
+Dock/menu UI creation, rendering and updates, rather than hiding surfaces. Required
+system interfaces must continue to work; native shutdown is not implemented.
 
 ## Current implementation
 
@@ -78,6 +80,24 @@ foreground ordering and restoration. No WindowServer restart is required.
 Native File-menu mouse clicks and Escape dismissal pass in the existing
 fullscreen LibreWolf session. Complete app-menu-preview fullscreen visibility
 and full-width input ownership remain pending; keep that preview opt-in.
+
+## Independent Dock integration
+
+`src/panel/dock-items.hpp` / `.mm` provide the task model without injection or
+native tile pointers. `./mak4 panel-items list|watch|open ITEM_ID` uses real Dock
+preferences and public Workspace/LaunchServices interfaces. Tests cover ordering,
+recents, identity, multiple processes, event coalescing, restoration of observer
+lifecycle and unchanged-snapshot suppression. Native URL fields and all four folder
+stack settings are covered by REA-derived fixtures. Existing-app activation
+preserves fullscreen. The live model contains eight items,
+four running; a three-second idle watch emitted no extra updates. Raw logs:
+`research/local/panel-combo/`. This backend is not yet drawn in the combined panel.
+
+[Dock services](dock-services.json) inventories the native launch agent’s Mach
+services and REA’s badge/custom-icon/progress/transaction findings. App updates
+include XPC messages, not only application lifecycle changes. Endpoint registration,
+sender validation, native Dock menus, drag/drop, minimized windows, stacks and
+Dock-owned system service compatibility remain pending. Native services are intact.
 
 ## Configuration and verification
 
@@ -173,6 +193,8 @@ bar update used that broker; no packages changed.
    app-menu content metrics. Coordinate complete app-menu visibility/input with
    native reveal before enabling it as the live default. Do not add emoji or RTL
    fixtures (current user scope).
-7. Integrate Dock application/items without Trash, optional floating placement,
+7. Render the independent Dock model as the Oxygen task applet; add compatible
+   native message/service receivers and validate native UI shutdown. Then integrate
+   optional floating placement,
    actual Plasma visual comparison and whole-system performance gates. Remove
    superseded paths only after their replacements pass those gates.

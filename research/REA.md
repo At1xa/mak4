@@ -173,3 +173,30 @@ queries are at `0x184a82334` and `0x184a822fc`. These are distinct code paths;
 the exports do not establish that `menuBarVisible` tracks transient fullscreen
 reveal. Raw exports are in `research/local/decompiled/AppKit/`; no private calls
 from them are added to the runtime.
+
+## Dock system services and application messages
+
+[Dock service findings](dock-services.json) records six verified Dock entries from
+`research/local/panel-combo/rea-dock-services/`. REA completed four requests and six
+decompilations; seeds match `LC_FUNCTION_STARTS` for the admitted image. The extra
+server reads badge text from XPC `string`, and custom images from `icon_data`,
+`width`, `height`; image rows are aligned to 64 bytes and the data provider retains
+the XPC storage. Tile labels have three priority slots and a disabled state.
+Progress removal uses -1. These are static findings, not a validated receiver ABI.
+
+The installed Dock launch-agent manifest declares server, Spaces, fullscreen,
+Control Center, downloads and other Mach services. Replacement shutdown must
+preserve the required interfaces and disable native UI work; it cannot be inferred
+from successfully hiding native windows. No launch-agent state changed.
+The independent item model uses public lifecycle/activation and preference APIs;
+it does not yet receive native badge/progress/custom-icon messages.
+
+Dock serialization evidence is in
+`research/local/panel-combo/rea-dock-serialization/` (four requests, six
+successful decompilations). `DOCKURLTile` reads/writes `url` and `label`, distinct
+from file tiles’ `file-data`/`file-label`. Folder serialization adds `showas`,
+`displayas`, `arrangement`, `preferreditemsize`. The independent model implements
+those fields and tests them. Extra-server connection setup chooses in-process or
+architecture-specific helper names, creates an XPC queue/connection and sends a
+setup request. Sender validation, endpoint transfer and complete application Dock
+messaging remain unvalidated; these exports alone do not enable native shutdown.

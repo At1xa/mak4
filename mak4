@@ -27,6 +27,7 @@ Runtime features  (live Dock / Finder / WindowServer; SIP off, no files changed)
   menubar-titles    Experimental in-process menu titles   on off status watch [APP...]
   menubar-preview   Independent menu surface (config/menubar.json) on off status [APP...]
   menubar-status-preview  Experimental status surfaces   on off status refresh inspect APP...
+  panel-items       Independent panel Dock item model    list watch open ITEM_ID
   menubar-icons     Oxygen status icons in the menu bar   on off status list watch [ICON...]
                     ICON: sound wifi bluetooth battery nowplaying controlcenter keyboard
                     (default: all)
@@ -323,6 +324,9 @@ case "$feature" in
   menubar-titles)
     build build/menubar-titles build/menubar-titles.dylib assets/oxygen-tray/colors
     exec "$ROOT/build/menubar-titles" "$ROOT" "${1:-status}" "${@:2}" ;;
+  panel-items)
+    build build/panel-items
+    exec "$ROOT/build/panel-items" "${1:-list}" "${@:2}" ;;
   menubar-preview)
     build build/menubar-bar build/menubar-bar.dylib
     exec "$ROOT/build/menubar-bar" "$ROOT" "${1:-status}" "${@:2}" ;;
