@@ -83,6 +83,7 @@ dock_background() { # verb [asset_dir]
 
 menubar() { # verb (set/restore/verify/toggle/refresh/dump)
   local cmd; cmd=$(verb_cmd "$1")
+  [[ $cmd != set && $cmd != set-over ]] || { mkdir -p "$DOCK_STATE"; : >"$DOCK_STATE/applied"; }
   build build/menubar.dylib build/mak4-inject
   local assets="$ROOT/assets/oxygen-panel" tmp report status=0
   tmp=$(mktemp -d /private/tmp/mak4-menubar.XXXXXX); chmod 777 "$tmp"; report="$tmp/report"
@@ -185,11 +186,15 @@ panel() { # on|off|status
       fi ;;
     on)
       build "${PANEL_TARGETS[@]}"
+      mkdir -p "$DOCK_STATE"; : >"$DOCK_STATE/applied" # `mak4 off` has something to restore
       local pt='' pt_at; pt_at=$(/usr/bin/perl -MTime::HiRes=time -e 'printf "%.4f", time')
       pmark() { local t; t=$(/usr/bin/perl -MTime::HiRes=time -e 'printf "%.4f", time'); pt+=" $1 $(/usr/bin/perl -e 'printf "%d", ($ARGV[1]-$ARGV[0])*1000+0.5' "$pt_at" "$t") ms"; pt_at=$t; }
       # A rebuilt executable does not change an existing process or injected image.
-      panel_stop menus || die 'previous Global Menu watcher did not stop'
-      panel_stop host || die 'previous panel host did not stop'
+      local old_menus old_host
+      panel_stop menus & old_menus=$!
+      panel_stop host & old_host=$!
+      wait "$old_menus" || die 'previous Global Menu watcher did not stop'
+      wait "$old_host" || die 'previous panel host did not stop'
       panel_stop_legacy_previews
       # Return owned views to their native parents before replacing the icon
       # runtime, so off restoration never races a detached hosted component.
@@ -265,9 +270,11 @@ panel() { # on|off|status
           if kill -0 "$pid" 2>/dev/null; then "${status_items[@]}" off --pid "$pid" >/dev/null 2>&1 & jobs+=($!); fi
         done
       fi
-      "${menus[@]}" off >/dev/null 2>&1 & jobs+=($!)
-      menubar height-restore >/dev/null & jobs+=($!)
-      dock_run dock-background 0 fade-off "$ROOT/assets/oxygen-panel" >/dev/null 2>&1 & jobs+=($!)
+      # Apple's height first, then the apps' own menus: a menu bar rebuilt while the panel's
+      # height is still published lays out for that height (seen in Alacritty).
+      ( menubar height-restore >/dev/null && "${menus[@]}" off >/dev/null 2>&1 ) & jobs+=($!)
+      # The fade follows the Dock runtime; a Dock without it has nothing to release.
+      ( dock_run dock-background 0 fade-off "$ROOT/assets/oxygen-panel" >/dev/null 2>&1 || true ) & jobs+=($!)
       for job in "${jobs[@]}"; do wait "$job" || result=1; done
       [[ $result != 0 ]] || rm -f "$PANEL_STATE/status.pids"
       if [[ $result != 0 ]]; then
@@ -490,6 +497,12 @@ run_all() {
   # Phase timings, printed after the feature lines: where a slow run spends its time.
   local phases='' phase_at=$run_start
   phase() { local t; t=$(/usr/bin/perl -MTime::HiRes=time -e 'printf "%.4f", time'); phases+=" $1 $(/usr/bin/perl -e 'printf "%d", ($ARGV[1]-$ARGV[0])*1000+0.5' "$phase_at" "$t") ms"; phase_at=$t; }
+  # Already off: nothing to restore, so nothing is contacted (no password, no runtimes).
+  if [[ $verb == off && ! -f $DOCK_STATE/applied ]] && ! panel_alive host && ! panel_alive menus; then
+    printf 'PASS  %-16s %s ms\n' already-off "$(/usr/bin/perl -MTime::HiRes=time -e 'printf "%d", (time-$ARGV[0])*1000+0.5' "$run_start")"
+    return 0
+  fi
+  [[ $verb != on ]] || { mkdir -p "$DOCK_STATE"; : >"$DOCK_STATE/applied"; }
   # One administrator password for the whole run, before any step needs it (src/cli.sh).
   # "off" still stops the replacement without it; only the admin steps then fail.
   elevate_once || [[ $verb == off ]] || return 1
@@ -562,6 +575,7 @@ run_all() {
   printf '      %-16s%s\n' phases "$phases"
   [[ ! -s $tmp/relaunch-reason ]] || cat "$tmp/relaunch-reason"
   grep -h '^panel phases:' "$tmp/panel" 2>/dev/null | sed 's/^/      /' || true
+  [[ $verb != off || $status != 0 ]] || rm -f "$DOCK_STATE/applied"
   printf '      %-16s %s ms\n' total "$(/usr/bin/perl -e 'printf "%d", ($ARGV[1]-$ARGV[0])*1000+0.5' "$run_start" "$(now)")"
   return $status
 }
