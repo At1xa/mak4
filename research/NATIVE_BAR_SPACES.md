@@ -249,3 +249,15 @@ Mission Control fade (REA in progress):
   panel host shows it with CALayerHost(contextId) inside its own window; presses on the host
   slot are forwarded to status.mm, which delivers them to the source window; module popups
   are placed from the host slot frame (boundModule), not the off-screen source frame.
+
+### Mission Control fade: implemented (Oct 31, Claude; untested live)
+- Dock (stripped, arm64e slice) imports SLSTransactionSetMenuBarSystemOverrideAlpha,
+  SLSTransactionClearMenuBarSystemOverrideAlphas and SLSTransactionSetWindowSystemAlpha; e.g.
+  0x10010e8bc clears, 0x10010e908/948 set with values loaded from its animation object (+0x60/+0x64).
+- SLSTransactionSetWindowSystemAlpha(transaction, window id, alpha) encodes command 0x0e.
+- src/dock/menubar-fade.hpp (in the dock-background runtime, `fade-on|off|status`): replaces the
+  Dock's two __auth_got slots (IA-signed, slot-address discriminator) with wrappers that call the
+  original, then set the same system alpha on mak4's panel windows (layers status+1..+3, per
+  Space via SLSCopySpacesForWindows) in the same transaction; clear resets them to 1.
+- Per-Space windows are now Managed|Stationary|IgnoresCycle so Mission Control leaves them in
+  place (membership test still exact).

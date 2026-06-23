@@ -231,6 +231,8 @@ panel() { # on|off|status
         local failed=0 job; for job in ${jobs[@]+"${jobs[@]}"}; do wait "$job" || failed=1; done
         exit $failed
       ) & local tray_job=$!
+      # Mission Control: the panel fades with Apple's bar, driven by the Dock (dock/menubar-fade.hpp).
+      ( dock_run dock-background 1 fade-on "$ROOT/assets/oxygen-panel" >/dev/null 2>&1 || echo 'WARNING: the panel does not follow the Mission Control fade.' >&2 ) & local fade_job=$!
       "${menus[@]}" on || { wait "$height_job" "$tray_job" 2>/dev/null; panel off; die 'Global Menu update failed'; }
       pmark menus
       local watcher_spawn host_spawn
@@ -240,6 +242,7 @@ panel() { # on|off|status
       wait "$host_spawn" || { panel off; die 'panel host failed'; }
       pmark spawn
       shasum -a 256 "$ROOT/build/panel-items" "$ROOT/build/menubar-bar.dylib" "$ROOT/build/menubar-status.dylib" "$ROOT/build/menubar-icons.dylib" >"$PANEL_STATE/builds"
+      wait "$fade_job" || true
       wait "$height_job" || true
       pmark height
       if ! wait "$tray_job"; then panel off || true; die 'panel update incomplete; replacement retired'; fi
@@ -264,6 +267,7 @@ panel() { # on|off|status
       fi
       "${menus[@]}" off >/dev/null 2>&1 & jobs+=($!)
       menubar height-restore >/dev/null & jobs+=($!)
+      dock_run dock-background 0 fade-off "$ROOT/assets/oxygen-panel" >/dev/null 2>&1 & jobs+=($!)
       for job in "${jobs[@]}"; do wait "$job" || result=1; done
       [[ $result != 0 ]] || rm -f "$PANEL_STATE/status.pids"
       if [[ $result != 0 ]]; then

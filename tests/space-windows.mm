@@ -44,12 +44,13 @@ void binding(NSPanel *source, const std::vector<menuSpaces::Target> &targets) {
                 printf("        round %d: wanted desktop %llu, got %s\n", round, target.parent, spaces.description.UTF8String);
             }
             auto sticky = NSWindowCollectionBehaviorCanJoinAllSpaces | NSWindowCollectionBehaviorFullScreenAuxiliary;
+            if (!(source.collectionBehavior & NSWindowCollectionBehaviorStationary)) neverAllSpaces = false; // stays put in Mission Control
             if (source.collectionBehavior & sticky) neverAllSpaces = false;
             if (source.windowNumber != number || source.contentView != root || source.visible) sameWindow = false;
         }
     }
     check::that(alwaysOnTarget, "the window is on exactly its target desktop, every time");
-    check::that(neverAllSpaces, "it never becomes an all-desktops window");
+    check::that(neverAllSpaces, "it never becomes an all-desktops window, and stays put in Mission Control");
     check::that(sameWindow, "it stays the same hidden window with the same content");
 }
 

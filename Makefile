@@ -49,7 +49,7 @@ build/dock-tile.dylib: src/dock/tile.cpp src/dock/image.hpp src/dock/port.hpp sr
 	@mkdir -p build
 	$(CXX) $(DYLIB) $< $(CACHE_LIBS) -o $@
 
-build/dock-background.dylib: src/dock/background.cpp src/dock/frame.hpp src/dock/port.hpp src/iconcache.hpp
+build/dock-background.dylib: src/dock/background.cpp src/dock/menubar-fade.hpp src/dock/frame.hpp src/dock/port.hpp src/iconcache.hpp
 	@mkdir -p build
 	$(CXX) $(DYLIB) $< $(CACHE_LIBS) -o $@
 
