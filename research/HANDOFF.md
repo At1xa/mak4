@@ -1,5 +1,15 @@
 # Remaining work
 
+**Oct 31 latest (Claude):** commits 46ece43, 570d3dd, 870cebf, 391efce. User timings: on ~1.2 s
+(panel 780: stop 149, menus 340, spawn 100, height 78), off ~0.7 s. `off` when already off is now
+instant (applied marker). Panel off restores height BEFORE app menus (Alacritty kept a 56/48 pt layout
+when they raced). Mission Control fade via Dock runtime (fade-on/off/status) untested live.
+NEVER run live restore commands without checking `pgrep -fl "panel-items panel"` first (Oct 31:
+menus off was run on a live panel and had to be re-applied).
+Next: single window stage 1 (tray): status.mm source windows off-screen with
+_setOcclusionStateIsVisible:YES, contexts published to the host, CALayerHost per item per Space,
+input forwarded (down/up/drag), module placement from the slot frame, hover forwarding later.
+
 **Oct 31 speed pass (Claude), target < 1 s on and off.** User data (on 2351 ms: panel 1569 = stop 95,
 menus 594, spawn 139, height 179, icons 250, status 251; build/tidy 201; features 332. off 3783 incl.
 2715 password typing, panel-off 525). Changes: menubar-bar on/off applies all apps in parallel
