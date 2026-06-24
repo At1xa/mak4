@@ -194,11 +194,11 @@ build/wifi-events-test: tests/wifi-events.cpp src/menubar/wifi-events.hpp
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) $< -o $@
 
-build/clock-test: tests/clock.cpp src/menubar/clock.hpp src/panel/DigitalClock.hpp
+build/clock-test: tests/clock.cpp tests/check.hpp src/menubar/clock.hpp src/panel/DigitalClock.hpp
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) $< -o $@
 
-build/panel-appearance-test: tests/panel-appearance.cpp src/menubar/panel-appearance.hpp
+build/panel-appearance-test: tests/panel-appearance.cpp tests/check.hpp src/menubar/panel-appearance.hpp
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) $< -o $@
 
@@ -206,17 +206,17 @@ build/menu-panel.o: src/menubar/panel-image.cpp src/menubar/panel-image.hpp src/
 	@mkdir -p build
 	$(CXX) -arch $(ARCH) $(CXXFLAGS) -fvisibility=hidden -fvisibility-inlines-hidden -c $< -o $@
 
-build/panel-test: tests/panel.cpp build/menu-panel.o src/menubar/panel-geometry.hpp src/menubar/panel-image.hpp src/dock/frame.hpp src/iconcache.hpp
+build/panel-test: tests/panel.cpp tests/check.hpp build/menu-panel.o src/menubar/panel-geometry.hpp src/menubar/panel-image.hpp src/dock/frame.hpp src/iconcache.hpp
 	@mkdir -p build
 	$(CXX) -arch $(ARCH) $(CXXFLAGS) $< build/menu-panel.o $(CACHE_LIBS) -o $@
 
 
-build/menu-background-test: tests/menu-background.mm src/menubar/panel-geometry.hpp src/menubar/panel-background.hpp src/menubar/panel-appearance.hpp src/menubar/panel-covered.hpp src/menubar/surface-config.hpp src/menubar/panel-image.hpp build/menu-panel.o
+build/panel-background-test: tests/panel-background.mm tests/check.hpp src/menubar/panel-geometry.hpp src/menubar/panel-background.hpp src/menubar/panel-appearance.hpp src/menubar/panel-covered.hpp src/menubar/surface-config.hpp src/menubar/panel-image.hpp build/menu-panel.o
 	$(CXX) -arch $(ARCH) $(CXXFLAGS) -fobjc-arc $< build/menu-panel.o $(filter-out -lobjc,$(CACHE_LIBS)) -framework AppKit -framework QuartzCore -o $@
 
 
 # Fast checks: no foreground app, safe to run while working.
-build/reveal-state-test: tests/reveal-state.cpp src/menubar/reveal-state.hpp
+build/reveal-state-test: tests/reveal-state.cpp tests/check.hpp src/menubar/reveal-state.hpp
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) $< -o $@
 
@@ -249,7 +249,7 @@ test-status-tracking: build/menubar-status-test build/menubar-status-test.dylib 
 
 test: test-status-tracking
 
-test: all build/panel-preview-test build/panel-row-test build/task-applet-test build/panel-items-test build/panel-test build/menu-background-test build/backup-test build/preview-test build/wifi-events-test build/clock-test build/panel-appearance-test build/menubar-wifi-native-test build/menubar-events-test build/menubar-icon-host-test build/menubar-layers-test build/menubar-control-port-test assets/oxygen-panel/pieces.tsv assets/oxygen-panel/solid/pieces.tsv
+test: all build/panel-preview-test build/panel-row-test build/task-applet-test build/panel-items-test build/panel-test build/panel-background-test build/backup-test build/preview-test build/wifi-events-test build/clock-test build/panel-appearance-test build/menubar-wifi-native-test build/menubar-events-test build/menubar-icon-host-test build/menubar-layers-test build/menubar-control-port-test assets/oxygen-panel/pieces.tsv assets/oxygen-panel/solid/pieces.tsv
 	./build/panel-preview-test "$(CURDIR)"
 	./build/panel-row-test
 	./build/reveal-state-test
@@ -259,7 +259,7 @@ test: all build/panel-preview-test build/panel-row-test build/task-applet-test b
 	./build/task-applet-test "$(CURDIR)/assets/oxygen-tasks"
 	./build/panel-items-test
 	./build/panel-test
-	./build/menu-background-test
+	./build/panel-background-test
 	./build/wifi-events-test
 	./build/clock-test
 	./build/panel-appearance-test
@@ -297,11 +297,11 @@ build/window-buttons: src/buttons/controller.mm src/inject/main.cpp src/inject/b
 	codesign --force --sign - --entitlements src/inject/entitlements.plist $@
 
 
-build/backup-test: tests/backup.cpp src/iconcache.hpp
+build/backup-test: tests/backup.cpp tests/check.hpp src/iconcache.hpp
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) $< $(CACHE_LIBS) -o $@
 
-build/preview-test: tests/preview.cpp src/preview.hpp src/iconcache.hpp
+build/preview-test: tests/preview.cpp tests/check.hpp src/preview.hpp src/iconcache.hpp
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) $< $(CACHE_LIBS) -framework QuickLook -framework CoreServices -o $@
 
@@ -419,7 +419,7 @@ build/panel-items: src/panel/items-cli.mm src/panel/panel-host.mm src/menubar/su
 	@mkdir -p build
 	$(CXX) -arch $(ARCH) $(CXXFLAGS) -fobjc-arc src/panel/items-cli.mm src/panel/panel-host.mm src/panel/preview.mm src/panel/dock-items.mm src/panel/task-applet.mm build/menu-panel.o -framework AppKit -framework ApplicationServices -framework QuartzCore -framework UniformTypeIdentifiers $(filter-out -lobjc,$(CACHE_LIBS)) -o $@
 
-build/panel-items-test: tests/panel-items.mm src/panel/dock-items.mm src/panel/dock-items.hpp
+build/panel-items-test: tests/panel-items.mm tests/check.hpp src/panel/dock-items.mm src/panel/dock-items.hpp
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) -fobjc-arc tests/panel-items.mm src/panel/dock-items.mm -framework AppKit -o $@
 
@@ -444,7 +444,7 @@ assets/oxygen-tasks/pieces.tsv: build/tasks-export | kde-sources
 	QT_QPA_PLATFORM=offscreen ./build/tasks-export oxygen/desktoptheme/oxygen/widgets/tasks.svg assets/oxygen-tasks
 	QT_QPA_PLATFORM=offscreen ./build/tasks-export --frames oxygen/desktoptheme/oxygen/widgets/tasks.svg assets/oxygen-tasks 16 96
 
-build/task-applet-test: tests/task-applet.mm src/panel/dock-items.mm src/panel/dock-items.hpp $(TASK_APPLET_DEPS)
+build/task-applet-test: tests/task-applet.mm tests/check.hpp src/panel/dock-items.mm src/panel/dock-items.hpp $(TASK_APPLET_DEPS)
 	@mkdir -p build
 	$(CXX) -arch $(ARCH) $(CXXFLAGS) -fobjc-arc tests/task-applet.mm src/panel/dock-items.mm src/panel/task-applet.mm -framework AppKit -framework ApplicationServices -framework QuartzCore -framework UniformTypeIdentifiers $(filter-out -lobjc,$(CACHE_LIBS)) -o $@
 
@@ -478,7 +478,7 @@ test-menu-layout: build/PanelReopen.app/Contents/MacOS/PanelReopen build/panel-r
 	@mkdir -p research/local/menu-layout
 	./build/panel-reopen-test "$(CURDIR)/build/PanelReopen.app" "$(CURDIR)/research/local/menu-layout" "$(CURDIR)/build/menubar-bar-test" "$(CURDIR)/build/menubar-bar.dylib"
 
-build/panel-preview-test: tests/panel-preview.mm src/panel/preview.mm src/panel/preview.hpp src/menubar/surface-config.hpp src/menubar/panel-image.hpp src/menubar/panel-geometry.hpp src/panel/dock-items.mm src/panel/dock-items.hpp $(TASK_APPLET_DEPS) build/menu-panel.o
+build/panel-preview-test: tests/panel-preview.mm tests/check.hpp src/panel/preview.mm src/panel/preview.hpp src/menubar/surface-config.hpp src/menubar/panel-image.hpp src/menubar/panel-geometry.hpp src/panel/dock-items.mm src/panel/dock-items.hpp $(TASK_APPLET_DEPS) build/menu-panel.o
 	@mkdir -p build
 	$(CXX) -arch $(ARCH) $(CXXFLAGS) -fobjc-arc tests/panel-preview.mm src/panel/preview.mm src/panel/dock-items.mm src/panel/task-applet.mm build/menu-panel.o -framework AppKit -framework ApplicationServices -framework QuartzCore -framework UniformTypeIdentifiers $(filter-out -lobjc,$(CACHE_LIBS)) -o $@
 
