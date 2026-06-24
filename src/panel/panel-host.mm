@@ -151,6 +151,7 @@ static NSString *const menuNotification=@"org.mak4.panel.menu";
 - (void)stop;
 - (NSString *)status;
 - (NSString *)fadeWindows;
+- (void)publishFadeWindows;
 - (void)remoteChanged:(NSString *)message kind:(NSString *)kind;
 - (NSString *)snapshot:(NSString *)directory;
 @end
@@ -232,6 +233,13 @@ static NSString *const menuNotification=@"org.mak4.panel.menu";
   [result appendFormat:@"%u %llu\n",(uint32_t)window.windowNumber,(unsigned long long)target.space];
  }
  return result;
+}
+- (void)publishFadeWindows {
+ CFMessagePortRef registry=CFMessagePortCreateRemote(nullptr,CFSTR("org.mak4.panel.fade"));
+ if(!registry)return;
+ NSData *data=[[self fadeWindows] dataUsingEncoding:NSUTF8StringEncoding];
+ CFMessagePortSendRequest(registry,0,(__bridge CFDataRef)data,.01,0,nullptr,nullptr);
+ CFRelease(registry);
 }
 - (NSString *)status {
  NSMutableString *report=[NSMutableString stringWithFormat:@"PASS: panel host replies; pid=%d space=%llu front=%d overview=%d nativeRevealEvents=%lu\n",getpid(),(unsigned long long)nativePresentation::space(),NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier,_overview.active(),_nativeRevealEvents];
@@ -321,6 +329,7 @@ static NSString *const menuNotification=@"org.mak4.panel.menu";
  }
  for(NSPanel *window in previous){[[self fallbackIn:window] clear];[[self viewIn:window] stop];window.identifier=nil;[window orderOut:nil];[window close];}
  _background.update(_configuration,NSIndexSet.indexSet,NSStatusWindowLevel,&_spaceTargets,_windows);
+ [self publishFadeWindows];
  [self scheduleFrameRefresh];[self scheduleMeasure];
 }
 - (void)measure {
@@ -705,6 +714,7 @@ static NSString *const menuNotification=@"org.mak4.panel.menu";
  for(id observer in _observers)[NSNotificationCenter.defaultCenter removeObserver:observer];_observers=nil;
  for(NSPanel *window in _windows){MAK4AXMenuView *fallback=[self fallbackIn:window];[fallback clear];[fallback finishMenuWork];[[self viewIn:window] stop];[window orderOut:nil];[window close];}
  [_windows removeAllObjects];
+ [self publishFadeWindows];
  _background.clear();
 }
 @end

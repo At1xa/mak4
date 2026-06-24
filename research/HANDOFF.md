@@ -55,6 +55,13 @@ tests/dock-import-page.cpp. Native mapping contract: NATIVE_BAR_SPACES.md.
    every window at levels 26-28; it now queries host endpoint message 3 for exact output IDs.
    No layer, owner-name or application exclusion is used as an ownership heuristic. Owners
    register contexts through host endpoint message 4; there is no timed discovery retry.
+   Fade registration is now bootstrapped before hooks are installed and pushed by the host
+   through org.mak4.panel.fade on output creation/closure. No IPC or run-loop pumping occurs
+   inside animation wrappers. Hook state and functions are internal to each dylib generation.
+   `mak4 dock-background fade-on` loads the current runtime rather than addressing a stale build.
+   Full tests and live host/Mission Control checks pass; the new hook counted 35 calls with
+   six registered test outputs and remains enabled. Visual confirmation that ordinary apps
+   no longer share the reported whole-screen fade is still pending.
    remote-surface.mm also verifies an ordinary window has a distinct context, retains its
    geometry/level/behavior, and is excluded from fade selection even at a panel window level.
    Desktop clicks, popup placement, Space transitions and unified Mission Control appearance

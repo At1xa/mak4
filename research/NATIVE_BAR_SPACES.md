@@ -269,6 +269,11 @@ Mission Control fade (REA in progress):
   original, then set the same system alpha on the panel host's exact output windows in the
   same transaction; clear resets them to 1. Host endpoint message 3 supplies window/Space
   pairs. Shared window levels are never used as an ownership test.
+- Window registration is prepared before installing the wrappers, then updated by the host
+  through `org.mak4.panel.fade` when outputs are built or closed. Animation wrappers perform
+  no IPC, window discovery or event-loop pumping while the Dock's transaction is open.
+  Clear restores the registered outputs without discarding the registration. Hook functions
+  and state have internal linkage so content-hashed runtime generations cannot coalesce them.
 - Per-Space windows are now Managed|Stationary|IgnoresCycle so Mission Control leaves them in
   place (membership test still exact).
 

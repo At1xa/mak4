@@ -6,6 +6,13 @@ static NSWindow *sourceWindow;
 static NSWindow *ordinaryWindow;
 static NSRect ordinaryFrame;
 static NSWindowCollectionBehavior ordinaryBehavior;
+static unsigned forwardedSets,forwardedClears;
+static uint64_t forwardedSpace;
+static float forwardedAlpha;
+static std::vector<std::pair<uint32_t,float>> alphaCalls;
+static void originalFade(void *,uint64_t space,float alpha){++forwardedSets;forwardedSpace=space;forwardedAlpha=alpha;}
+static void originalClear(void *){++forwardedClears;}
+static void windowFade(void *,uint32_t window,float alpha){alphaCalls.push_back({window,alpha});}
 @interface RemoteFixture : NSView
 @property BOOL clicked;
 @end
@@ -90,6 +97,17 @@ int main(int argc,char **argv){@autoreleasepool{
         menubarFade::collect((__bridge CFStringRef)fadeName);
         check::that(menubarFade::windows.size()==1 && menubarFade::windows.front().id==(uint32_t)view.sourceWindow,
                     "fade discovery uses exact declared IDs and ignores unrelated windows at panel level");
+        menubarFade::originalSet=originalFade;menubarFade::originalClear=originalClear;menubarFade::setSystemAlpha=windowFade;
+        menubarFade::wrappedSet(nullptr,1,.37f);
+        check::that(forwardedSets==1 && forwardedSpace==1 && forwardedAlpha==.37f,
+                    "the wrapper forwards the native Space and alpha unchanged exactly once");
+        check::that(alphaCalls.size()==1 && alphaCalls.front().first==(uint32_t)view.sourceWindow && alphaCalls.front().second==.37f,
+                    "an animation frame uses only its pre-registered output and exact native alpha");
+        menubarFade::wrappedSet(nullptr,2,.2f);
+        check::that(alphaCalls.size()==1,"a different Space cannot fade the registered output");
+        menubarFade::wrappedClear(nullptr);
+        check::that(forwardedClears==1 && alphaCalls.size()==2 && alphaCalls.back().second==1 && menubarFade::windows.size()==1,
+                    "clear restores the registered output and retains registration for the next frame");
         for(NSEventType type:{NSEventTypeLeftMouseDown,NSEventTypeLeftMouseUp}){
             NSEvent *event=[NSEvent mouseEventWithType:type location:NSMakePoint(30,20) modifierFlags:NSEventModifierFlagOption timestamp:NSProcessInfo.processInfo.systemUptime windowNumber:host.windowNumber context:nil eventNumber:7 clickCount:2 pressure:1];
             if(type==NSEventTypeLeftMouseDown)[view mouseDown:event];else [view mouseUp:event];

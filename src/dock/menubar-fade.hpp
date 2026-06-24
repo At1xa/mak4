@@ -28,7 +28,7 @@
 #include <sstream>
 #include "import-page.hpp"
 
-namespace menubarFade {
+namespace { namespace menubarFade {
 using SetOverride = void (*)(void *transaction, uint64_t space, float alpha);
 using ClearOverrides = void (*)(void *transaction);
 using SetSystemAlpha = void (*)(void *transaction, uint32_t window, float alpha);
@@ -40,31 +40,47 @@ inline SetOverride originalSet = nullptr;
 inline ClearOverrides originalClear = nullptr;
 inline SetSystemAlpha setSystemAlpha = nullptr;
 inline std::vector<Window> windows; // the panel's windows for the fade in progress
-inline bool collected = false;
+inline CFMessagePortRef registry = nullptr;
 inline unsigned long fades = 0;
 inline std::string installError;
 
 // Only the panel host can identify its output windows. Window levels are shared
 // by unrelated applications and must never be used as an ownership test.
+inline void registerWindows(CFDataRef data) {
+    windows.clear();
+    if(!data)return;
+    std::istringstream input(std::string((const char *)CFDataGetBytePtr(data),CFDataGetLength(data)));
+    Window window;
+    while(windows.size()<256 && input>>window.id>>window.space)
+        if(window.id && window.space)windows.push_back(window);
+}
+inline CFDataRef receiveWindows(CFMessagePortRef,SInt32,CFDataRef data,void *) {
+    registerWindows(data);return nullptr;
+}
+inline void releaseRegistry() {
+    if(registry){CFMessagePortInvalidate(registry);CFRelease(registry);registry=nullptr;}
+}
+inline bool listen() {
+    registry=CFMessagePortCreateLocal(nullptr,CFSTR("org.mak4.panel.fade"),receiveWindows,nullptr,nullptr);
+    if(!registry){installError="Panel fade registry is already owned";return false;}
+    CFRunLoopSourceRef source=CFMessagePortCreateRunLoopSource(nullptr,registry,0);
+    CFRunLoopAddSource(CFRunLoopGetMain(),source,kCFRunLoopCommonModes);CFRelease(source);
+    return true;
+}
+// Bootstrap only, before installing the animation wrappers. No IPC or run-loop
+// pumping is allowed while the Dock has an animation transaction open.
 inline void collect(CFStringRef hostName=CFSTR("org.mak4.panel.host")) {
     windows.clear();
-    collected = true;
     CFMessagePortRef host=CFMessagePortCreateRemote(nullptr,hostName);
     if(!host)return;
     CFDataRef response=nullptr;
     auto result=CFMessagePortSendRequest(host,3,nullptr,.01,.01,kCFRunLoopDefaultMode,&response);
     CFRelease(host);
-    if(result==kCFMessagePortSuccess && response){
-        std::istringstream input(std::string((const char *)CFDataGetBytePtr(response),CFDataGetLength(response)));
-        Window window;
-        while(windows.size()<256 && input>>window.id>>window.space)
-            if(window.id && window.space)windows.push_back(window);
-    }
+    if(result==kCFMessagePortSuccess && response)registerWindows(response);
     if(response)CFRelease(response);
 }
 inline void wrappedSet(void *transaction, uint64_t space, float alpha) {
     originalSet(transaction, space, alpha);
-    if (!collected) collect();
     ++fades;
     // Space 0 is every Space; otherwise only that Space's windows (a window on every Space has 0).
     for (auto &window : windows)
@@ -73,8 +89,6 @@ inline void wrappedSet(void *transaction, uint64_t space, float alpha) {
 inline void wrappedClear(void *transaction) {
     originalClear(transaction);
     for (auto &window : windows) setSystemAlpha(transaction, window.id, 1);
-    windows.clear();
-    collected = false;
 }
 
 // The main executable's __auth_got slot that currently points at `target`.
@@ -116,14 +130,16 @@ inline bool install() {
     if (!set || !clear || !setSystemAlpha) { installError = "Missing SkyLight menu-bar fade symbols"; return false; }
     originalSet = (SetOverride)set;
     originalClear = (ClearOverrides)clear;
-    if (!replace(setSlot, set, (void *)wrappedSet)) return false;
-    if (!replace(clearSlot, clear, (void *)wrappedClear)) { write(setSlot.address, setSlot.saved); setSlot = {}; return false; }
+    if(!listen())return false;
+    collect();
+    if (!replace(setSlot, set, (void *)wrappedSet)) {releaseRegistry();return false;}
+    if (!replace(clearSlot, clear, (void *)wrappedClear)) { write(setSlot.address, setSlot.saved); setSlot = {}; releaseRegistry();return false; }
     return true;
 }
 inline void restore() {
     if (setSlot.address) write(setSlot.address, setSlot.saved);
     if (clearSlot.address) write(clearSlot.address, clearSlot.saved);
     setSlot = {}; clearSlot = {};
-    windows.clear(); collected = false;
+    windows.clear();releaseRegistry();
 }
-}
+} }
