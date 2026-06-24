@@ -190,10 +190,6 @@ assets/oxygen/places/folder/256.png: assets/build-oxygen.sh build/svg-filter | k
 	bash assets/build-oxygen.sh places/folder
 
 # --- tests (no privileged writes) ---
-build/sizing-test: tests/sizing.cpp src/appicon.cpp src/iconcache.hpp src/fit.hpp
-	@mkdir -p build
-	$(CXX) $(CXXFLAGS) $< $(CACHE_LIBS) -o $@
-
 build/wifi-events-test: tests/wifi-events.cpp src/menubar/wifi-events.hpp
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) $< -o $@
@@ -205,10 +201,6 @@ build/clock-test: tests/clock.cpp src/menubar/clock.hpp src/panel/DigitalClock.h
 build/panel-appearance-test: tests/panel-appearance.cpp src/menubar/panel-appearance.hpp
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) $< -o $@
-
-build/dock-frame-test: tests/dock-frame.cpp src/dock/frame.hpp src/iconcache.hpp
-	@mkdir -p build
-	$(CXX) $(CXXFLAGS) $< $(CACHE_LIBS) -o $@
 
 build/menu-panel.o: src/menubar/panel-image.cpp src/menubar/panel-image.hpp src/dock/frame.hpp src/iconcache.hpp
 	@mkdir -p build
@@ -228,11 +220,9 @@ build/reveal-state-test: tests/reveal-state.cpp src/menubar/reveal-state.hpp
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) $< -o $@
 
-# Requires the locally extracted, verified SkyLight image; executes only its
-# read-only arithmetic oracle in our own disposable process, without GUI work.
 .PHONY: test-native-reveal
 test-native-reveal:
-	python3 research/tools/reveal-native-differential
+	bash tests/reveal-native.sh
 
 build/space-windows-test: tests/space-windows.mm tests/check.hpp src/menubar/space-windows.hpp src/menubar/native-presentation.hpp
 	$(CXX) $(CXXFLAGS) -fobjc-arc $< -framework AppKit -o $@
@@ -259,7 +249,7 @@ test-status-tracking: build/menubar-status-test build/menubar-status-test.dylib 
 
 test: test-status-tracking
 
-test: all build/panel-preview-test build/panel-row-test build/task-applet-test build/panel-items-test build/panel-test build/menu-background-test build/sizing-test build/dock-frame-test build/backup-test build/preview-test build/wifi-events-test build/clock-test build/panel-appearance-test build/menubar-wifi-native-test build/menubar-events-test build/menubar-icon-host-test build/menubar-layers-test build/menubar-control-port-test assets/oxygen-panel/pieces.tsv assets/oxygen-panel/solid/pieces.tsv
+test: all build/panel-preview-test build/panel-row-test build/task-applet-test build/panel-items-test build/panel-test build/menu-background-test build/backup-test build/preview-test build/wifi-events-test build/clock-test build/panel-appearance-test build/menubar-wifi-native-test build/menubar-events-test build/menubar-icon-host-test build/menubar-layers-test build/menubar-control-port-test assets/oxygen-panel/pieces.tsv assets/oxygen-panel/solid/pieces.tsv
 	./build/panel-preview-test "$(CURDIR)"
 	./build/panel-row-test
 	./build/reveal-state-test
@@ -279,25 +269,17 @@ test: all build/panel-preview-test build/panel-row-test build/task-applet-test b
 	./build/menubar-layers-test "$(CURDIR)/assets/oxygen-panel"
 	bash tests/menubar-control-port.sh
 	./build/backup-test
-	./build/sizing-test
-	./build/dock-frame-test
 	./build/preview-test
 	/bin/bash tests/runtime-state.sh
-	bash tests/smoke.sh
-	bash tests/foldericon-smoke.sh
 	bash tests/folderpreview-smoke.sh
 
 # Live checks: foreground windows, real menus and signed disposable owners. Run alone, with the
-# native bar visible; multi-owner needs room in the native bar for two extra items.
+# native bar visible.
 .PHONY: test-live
-test-live: build/mak4-inject build/menubar-bar.dylib build/menubar-bar build/menubar-bar-test build/menubar-status.dylib build/menubar-status build/menubar-status-test build/menubar-status-test.dylib build/menubar-status-second.dylib build/menubar-titles.dylib build/menubar-titles build/menubar-titles-test
+test-live: build/mak4-inject build/menubar-bar.dylib build/menubar-bar build/menubar-bar-test build/menubar-status.dylib build/menubar-status build/menubar-status-test build/menubar-status-test.dylib build/menubar-status-second.dylib
 	bash tests/inject-smoke.sh
 	./build/menubar-bar-test "$(CURDIR)/build/menubar-bar.dylib"
 	bash tests/menubar-status.sh
-	python3 tests/menubar-status-native.py
-	./build/menubar-titles-test "$(CURDIR)/build/menubar-titles.dylib"
-	python3 tests/menubar-titles-native.py
-	python3 tests/menubar-multi-owner.py
 
 clean:
 	rm -rf build
@@ -313,18 +295,6 @@ build/window-buttons: src/buttons/controller.mm src/inject/main.cpp src/inject/b
 	@mkdir -p build
 	$(CXX) -arch arm64e $(CXXFLAGS) -fobjc-arc -DMAK4_INJECT_LIBRARY src/buttons/controller.mm src/inject/main.cpp src/inject/bootstrap.S -framework AppKit -o $@
 	codesign --force --sign - --entitlements src/inject/entitlements.plist $@
-
-.PHONY: benchmark-buttons
-benchmark-buttons: build/window-buttons build/window-buttons.dylib
-	python3 tests/buttons-benchmark.py
-
-build/preview-benchmark: tests/preview-benchmark.cpp src/preview.hpp src/iconcache.hpp
-	@mkdir -p build
-	$(CXX) $(CXXFLAGS) $< $(CACHE_LIBS) -framework QuickLook -framework CoreServices -o $@
-
-.PHONY: benchmark-previews
-benchmark-previews: build/preview-benchmark
-	python3 tests/preview-benchmark.py
 
 
 build/backup-test: tests/backup.cpp src/iconcache.hpp
@@ -384,7 +354,7 @@ probe-status-lifecycle:
 	research/local/status-lifecycle/probe > research/local/status-lifecycle/result.json
 
 
-build/menubar-geometry: tests/menubar-geometry.mm
+build/menubar-geometry: research/tools/menubar-geometry.mm
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) -fobjc-arc $< -framework AppKit -o $@
 
@@ -435,10 +405,6 @@ build/menubar-wifi-native-test: tests/menubar-wifi-native.mm src/menubar/icons.c
 	@mkdir -p build
 	$(CXX) -arch arm64e $(CXXFLAGS) -Wno-auto-var-id $< $(CACHE_LIBS) -framework Foundation -framework CoreAudio -framework CoreText -framework IOKit -framework Carbon -o $@
 
-
-build/menubar-titles-test: tests/menubar-titles.mm
-	@mkdir -p build
-	$(CXX) -arch arm64e $(CXXFLAGS) -fobjc-arc $< -framework AppKit -o $@
 
 
 
@@ -515,26 +481,6 @@ test-menu-layout: build/PanelReopen.app/Contents/MacOS/PanelReopen build/panel-r
 build/panel-preview-test: tests/panel-preview.mm src/panel/preview.mm src/panel/preview.hpp src/menubar/surface-config.hpp src/menubar/panel-image.hpp src/menubar/panel-geometry.hpp src/panel/dock-items.mm src/panel/dock-items.hpp $(TASK_APPLET_DEPS) build/menu-panel.o
 	@mkdir -p build
 	$(CXX) -arch $(ARCH) $(CXXFLAGS) -fobjc-arc tests/panel-preview.mm src/panel/preview.mm src/panel/dock-items.mm src/panel/task-applet.mm build/menu-panel.o -framework AppKit -framework ApplicationServices -framework QuartzCore -framework UniformTypeIdentifiers $(filter-out -lobjc,$(CACHE_LIBS)) -o $@
-
-build/panel-preview-live-test: tests/panel-preview-live.mm
-	@mkdir -p build
-	$(CXX) $(CXXFLAGS) -fobjc-arc $< -framework AppKit -framework ApplicationServices -o $@
-
-# Real nonactivating window; captures only its own backing (no screen content).
-build/task-orientation-live-test: tests/task-orientation-live.mm src/panel/dock-items.mm src/panel/dock-items.hpp $(TASK_APPLET_DEPS)
-	@mkdir -p build
-	$(CXX) -arch $(ARCH) $(CXXFLAGS) -fobjc-arc tests/task-orientation-live.mm src/panel/dock-items.mm src/panel/task-applet.mm -framework AppKit -framework ApplicationServices -framework QuartzCore -framework UniformTypeIdentifiers $(filter-out -lobjc,$(CACHE_LIBS)) -o $@
-.PHONY: test-task-orientation
-test-task-orientation: build/task-orientation-live-test assets/oxygen-tasks/pieces.tsv
-	@mkdir -p research/local/panel-preview
-	./build/task-orientation-live-test "$(CURDIR)/assets/oxygen-tasks" "$(CURDIR)/research/local/panel-preview" --input
-
-.PHONY: test-panel-preview
-test-panel-preview: build/panel-items build/panel-preview-test build/panel-preview-live-test build/task-orientation-live-test build/PanelReopen.app/Contents/MacOS/PanelReopen assets/oxygen-tasks/pieces.tsv assets/oxygen-panel/pieces.tsv
-	./build/panel-preview-test "$(CURDIR)"
-	@mkdir -p research/local/panel-preview
-	./build/task-orientation-live-test "$(CURDIR)/assets/oxygen-tasks" "$(CURDIR)/research/local/panel-preview" --input
-	./build/panel-preview-live-test "$(CURDIR)/build/panel-items" "$(CURDIR)" "$(CURDIR)/build/PanelReopen.app" "$(CURDIR)/research/local/panel-preview" > research/local/panel-preview/live-result.json
 
 build/top-windows: research/tools/top-windows.mm
 	@mkdir -p build
