@@ -25,14 +25,13 @@
 #include <cstring>
 #include <vector>
 #include <string>
+#include <sstream>
 #include "import-page.hpp"
 
 namespace menubarFade {
 using SetOverride = void (*)(void *transaction, uint64_t space, float alpha);
 using ClearOverrides = void (*)(void *transaction);
 using SetSystemAlpha = void (*)(void *transaction, uint32_t window, float alpha);
-using SpacesForWindows = CFArrayRef (*)(uint32_t connection, uint32_t mask, CFArrayRef windows);
-using MainConnection = uint32_t (*)();
 
 struct Slot { void **address = nullptr; void *saved = nullptr; };
 struct Window { uint32_t id; uint64_t space; };
@@ -45,34 +44,23 @@ inline bool collected = false;
 inline unsigned long fades = 0;
 inline std::string installError;
 
-// mak4's panel surfaces sit at status level +1..+3 (panel-background.hpp backgroundLevel,
-// menuLevel, statusLevel); Apple's own bar parts are already faded by WindowServer.
-inline void collect() {
+// Only the panel host can identify its output windows. Window levels are shared
+// by unrelated applications and must never be used as an ownership test.
+inline void collect(CFStringRef hostName=CFSTR("org.mak4.panel.host")) {
     windows.clear();
     collected = true;
-    static auto spacesFor = (SpacesForWindows)dlsym(RTLD_DEFAULT, "SLSCopySpacesForWindows");
-    static auto connection = (MainConnection)dlsym(RTLD_DEFAULT, "SLSMainConnectionID");
-    CFArrayRef list = CGWindowListCopyWindowInfo(kCGWindowListOptionAll, kCGNullWindowID);
-    if (!list) return;
-    for (CFIndex i = 0; i < CFArrayGetCount(list); i++) {
-        auto info = (CFDictionaryRef)CFArrayGetValueAtIndex(list, i);
-        int layer = 0; uint32_t id = 0;
-        CFNumberGetValue((CFNumberRef)CFDictionaryGetValue(info, kCGWindowLayer), kCFNumberIntType, &layer);
-        CFNumberGetValue((CFNumberRef)CFDictionaryGetValue(info, kCGWindowNumber), kCFNumberSInt32Type, &id);
-        if (layer < kCGStatusWindowLevel + 1 || layer > kCGStatusWindowLevel + 3) continue;
-        uint64_t space = 0;
-        if (spacesFor && connection) {
-            CFNumberRef number = CFNumberCreate(nullptr, kCFNumberSInt32Type, &id);
-            CFArrayRef ids = CFArrayCreate(nullptr, (const void **)&number, 1, &kCFTypeArrayCallBacks);
-            if (CFArrayRef spaces = spacesFor(connection(), 7, ids)) {
-                if (CFArrayGetCount(spaces) == 1) CFNumberGetValue((CFNumberRef)CFArrayGetValueAtIndex(spaces, 0), kCFNumberSInt64Type, &space);
-                CFRelease(spaces);
-            }
-            CFRelease(ids); CFRelease(number);
-        }
-        windows.push_back({id, space});
+    CFMessagePortRef host=CFMessagePortCreateRemote(nullptr,hostName);
+    if(!host)return;
+    CFDataRef response=nullptr;
+    auto result=CFMessagePortSendRequest(host,3,nullptr,.01,.01,kCFRunLoopDefaultMode,&response);
+    CFRelease(host);
+    if(result==kCFMessagePortSuccess && response){
+        std::istringstream input(std::string((const char *)CFDataGetBytePtr(response),CFDataGetLength(response)));
+        Window window;
+        while(windows.size()<256 && input>>window.id>>window.space)
+            if(window.id && window.space)windows.push_back(window);
     }
-    CFRelease(list);
+    if(response)CFRelease(response);
 }
 inline void wrappedSet(void *transaction, uint64_t space, float alpha) {
     originalSet(transaction, space, alpha);

@@ -2,7 +2,7 @@
 
 ## FOR GPT — CONTINUE FROM HERE (handoff from Claude, Oct 31)
 
-Branch `menubar-replacement`, last commits 46ece43 → 391efce (+ handoff). Tree clean.
+Branch `menubar-replacement`. Current architecture is in research/NOTES.md.
 Always: `make test AUTO_INSTALL=0`, then `make install`, then `git commit` (user asked for commits).
 User runs the installed `mak4`, never `./mak4`.
 
@@ -28,7 +28,7 @@ User runs the installed `mak4`, never `./mak4`.
   User says the desktop flash STILL happens.
 - Mission Control fade: src/dock/menubar-fade.hpp in the dock-background runtime wraps the Dock's
   SLSTransactionSetMenuBarSystemOverrideAlpha / Clear... imports (__auth_got, IA + slot-address
-  signing) and applies the same SLSTransactionSetWindowSystemAlpha to panel windows (layers 26-28)
+  signing) and applies the same SLSTransactionSetWindowSystemAlpha to the host's exact output IDs
   in the same transaction. Per-Space windows are now Managed|Stationary|IgnoresCycle.
   Check with `mak4 dock-background fade-status` (fades=N) after the user opens Mission Control.
 
@@ -36,22 +36,35 @@ User runs the installed `mak4`, never `./mak4`.
 Fade activation: verified live after replacing the protected import-page mapping
 with a byte-identical anonymous read-only mapping. `fade-on` succeeds and the
 live hook counted 709 fade calls; installed runtime release/reinstall also passed.
-Mission Control appearance and stationary behavior still need acceptance. The runtime now uses
+The user confirmed the panel fades; single-window appearance still needs acceptance. The runtime now uses
 this mapping method directly, with replacement/restoration coverage in
 tests/dock-import-page.cpp. Native mapping contract: NATIVE_BAR_SPACES.md.
 
-1. Confirm the fade live with the user; fix if fades=0 or windows still move.
-2. SINGLE PANEL WINDOW (user's top request; the bar is currently ~14 windows per Space:
-   host, one strip per app, 6-7 tray hosts). Verified premise (research/local/evidence/scratch/
-   remote2.mm): a window in process A shows process B's live view tree with
-   `CALayerHost.contextId = [B.view.layer valueForKey:@"context"].contextId`, B's source window
-   ordered in off-screen with `-[NSWindow _setOcclusionStateIsVisible:YES]` (without it, it freezes).
-   Stage 1 tray: status.mm keeps each item in an off-screen source window, publishes context ids +
-   item widths; panel-host.mm adds one CALayerHost per item in each per-Space window; forward
-   mouse down/up/drag from the host to status.mm (deliver via the source window's sendEvent, which
-   already retargets like NSStatusBarWindow); place Control Centre modules from the slot frame
-   (boundModule), not the off-screen source; then forward hover. Stage 2 menus: bar.mm strips the
-   same way, host picks each Space's front app (fronts map) inside one process -> no switch flash.
+1. Single-window conversion is implemented for both tray and menus. status.mm and bar.mm
+   keep offscreen source windows with forced AppKit occlusion visibility; panel-host.mm
+   embeds their live CALayerHosts in the existing per-Space host window. Tray Space copies
+   are retired in integrated mode. Existing control ports forward down/up/drag and menu
+   hover; owners queue AppKit events so tracking loops receive releases. Popup anchors
+   use visible slot coordinates. Source windows still exist offscreen as rendering producers.
+   Live: six tray layers and one selected menu layer appear in the host; the separate
+   menu/tray surfaces disappear from the display edge. All six app runtimes publish six
+   menu contexts each. Empty, unvisited Spaces may have no known front app yet.
+   Tests: remote-surface.mm checks cross-process rendering, redraw and nested release;
+   menubar-status.mm checks offscreen owned-tray sources and forwarded currentEvent/release.
+   The user reported other windows being treated as a bar. The prior fade collector selected
+   every window at levels 26-28; it now queries host endpoint message 3 for exact output IDs.
+   No layer, owner-name or application exclusion is used as an ownership heuristic. Owners
+   register contexts through host endpoint message 4; there is no timed discovery retry.
+   remote-surface.mm also verifies an ordinary window has a distinct context, retains its
+   geometry/level/behavior, and is excluded from fade selection even at a panel window level.
+   Desktop clicks, popup placement, Space transitions and unified Mission Control appearance
+   still need user acceptance. The panel was off on continuation; the installed build was
+   restarted, with native setup waiting on the macOS administrator-password dialog.
+   `make test AUTO_INSTALL=0` and `make test-panel-host AUTO_INSTALL=0` pass. The latter
+   selects an existing ordinary desktop window when invoked from fullscreen and restores
+   the original app. Runtime-state tests now isolate their applied marker from live state.
+2. Verify tray hover and generic popovers against the actual owners; source-local AppKit
+   tracking areas and view-relative popup APIs need live acceptance after remote hosting.
 3. Then: docking animation (gap=round(8*f), 200 ms, InCubic dock/OutCubic float), tray click
    reliability, test consolidation (tests/check.hpp style), remaining Python tests -> bash/C++.
 
