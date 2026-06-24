@@ -92,7 +92,8 @@
  config.thickness=(int)std::lround(height)-(config.floating?2*int(std::round(kdePanel::floatingGap*config.floatingness)):0);
  auto geometry=kdePanel::layout(config,{0,0,(int)std::lround(width),std::max(900,(int)height*2)},0,_margins);
  double contentHeight=height-geometry.content.top-geometry.content.bottom;
- if(_clock.contentHeight!=contentHeight){_clock.contentHeight=contentHeight;_clock.contentBottom=geometry.content.bottom;_clock.build();}
+ _clock.contentBottom=geometry.content.bottom;
+ if(_clock.contentHeight!=contentHeight){_clock.contentHeight=contentHeight;_clock.build();}
  // Task Manager declares Plasmoid.CanFillArea (main.qml:51): containment
  // getMargins() returns zero across the panel for this applet. Its task frame
  // and mouse targets reach both panel edges, including Oxygen's bottom glow.
@@ -108,7 +109,7 @@
 }
 - (void)layout {
  [super layout];double width=NSWidth(self.bounds),height=NSHeight(self.bounds);if(width<=0 || height<20)return;
- auto geometry=[self updateMetrics];double contentHeight=_clock.contentHeight;
+ auto geometry=[self updateMetrics];
  double available=width-geometry.content.left-geometry.content.right;
  auto requested=[self widths:geometry];
  auto slots=panelRow::layout(available,requested);
@@ -134,7 +135,7 @@
  CGFloat trayRight=width-geometry.content.right-(_clockFits?_clock.content.width+4:0);
  if(trayRight!=_trayRight){_trayRight=trayRight;if(self.trayChanged)dispatch_async(dispatch_get_main_queue(),self.trayChanged);}
  _clockElement.accessibilityValue=[NSString stringWithFormat:@"%@ %@",(__bridge NSString *)_clock.dateText ?: @"",(__bridge NSString *)_clock.timeText ?: @""];
- _clockElement.accessibilityFrameInParentSpace=NSMakeRect(width-_clockEnd-_clock.content.width,geometry.content.bottom,_clock.content.width,contentHeight);
+ _clockElement.accessibilityFrameInParentSpace=_clock.contentFrame(self.bounds,_clockEnd);
  CGFloat scale=self.renderingScale ?: self.window.backingScaleFactor ?: NSScreen.mainScreen.backingScaleFactor;
  if(scale!=1 && scale!=2)scale=2;
  if(_drawsBackground && (!_background || !NSEqualSizes(_backgroundSize,self.bounds.size) || _backgroundScale!=scale)){

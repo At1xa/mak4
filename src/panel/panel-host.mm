@@ -318,7 +318,7 @@ static NSString *const menuNotification=@"org.mak4.panel.menu";
   view.drawsChrome=YES;view.frame=clip.bounds;view.accessibilityLabel=@"Oxygen panel";
   view.drawsBackground=NO;
   view.surfaceConfiguration=menuSurface::presentationConfiguration(_configuration,target.fullscreen);
-  __weak MAK4PanelHost *weakHost=self;view.trayChanged=^{[weakHost scheduleMeasure];};
+  __weak MAK4PanelHost *weakHost=self;view.trayChanged=^{[weakHost scheduleRevealMeasure];};
   view.autoresizingMask=NSViewNotSizable;
   NSRect body=NSMakeRect(NSMinX(surface.frame)-NSMinX(surface.window),NSMinY(surface.frame)-NSMinY(surface.window),NSWidth(surface.frame),NSHeight(surface.frame));
   MAK4AXMenuView *fallback=[[MAK4AXMenuView alloc] initWithFrame:body];
@@ -350,20 +350,23 @@ static NSString *const menuNotification=@"org.mak4.panel.menu";
  auto found=_menuEnds.find(front);bool announced=found!=_menuEnds.end();
  [self updateFallback:announced?0:front];
  NSMutableString *key=[NSMutableString new];
- for(NSScreen *screen in _screens)[key appendFormat:@"%@/%d;",screen.deviceDescription[@"NSScreenNumber"],nativePresentation::fullscreen([screen.deviceDescription[@"NSScreenNumber"] unsignedIntValue])];
+ for(const auto &target:_spaceTargets)[key appendFormat:@"%u/%d;",target.display,target.fullscreen];
  [key appendFormat:@"gap=%d",int(std::round(kdePanel::floatingGap*menuSurface::floatingness))];
  if(![_presentationKey isEqual:key]){
-  _presentationKey=[key copy];_background.update(_configuration,NSIndexSet.indexSet,NSStatusWindowLevel,&_spaceTargets,_windows);
+  _presentationKey=[key copy];_background.update(_configuration,NSIndexSet.indexSet,NSStatusWindowLevel,&_spaceTargets,_windows,false);
  }
  for(NSUInteger i=0;i<_windows.count;++i){
   NSPanel *window=_windows[i];
   const auto &target=_spaceTargets[i];
   bool fullscreen=target.fullscreen,activeSpace=menuSpaces::current(target,_spaceTopology);
   uint64_t wall=fullscreen?target.space:0;
-  auto state=_nativeReveals.find(wall);
-  double nativeReveal=state!=_nativeReveals.end()?state->second:nativePresentation::spaceReveal(wall,nativePresentation::visible()?1:0);
-  auto ownerReveal=_ownerReveals.find({front,nativePresentation::space()});
-  if(announced && ownerReveal!=_ownerReveals.end())nativeReveal=ownerReveal->second;
+  double nativeReveal=1;
+  if(fullscreen && activeSpace){
+   auto state=_nativeReveals.find(wall);
+   nativeReveal=state!=_nativeReveals.end()?state->second:nativePresentation::spaceReveal(wall,nativePresentation::visible()?1:0);
+   auto ownerReveal=_ownerReveals.find({front,target.parent});
+   if(announced && ownerReveal!=_ownerReveals.end())nativeReveal=ownerReveal->second;
+  }
   // Desktop persistence is independent of native menu-bar autohide and whether
   // the foreground application accepts an injected menu runtime.
   double reveal=fullscreen?(activeSpace?nativeReveal:0):1;
@@ -510,7 +513,7 @@ static NSString *const menuNotification=@"org.mak4.panel.menu";
   if([data[@"end"] doubleValue]<0){[_menuSurfaces removeObjectForKey:@(pid)];_menuEnds.erase(pid);}
   else{_menuSurfaces[@(pid)]=data[@"surfaces"];_menuEnds[pid]=[data[@"end"] doubleValue];}
  }else return;
- [self scheduleMeasure];
+ [self scheduleRevealMeasure];
 }
 - (void)layoutRemoteMenu:(NSPanel *)window owner:(pid_t)pid surface:(menuSurface::Surface)surface origin:(NSPoint)origin {
  auto target=menuSpaces::target(window);
@@ -583,7 +586,7 @@ static NSString *const menuNotification=@"org.mak4.panel.menu";
   }
   _statusWidths[pid]=width;_statusSent.erase(pid);
  }
- [self scheduleMeasure];
+ [self scheduleRevealMeasure];
 }
 // A runtime announces on activation within milliseconds; only an app that stays
 // silent for this grace period gets the AX fallback (no flash for injected apps).

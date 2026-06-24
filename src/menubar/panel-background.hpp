@@ -230,7 +230,7 @@ struct Background {
     }
     // Layers of one window: [8 shadow tiles, frame, opaque frame].
     enum {ShadowLayers=8};
-    void update(NSDictionary *config,NSIndexSet *visibleScreens=nil,NSInteger level=backgroundLevel,const std::vector<menuSpaces::Target> *targets=nullptr,NSArray<NSPanel *> *hosts=nil){
+    void update(NSDictionary *config,NSIndexSet *visibleScreens=nil,NSInteger level=backgroundLevel,const std::vector<menuSpaces::Target> *targets=nullptr,NSArray<NSPanel *> *hosts=nil,bool updateAppearance=true){
         if(embedded!=(hosts!=nil)){clear();embedded=hosts!=nil;}
         NSArray<NSScreen *> *screens=NSScreen.screens;
         if(hosts){
@@ -355,7 +355,7 @@ struct Background {
             // AppKit builds the effect view's backdrop when its window displays; swap the filters then.
             if(reconfigure && !effect.hidden)applyKWinFilters(effect,key,strength,adjust);
         }
-        applyAppearance(config);
+        if(updateAppearance)applyAppearance(config);
     }
     // panelOpacity for every display: Panel.qml's target from the opacity setting, the floating
     // flag and whether a window covers the panel. Putting panelCovered in the config pins the

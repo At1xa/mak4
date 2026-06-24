@@ -7,6 +7,15 @@ Always: `make test AUTO_INSTALL=0`, then `make install`, then `git commit` (user
 User runs the installed `mak4`, never `./mak4`.
 
 ### Oct 31 continuation — docking animation
+- Follow-up: user reported lag and a displaced clock. Clock contentBottom was updated only
+  when contentHeight changed; animated gaps preserve height. It now updates every layout,
+  with drawing and accessibility sharing Renderer::contentFrame. Preview tests cover eight
+  padding positions in both directions with constant body/content height.
+- Removed coverage invalidation from tray layout callbacks and menu/tray surface/width
+  announcements. Background geometry updates reuse the host's cached coverage rather than
+  calling applyAppearance's querying overload. Desktop animation no longer performs native
+  fullscreen/reveal/active-Space queries per output. Host test verifies layout does not
+  invalidate coverage; twelve cached layouts measured a maximum of 0.85 ms in this run.
 - User confirmed fading is fixed. Preserved the unfinished Stationary-only Space binding,
   parent-Space fade registration, endpoint ownership guard and overview geometry tests.
 - Implemented 200 ms floatingness animation, InCubic docking / OutCubic floating, restarting

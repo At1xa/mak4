@@ -56,6 +56,16 @@ int main(int argc,char **argv){@autoreleasepool{
   uint64_t desktopSpace=nativePresentation::space();
   NSString *root=@(argv[1]);
   host=[[MAK4PanelHost alloc] initWithRoot:root configuration:panelConfiguration(root)];host.coordinatesStatus=NO;[host start];pump(.4);
+  [host measure];
+  NSArray *hostWindows=[host valueForKey:@"windows"];
+  MAK4PanelPreview *layoutView=[host viewIn:hostWindows.firstObject];
+  layoutView.trayChanged();
+  check(![[host valueForKey:@"coverageDirty"] boolValue],"Applet layout changes do not invalidate the window-coverage snapshot during animation");
+  unsigned long snapshots=[[host valueForKey:@"snapshots"] unsignedLongValue];
+  double worstLayout=0;
+  for(int i=0;i<12;++i){double start=CACurrentMediaTime();[host measure];worstLayout=std::max(worstLayout,CACurrentMediaTime()-start);}
+  printf("Cached host layout maximum: %.2f ms\n",worstLayout*1000);
+  check([[host valueForKey:@"snapshots"] unsignedLongValue]==snapshots,"Repeated animation layout reuses window coverage");
   NSWindow *unrelated=[[NSWindow alloc] initWithContentRect:NSMakeRect(0,0,100,100) styleMask:NSWindowStyleMaskBorderless backing:NSBackingStoreBuffered defer:NO];
   unrelated.releasedWhenClosed=NO;unrelated.level=NSStatusWindowLevel+1;
   NSWindowCollectionBehavior behavior=unrelated.collectionBehavior;
