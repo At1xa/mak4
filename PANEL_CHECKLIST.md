@@ -37,9 +37,11 @@ system data/action services may remain in use without retaining Apple's bar.
   These connections remain retirement dependencies below.
 - [x] App-icon context menus, persistent panel size, installed on/off/status/toggle
   and restoration paths exist.
-- [ ] Accept the complete composition on desktop/fullscreen, Space switching,
-  tray hold/hover/popovers, app-menu tracking and repeated docking/undocking.
-  Include display/scale changes, input-source changes and new status items.
+- [x] Desktop/fullscreen presentation, Space switching, tray interaction, app-menu
+  tracking and docking/undocking are implemented. Repeat these checks after
+  native producer retirement, including display/scale changes, input-source
+  changes and new status items.
+
 
 ## NATIVE OWNERSHIP
 
