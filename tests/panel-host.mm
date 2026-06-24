@@ -63,7 +63,7 @@ int main(int argc,char **argv){@autoreleasepool{
   uint32_t output;uint64_t space;bool exact=true;NSUInteger count=0;
   while(outputs>>output>>space){
    NSWindow *owned=[NSApp windowWithWindowNumber:output];
-   exact=exact && [owned.identifier isEqual:@"mak4.panel"] && output!=(uint32_t)unrelated.windowNumber && menuSpaces::target(owned).space==space;++count;
+   exact=exact && [owned.identifier isEqual:@"mak4.panel"] && output!=(uint32_t)unrelated.windowNumber && menuSpaces::target(owned).parent==space;++count;
   }
   check(exact && count>0,"fade ownership contains only panel outputs, excluding unrelated windows at the same level");
   check(unrelated.collectionBehavior==behavior,"panel ownership discovery preserves ordinary window behavior");
@@ -128,11 +128,23 @@ int main(int argc,char **argv){@autoreleasepool{
    check(dismiss.opened && dismiss.closed,"Right click routes through the task hitbox and opens/dismisses a real context menu without executing an action");
   }@finally{[task setValue:originalContext forKey:@"contextMenu"];}
   NSURL *missionControl=[NSURL fileURLWithPath:@"/System/Applications/Mission Control.app"];
+  NSRect beforeOverview=panel.frame;
   @try {
    [NSWorkspace.sharedWorkspace openURL:missionControl];
    NSDate *deadline=[NSDate dateWithTimeIntervalSinceNow:4];
    while(!host.overviewActive && deadline.timeIntervalSinceNow>0)pump(.02);
-   check(host.overviewActive && !panel.visible && !background.visible && panel.alphaValue==0,"Native Mission Control event makes panel transparent and removes panel/shadow windows");
+   bool fixedGeometry=true;NSUInteger samples=0;
+   NSDate *geometryDeadline=[NSDate dateWithTimeIntervalSinceNow:.6];
+   while(geometryDeadline.timeIntervalSinceNow>0){
+    pump(.015);
+    NSArray *windows=CFBridgingRelease(CGWindowListCopyWindowInfo(kCGWindowListOptionAll,kCGNullWindowID));
+    for(NSDictionary *entry in windows)if([entry[(id)kCGWindowNumber] integerValue]==panel.windowNumber){
+     CGRect frame={};CGRectMakeWithDictionaryRepresentation((__bridge CFDictionaryRef)entry[(id)kCGWindowBounds],&frame);
+     fixedGeometry=fixedGeometry && std::fabs(frame.size.width-NSWidth(beforeOverview))<.5;++samples;
+    }
+   }
+   check(host.overviewActive && panel.visible && panel.alphaValue==1,"Mission Control leaves client visibility and alpha to the native fade transaction");
+   check(fixedGeometry && samples>0 && NSEqualRects(panel.frame,beforeOverview),"Desktop panel keeps its WindowServer width and client frame throughout Mission Control");
   }@finally{
    if(host.overviewActive)[NSWorkspace.sharedWorkspace openURL:missionControl];
    NSDate *deadline=[NSDate dateWithTimeIntervalSinceNow:4];

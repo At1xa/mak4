@@ -928,15 +928,18 @@ extern "C" const char *mak4_menubar_bar_call(const char *command,const char *pat
                 id placement=[NSDistributedNotificationCenter.defaultCenter addObserverForName:@"org.mak4.panel.menu-layout" object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note){
                     if(!installed || !integrated || ![note.object isKindOfClass:NSString.class])return;
                     NSArray<NSString *> *parts=[note.object componentsSeparatedByString:@" "];
-                    if(parts.count<3 || parts.count>5 || parts[0].intValue!=getpid())return;
+                    if(parts.count<3 || parts.count>6 || parts[0].intValue!=getpid())return;
                     double offset=parts[2].doubleValue;
                     if(!std::isfinite(offset) || offset<0)return;
                     uint32_t display=parts[1].intValue;
                     bool overview=parts.count>=4?parts[3].boolValue:overviewActive;
                     // The host's docked state (Plasma's touching window) picks the attached layout here too.
-                    bool docked=parts.count==5?parts[4].boolValue:menuSurface::docked;
-                    if(menuOffsets.count(display) && menuOffsets[display]==offset && overview==overviewActive && docked==menuSurface::docked)return;
+                    bool docked=parts.count>=5?parts[4].boolValue:menuSurface::docked;
+                    double floatingness=parts.count==6?parts[5].doubleValue:(docked?0:1);
+                    if(!std::isfinite(floatingness) || floatingness<0 || floatingness>1)return;
+                    if(menuOffsets.count(display) && menuOffsets[display]==offset && overview==overviewActive && docked==menuSurface::docked && floatingness==menuSurface::floatingness)return;
                     menuSurface::docked=docked;
+                    menuSurface::floatingness=floatingness;
                     overviewActive=overview;
                     menuOffsets[display]=offset;applyReveal();
                 }];

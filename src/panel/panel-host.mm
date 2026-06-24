@@ -146,6 +146,7 @@ static NSString *const menuNotification=@"org.mak4.panel.menu";
 @interface MAK4PanelHost : NSObject
 @property(nonatomic,readonly) BOOL overviewActive;
 @property(nonatomic) BOOL coordinatesStatus;
+@property(nonatomic) BOOL ownsSessionEndpoint;
 - (instancetype)initWithRoot:(NSString *)root configuration:(NSDictionary *)configuration;
 - (void)start;
 - (void)stop;
@@ -188,6 +189,8 @@ static NSString *const menuNotification=@"org.mak4.panel.menu";
  NSString *_frontsSent;
  std::map<pid_t,std::string> _placementSent;
  BOOL _docked,_touchWaiting,_touchSettled;
+ kdePanel::FloatingAnimation _floatingAnimation;
+ BOOL _floatingFramePending;
  // The window snapshot (Background::coverage) and touching answer only change with window,
  // app, Space or display events. Reveal frames reuse them: a snapshot waits ~12 ms for pending
  // window changes, which made every fullscreen reveal frame late.
@@ -230,11 +233,12 @@ static NSString *const menuNotification=@"org.mak4.panel.menu";
  NSMutableString *result=[NSMutableString new];
  for(NSPanel *window in _windows){
   auto target=menuSpaces::target(window);
-  [result appendFormat:@"%u %llu\n",(uint32_t)window.windowNumber,(unsigned long long)target.space];
+  [result appendFormat:@"%u %llu\n",(uint32_t)window.windowNumber,(unsigned long long)target.parent];
  }
  return result;
 }
 - (void)publishFadeWindows {
+ if(!self.ownsSessionEndpoint)return;
  CFMessagePortRef registry=CFMessagePortCreateRemote(nullptr,CFSTR("org.mak4.panel.fade"));
  if(!registry)return;
  NSData *data=[[self fadeWindows] dataUsingEncoding:NSUTF8StringEncoding];
@@ -334,18 +338,20 @@ static NSString *const menuNotification=@"org.mak4.panel.menu";
 }
 - (void)measure {
  _measurePending=NO;
- if(!_running)return;
+ if(!_running || _overview.active())return;
  auto wanted=menuSpaces::targets(_spaceTopology);
  if(!wanted.empty() && menuSpaces::signature(wanted)!=menuSpaces::signature(_spaceTargets))[self buildWindows];
  // Before any window below moves: see Background::coverage.
  if(_coverageDirty){_coverageDirty=NO;++_snapshots;_coverage=menuSurface::Background::coverage(_configuration);[self updateTouching:_coverage];}
  NSArray *coverage=_coverage;
+ menuSurface::floatingness=_floatingAnimation.value(CACurrentMediaTime());
+ [self scheduleFloatingFrame];
  pid_t front=NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier;
  auto found=_menuEnds.find(front);bool announced=found!=_menuEnds.end();
  [self updateFallback:announced?0:front];
  NSMutableString *key=[NSMutableString new];
  for(NSScreen *screen in _screens)[key appendFormat:@"%@/%d;",screen.deviceDescription[@"NSScreenNumber"],nativePresentation::fullscreen([screen.deviceDescription[@"NSScreenNumber"] unsignedIntValue])];
- [key appendFormat:@"docked=%d",_docked];
+ [key appendFormat:@"gap=%d",int(std::round(kdePanel::floatingGap*menuSurface::floatingness))];
  if(![_presentationKey isEqual:key]){
   _presentationKey=[key copy];_background.update(_configuration,NSIndexSet.indexSet,NSStatusWindowLevel,&_spaceTargets,_windows);
  }
@@ -360,7 +366,7 @@ static NSString *const menuNotification=@"org.mak4.panel.menu";
   if(announced && ownerReveal!=_ownerReveals.end())nativeReveal=ownerReveal->second;
   // Desktop persistence is independent of native menu-bar autohide and whether
   // the foreground application accepts an injected menu runtime.
-  double reveal=_overview.active()?0:fullscreen?(activeSpace?nativeReveal:0):1;
+  double reveal=fullscreen?(activeSpace?nativeReveal:0):1;
   menuSurface::Surface surface=menuSurface::surface(_configuration,_screens[i],target.fullscreen);
   MAK4PanelPreview *view=[self viewIn:window];
   view.surfaceConfiguration=menuSurface::presentationConfiguration(_configuration,target.fullscreen);
@@ -374,7 +380,6 @@ static NSString *const menuNotification=@"org.mak4.panel.menu";
   frame.origin.y+=menuReveal::travel(reveal,surface.thickness); // native whole-point body travel; excludes floating margins
   if(!NSEqualRects(window.frame,frame))[window setFrame:frame display:NO];
   view.frame=NSMakeRect(contentOrigin.x,contentOrigin.y,NSWidth(surface.window),NSHeight(surface.window));
-  window.alphaValue=_overview.active()?0:1;
   if(reveal<=0){if(window.visible)[window orderOut:nil];}
   else if(!window.visible)[window orderFrontRegardless];
   view.statusWidth=target.display==_spaceTargets.front().display?[self statusTotal]:0;
@@ -391,7 +396,7 @@ static NSString *const menuNotification=@"org.mak4.panel.menu";
    // after the allocated task slot, including its popup anchors and AX frames.
    double inset=NSMinX(surface.content)-NSMinX(surface.frame);
    double offset=view.menuStart-body.origin.x-inset;
-   NSString *placement=[NSString stringWithFormat:@"%d %u %.2f %d %d",front,[_screens[i].deviceDescription[@"NSScreenNumber"] unsignedIntValue],std::max(0.0,offset),_overview.active()?1:0,_docked?1:0];
+   NSString *placement=[NSString stringWithFormat:@"%d %u %.2f %d %d %.6f",front,[_screens[i].deviceDescription[@"NSScreenNumber"] unsignedIntValue],std::max(0.0,offset),_overview.active()?1:0,_docked?1:0,menuSurface::floatingness];
    [NSDistributedNotificationCenter.defaultCenter postNotificationName:@"org.mak4.panel.menu-layout" object:placement userInfo:nil deliverImmediately:YES];
   }
   // The front app of this Space, when it is not the active one, keeps its menu here too and
@@ -400,7 +405,7 @@ static NSString *const menuNotification=@"org.mak4.panel.menu";
   if(owner!=_fronts.end() && owner->second>0 && !(announced && activeSpace && owner->second==front)){
    double inset=NSMinX(surface.content)-NSMinX(surface.frame);
    double offset=view.menuStart-body.origin.x-inset;
-   NSString *placement=[NSString stringWithFormat:@"%d %u %.2f %d %d",owner->second,[_screens[i].deviceDescription[@"NSScreenNumber"] unsignedIntValue],std::max(0.0,offset),_overview.active()?1:0,_docked?1:0];
+   NSString *placement=[NSString stringWithFormat:@"%d %u %.2f %d %d %.6f",owner->second,[_screens[i].deviceDescription[@"NSScreenNumber"] unsignedIntValue],std::max(0.0,offset),_overview.active()?1:0,_docked?1:0,menuSurface::floatingness];
    if(_placementSent[owner->second]!=placement.UTF8String){
     _placementSent[owner->second]=placement.UTF8String;
     [NSDistributedNotificationCenter.defaultCenter postNotificationName:@"org.mak4.panel.menu-layout" object:placement userInfo:nil deliverImmediately:YES];
@@ -441,6 +446,18 @@ static NSString *const menuNotification=@"org.mak4.panel.menu";
   return;
  }
  _touchSettled=NO;_docked=touching;menuSurface::docked=touching;++_dockings;
+ _floatingAnimation.retarget(touching,CACurrentMediaTime());
+}
+- (void)scheduleFloatingFrame {
+ if(_floatingFramePending || !_floatingAnimation.active(CACurrentMediaTime()))return;
+ _floatingFramePending=YES;
+ NSUInteger generation=_generation;
+ __weak MAK4PanelHost *weak=self;
+ dispatch_after(dispatch_time(DISPATCH_TIME_NOW,NSEC_PER_SEC/120),dispatch_get_main_queue(),^{
+  MAK4PanelHost *owner=weak;if(!owner)return;
+  owner->_floatingFramePending=NO;
+  if(owner->_running && owner->_generation==generation)[owner measure];
+ });
 }
 // The frontmost app becomes the front of every current Space (one per display).
 - (void)recordFront {
@@ -698,6 +715,7 @@ static NSString *const menuNotification=@"org.mak4.panel.menu";
 - (void)stop {
  _running=NO;
  _moves.stop();_docked=NO;menuSurface::docked=false;_touchSettled=NO;
+ _floatingAnimation={};menuSurface::floatingness=1;
  _fronts.clear();_frontsSent=nil;_placementSent.clear();
  _nativeVisibility.stop();
  _nativeFrames.stop();_frameRefreshPending=NO;
@@ -766,6 +784,7 @@ int runIntegratedPanel(NSString *root,double duration,int thickness){
  CFMessagePortContext context{0,(__bridge void *)host,nullptr,nullptr,nullptr};
  CFMessagePortRef port=CFMessagePortCreateLocal(nullptr,hostPortName,hostStatusReply,&context,nullptr);
  need(port,"Another panel host already owns the session endpoint");
+ host.ownsSessionEndpoint=YES;
  CFRunLoopSourceRef source=CFMessagePortCreateRunLoopSource(nullptr,port,0);
  CFRunLoopAddSource(CFRunLoopGetMain(),source,kCFRunLoopCommonModes);
  [host start];

@@ -6,6 +6,19 @@ Branch `menubar-replacement`. Current architecture is in research/NOTES.md.
 Always: `make test AUTO_INSTALL=0`, then `make install`, then `git commit` (user asked for commits).
 User runs the installed `mak4`, never `./mak4`.
 
+### Oct 31 continuation — docking animation
+- User confirmed fading is fixed. Preserved the unfinished Stationary-only Space binding,
+  parent-Space fade registration, endpoint ownership guard and overview geometry tests.
+- Implemented 200 ms floatingness animation, InCubic docking / OutCubic floating, restarting
+  from the current value on reversal. Geometry uses round(8*f), with constant body thickness.
+  Host updates the existing artwork/window only when the rounded gap changes; menu owners
+  receive fractional floatingness and tray owners receive moving screen coordinates.
+- Source checked directly: KDE plasma-desktop v6.4.6 desktoppackage/contents/views/Panel.qml
+  lines 46–57, 135–138; plasma-workspace v6.4.6 shell/panelview.cpp updateFloating().
+- `make test AUTO_INSTALL=0`, `make test-panel-host AUTO_INSTALL=0`, and the additional
+  menu-background animation/window-and-layer-retention checks pass. `make install` passed.
+  Visual acceptance of docking/undocking and interrupted transitions remains with the user.
+
 ### Rules the user enforces
 - Use REA (research/tools/reverse, lldb on the admitted builds) for native behaviour; never guess.
   Verify a design's key premise with the smallest live probe BEFORE building on it (the
