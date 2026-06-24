@@ -25,6 +25,7 @@
 #include <cstring>
 #include <vector>
 #include <string>
+#include "import-page.hpp"
 
 namespace menubarFade {
 using SetOverride = void (*)(void *transaction, uint64_t space, float alpha);
@@ -100,14 +101,11 @@ inline void **findSlot(void *target) {
     return nullptr;
 }
 inline bool write(void **slot, void *value) {
-    vm_address_t page = (vm_address_t)slot & ~(vm_address_t)(vm_page_size - 1);
-    auto result = vm_protect(mach_task_self(), page, vm_page_size, false, VM_PROT_READ | VM_PROT_WRITE);
+    auto result = importPage::write(slot, value);
     if (result != KERN_SUCCESS) {
         installError = "Cannot write Dock import page: " + std::to_string(result);
         return false;
     }
-    *slot = value;
-    vm_protect(mach_task_self(), page, vm_page_size, false, VM_PROT_READ);
     return true;
 }
 inline bool replace(Slot &slot, void *target, void *replacement) {

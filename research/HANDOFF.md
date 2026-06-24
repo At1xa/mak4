@@ -33,14 +33,12 @@ User runs the installed `mak4`, never `./mak4`.
   Check with `mak4 dock-background fade-status` (fades=N) after the user opens Mission Control.
 
 ### Next, one at a time
-Current live check: panel process 11677 is active; installed `mak4 dock-background fade-on`
-fails and `fade-status` reports not installed. Dock UUID is
-485B9145-9FF0-3738-B6FD-DC9D9EB50E6C (macOS 14.5, 23F79). LLDB confirms all three
-SkyLight symbols and the set-alpha import at __auth_got + 0x2318. A live
-vm_protect probe on the import page returns 2 (KERN_PROTECTION_FAILURE), including
-with VM_PROT_COPY. Activation now distinguishes missing symbols, missing slots and
-page-write errors. The running Dock retains its previously loaded runtime until
-reloaded; installed code alone does not establish live acceptance.
+Fade activation: verified live after replacing the protected import-page mapping
+with a byte-identical anonymous read-only mapping. `fade-on` succeeds and the
+live hook counted 709 fade calls; installed runtime release/reinstall also passed.
+Mission Control appearance and stationary behavior still need acceptance. The runtime now uses
+this mapping method directly, with replacement/restoration coverage in
+tests/dock-import-page.cpp. Native mapping contract: NATIVE_BAR_SPACES.md.
 
 1. Confirm the fade live with the user; fix if fades=0 or windows still move.
 2. SINGLE PANEL WINDOW (user's top request; the bar is currently ~14 windows per Space:
