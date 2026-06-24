@@ -376,6 +376,13 @@ build/menubar-bar-test: tests/menubar-bar.mm
 	@mkdir -p build
 	$(CXX) -arch arm64e $(CXXFLAGS) -fobjc-arc $< -framework AppKit -o $@
 
+.PHONY: probe-status-lifecycle
+probe-status-lifecycle:
+	@mkdir -p research/local/status-lifecycle
+	$(CXX) -arch arm64e $(CXXFLAGS) -fobjc-arc research/tools/status-lifecycle-probe.mm -framework AppKit -framework ApplicationServices -o research/local/status-lifecycle/probe
+	pgrep -fl 'panel-items panel' || true
+	research/local/status-lifecycle/probe > research/local/status-lifecycle/result.json
+
 
 build/menubar-geometry: tests/menubar-geometry.mm
 	@mkdir -p build
