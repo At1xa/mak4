@@ -124,7 +124,7 @@ build/menubar-icons.dylib: src/menubar/icons.cpp src/menubar/wifi-events.hpp src
 	@mkdir -p build
 	$(CXX) $(DYLIB) $< $(CACHE_LIBS) -framework CoreAudio -framework CoreText -framework IOKit -framework Carbon -o $@
 
-# Root commands after one password, and memory figures for the run summary.
+# Root commands after one password, and peak RSS for the run summary.
 build/mak4-root: src/root.c
 	@mkdir -p build
 	$(CC) -std=c99 -O2 -Wall -Wextra $< -o $@
