@@ -184,6 +184,14 @@ Save an offscreen panel image.
 .B -h, --help
 Print a short command overview.
 .TP
+.B -v
+Before on, off or status: also list the processes each component runs in and
+the startup phases.
+These commands end with each component's time, the peak memory of the
+processes it ran (root commands included) and the footprint of the mak4
+processes it leaves running. Memory used inside Apple's processes is not
+separable and shows as \-.
+.TP
 .B --version
 Print the installed build ID.
 .SH INSTALLATION
@@ -233,9 +241,6 @@ Override the persistent panel settings file.
 .TP
 .B MAK4_MENU_CONFIG
 Use an explicit panel configuration for a session or preview.
-.TP
-.B MAK4_TIMES
-When set, on, off and status add each component's time and the phase timings.
 .SH EXIT STATUS
 Zero on success. Nonzero for invalid arguments, an unavailable component,
 a failed operation or a failed status check.

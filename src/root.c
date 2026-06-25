@@ -7,8 +7,10 @@
  *   mak4-root run SOCKET [COMMAND [ARG...]]
  *
  * run hands its stdin, stdout and stderr to the command and exits with its
- * status. Without a command it only checks that the server answers.
+ * status; the command's peak resident bytes are appended to $MAK4_PEAK if set.
+ * Without a command it only checks that the server answers.
  */
+#include <sys/resource.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/un.h>
@@ -96,8 +98,10 @@ handle(int c)
 	struct msghdr msg;
 	struct iovec iov;
 	struct cmsghdr *cm;
+	struct rusage ru;
 	uint32_t len;
 	int32_t code = 1;
+	int64_t peak = 0;
 	int fds[NFDS], argc = 0, status, i;
 	uid_t uid;
 	gid_t gid;
@@ -140,11 +144,13 @@ handle(int c)
 		execv(argv[0], argv);
 		dprintf(2, "mak4-root: %s: %s\n", argv[0], strerror(errno));
 		_exit(127);
-	} else if (pid > 0 && waitpid(pid, &status, 0) == pid) {
+	} else if (pid > 0 && wait4(pid, &status, 0, &ru) == pid) {
 		code = WIFEXITED(status) ? WEXITSTATUS(status)
 		                         : 128 + WTERMSIG(status);
+		peak = ru.ru_maxrss;
 	}
 	fullio(c, &code, sizeof(code), 1);
+	fullio(c, &peak, sizeof(peak), 1);
 	_exit(0);
 }
 
@@ -218,8 +224,11 @@ run(const char *path, int argc, char **argv)
 	struct iovec iov;
 	struct cmsghdr *cm;
 	char ctl[CMSG_SPACE(NFDS * sizeof(int))], cwd[PATH_MAX], buf[MAXMSG];
+	const char *file;
+	FILE *fp;
 	uint32_t len;
 	int32_t code;
+	int64_t peak;
 	int s, fds[NFDS] = {0, 1, 2}, i;
 	size_t n;
 
@@ -253,6 +262,12 @@ run(const char *path, int argc, char **argv)
 	if (sendmsg(s, &msg, 0) != sizeof(len) || fullio(s, buf, len, 1) < 0 ||
 	    fullio(s, &code, sizeof(code), 0) < 0)
 		return 1;
+	/* A server started by an older build sends no peak. */
+	if (fullio(s, &peak, sizeof(peak), 0) == 0 && (file = getenv("MAK4_PEAK")) &&
+	    (fp = fopen(file, "a"))) {
+		fprintf(fp, "%lld\n", (long long)peak);
+		fclose(fp);
+	}
 	return code;
 }
 

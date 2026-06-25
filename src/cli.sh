@@ -6,7 +6,8 @@ fi
 # Root commands go through mak4-root (src/root.c): one password lasts until 30 minutes
 # without use, and covers only mak4. sudo's own ticket follows the terminal, or its
 # parent process without one, so agents and background jobs were asked every time.
-ROOT_SOCKET=/var/run/mak4/$UID-$(/sbin/md5 -qs "$ROOT").sock
+# A rebuilt mak4-root gets its own server; the old one exits once unused.
+ROOT_SOCKET=/var/run/mak4/$UID-$(/sbin/md5 -qs "$ROOT-$(/usr/bin/stat -f %m "$ROOT/build/mak4-root" 2>/dev/null)").sock
 # The administrator password, asked in a macOS dialog (src/askpass.sh) when mak4-root
 # is not already running.
 elevate_once() {
