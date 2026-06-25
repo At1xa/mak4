@@ -91,6 +91,11 @@ int main(int argc,char **argv){@autoreleasepool{try{
  [view layoutSubtreeIfNeeded];
  check::that(view.taskButtons.count==2 && !window.visible && !window.keyWindow,"Applet builds offscreen without taking focus");
  NSButton *firstButton=view.taskButtons[0],*secondButton=view.taskButtons[1];
+ [firstButton updateTrackingAreas];NSTrackingArea *tracking=nil;
+ for(NSTrackingArea *area in firstButton.trackingAreas)if(area.owner==firstButton)tracking=area;
+ [firstButton updateTrackingAreas];
+ NSUInteger ownedAreas=0;for(NSTrackingArea *area in firstButton.trackingAreas)if(area.owner==firstButton)++ownedAreas;
+ check::that(tracking && ownedAreas==1 && [firstButton.trackingAreas containsObject:tracking] && (tracking.options&NSTrackingInVisibleRect),"Task tracking updates reuse one area that follows the visible bounds");
  NSImage *normalFrame=[firstButton valueForKey:@"frameImage"],*hoverFrame=[firstButton valueForKey:@"hoverImage"];
  view.needsLayout=YES;[view layoutSubtreeIfNeeded];
  check::that(normalFrame && hoverFrame && [firstButton valueForKey:@"frameImage"]==normalFrame && [firstButton valueForKey:@"hoverImage"]==hoverFrame,"Unchanged layouts reuse normal and hover NSImage wrappers");

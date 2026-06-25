@@ -89,9 +89,11 @@ static NSRect taskIconContent(NSImage *image){
  _highlighted=[[NSImage alloc] initWithCGImage:image size:_iconRect.size];return _highlighted;
 }
 - (void)updateTrackingAreas {
- if(_tracking)[self removeTrackingArea:_tracking];
- _tracking=[[NSTrackingArea alloc] initWithRect:NSZeroRect options:NSTrackingMouseEnteredAndExited|NSTrackingActiveAlways|NSTrackingInVisibleRect owner:self userInfo:nil];
- [self addTrackingArea:_tracking];[super updateTrackingAreas];
+ if(!_tracking){
+  _tracking=[[NSTrackingArea alloc] initWithRect:NSZeroRect options:NSTrackingMouseEnteredAndExited|NSTrackingActiveAlways|NSTrackingInVisibleRect owner:self userInfo:nil];
+  [self addTrackingArea:_tracking];
+ }
+ [super updateTrackingAreas];
 }
 - (void)mouseEntered:(NSEvent *)event{(void)event;_hover=YES;self.needsDisplay=YES;}
 - (void)mouseExited:(NSEvent *)event{(void)event;_hover=NO;self.needsDisplay=YES;}
