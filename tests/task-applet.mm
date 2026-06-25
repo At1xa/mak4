@@ -91,6 +91,13 @@ int main(int argc,char **argv){@autoreleasepool{try{
  [view layoutSubtreeIfNeeded];
  check::that(view.taskButtons.count==2 && !window.visible && !window.keyWindow,"Applet builds offscreen without taking focus");
  NSButton *firstButton=view.taskButtons[0],*secondButton=view.taskButtons[1];
+ NSImage *normalFrame=[firstButton valueForKey:@"frameImage"],*hoverFrame=[firstButton valueForKey:@"hoverImage"];
+ view.needsLayout=YES;[view layoutSubtreeIfNeeded];
+ check::that(normalFrame && hoverFrame && [firstButton valueForKey:@"frameImage"]==normalFrame && [firstButton valueForKey:@"hoverImage"]==hoverFrame,"Unchanged layouts reuse normal and hover NSImage wrappers");
+ NSMutableDictionary *inactive=[first mutableCopy];inactive[@"active"]=@NO;
+ view.items=@[inactive,second];[view layoutSubtreeIfNeeded];
+ check::that([firstButton valueForKey:@"frameImage"]!=normalFrame,"Changed task state selects a new frame wrapper");
+ view.items=@[first,second];[view layoutSubtreeIfNeeded];
  actions.fixture=view.items;[actions refresh];
  NSMenu *(^context)(void)=[secondButton valueForKey:@"contextMenu"];
  NSMenu *menu=context?context():nil;
@@ -143,6 +150,8 @@ int main(int argc,char **argv){@autoreleasepool{try{
  check::that(view.taskButtons[0]==secondButton && view.taskButtons[1]==firstButton && [view.accessibilityChildren isEqual:view.taskButtons],"Reordering preserves button and AX identity while updating traversal order");
  check::that(NSMinX(firstButton.frame)>NSMinX(secondButton.frame),"Reordered task geometry matches the model");
  opened=nil;[firstButton performClick:nil];check::that([opened isEqual:first[@"id"]],"Reordering cannot redirect an existing button to another app");
+ view.frame=NSMakeRect(0,0,104,48);[view layoutSubtreeIfNeeded];
+ check::that([firstButton valueForKey:@"frameImage"]!=normalFrame && NSEqualSizes([[firstButton valueForKey:@"frameImage"] size],firstButton.bounds.size),"Resizing rebuilds task wrappers at the new point size");
  view.items=@[second];[view layoutSubtreeIfNeeded];check::that(view.taskButtons.count==1 && firstButton.superview==nil,"Terminated/removed tasks release their view and icon slot");
  opened=nil;check::that(![firstButton accessibilityPerformPress] && !opened,"Retained removed AX buttons cannot activate a stale target");
  view.frame=NSMakeRect(0,0,52,48);[view layoutSubtreeIfNeeded];
