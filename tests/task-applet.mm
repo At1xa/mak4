@@ -6,6 +6,10 @@
 #include "../src/panel/task-geometry.hpp"
 #include "../src/panel/task-badge.hpp"
 #include "check.hpp"
+@interface NSButton (BadgeLayoutTest)
+- (const taskBadge::Layout &)badgeLayout;
+- (void)setBadgeColors:(taskBadge::Colors)colors;
+@end
 static NSDictionary *item(NSString *identity,bool running,bool active){return @{@"id":identity,@"url":identity,@"label":identity,@"role":@"application",@"running":@(running),@"active":@(active)};}
 static NSData *capture(NSView *view){
  NSBitmapImageRep *rep=[view bitmapImageRepForCachingDisplayInRect:view.bounds];
@@ -118,6 +122,22 @@ int main(int argc,char **argv){@autoreleasepool{try{
  NSMutableDictionary *badged=[first mutableCopy];badged[@"badge"]=@"3";view.items=@[badged,second];[view layoutSubtreeIfNeeded];
  NSData *withBadge=capture(firstButton);
  check::that(withBadge.length && ![withBadge isEqual:normal],"A task badge changes the rendered task");
+ CTLineRef badgeLine=[firstButton badgeLayout].line;CFRetain(badgeLine);
+ check::that([capture(firstButton) isEqual:withBadge] && [firstButton badgeLayout].line==badgeLine,"Repeated badge repaints reuse CoreText layout and preserve pixels");
+ badged=[badged mutableCopy];badged[@"badge"]=@"4";view.items=@[badged,second];[view layoutSubtreeIfNeeded];
+ check::that(![capture(firstButton) isEqual:withBadge] && [firstButton badgeLayout].line!=badgeLine,"Changed badge text replaces the cached layout");
+ CFRelease(badgeLine);
+ NSValue *iconRect=[firstButton valueForKey:@"iconRect"];
+ badgeLine=[firstButton badgeLayout].line;CFRetain(badgeLine);
+ NSRect smaller=iconRect.rectValue;smaller.size.width-=2;smaller.size.height-=2;
+ [firstButton setValue:[NSValue valueWithRect:smaller] forKey:@"iconRect"];
+ check::that([firstButton badgeLayout].line!=badgeLine,"Changed icon geometry rebuilds badge layout");
+ CFRelease(badgeLine);[firstButton setValue:iconRect forKey:@"iconRect"];
+ badgeLine=[firstButton badgeLayout].line;CFRetain(badgeLine);
+ taskBadge::Colors changedColors=colors;changedColors.text[0]=1;
+ [firstButton setBadgeColors:changedColors];
+ check::that([firstButton badgeLayout].line!=badgeLine,"Changed badge colours replace the cached CoreText line");
+ CFRelease(badgeLine);[firstButton setBadgeColors:colors];
  view.items=@[first,second];[view layoutSubtreeIfNeeded];check::that([capture(firstButton) isEqual:normal],"Clearing the badge restores the exact task appearance");
  view.items=@[second,first];[view layoutSubtreeIfNeeded];
  check::that(view.taskButtons[0]==secondButton && view.taskButtons[1]==firstButton && [view.accessibilityChildren isEqual:view.taskButtons],"Reordering preserves button and AX identity while updating traversal order");
