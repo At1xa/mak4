@@ -220,6 +220,10 @@ pieces.tsv and PNG artwork. Absolute paths may point outside the installation.
 .I $TMPDIR/mak4/panel/
 Panel process records and logs.
 .TP
+.I /var/run/mak4/
+Socket of mak4-root, which runs mak4's own root commands after one password
+and exits after 30 minutes without use.
+.TP
 .I PREFIX/libexec/mak4/backups/
 Backups for persistent icon and preference changes. Updates preserve them.
 .SH ENVIRONMENT
