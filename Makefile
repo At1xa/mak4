@@ -428,7 +428,7 @@ build/panel-items-test: tests/panel-items.mm tests/check.hpp src/panel/dock-item
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) -fobjc-arc tests/panel-items.mm src/panel/dock-items.mm -framework AppKit -o $@
 
-build/panel-host-test: tests/panel-host.mm src/panel/panel-host.mm src/panel/preview.mm src/panel/preview.hpp src/menubar/surface-config.hpp src/panel/dock-items.mm $(TASK_APPLET_DEPS) $(MENU_PANEL_DEPS)
+build/panel-host-test: tests/panel-host.mm tests/check.hpp src/panel/panel-host.mm src/panel/preview.mm src/panel/preview.hpp src/menubar/surface-config.hpp src/panel/dock-items.mm $(TASK_APPLET_DEPS) $(MENU_PANEL_DEPS)
 	$(CXX) -arch $(ARCH) $(CXXFLAGS) -fobjc-arc tests/panel-host.mm src/panel/preview.mm src/panel/dock-items.mm src/panel/task-applet.mm build/menu-panel.o -framework AppKit -framework ApplicationServices -framework QuartzCore -framework UniformTypeIdentifiers $(filter-out -lobjc,$(CACHE_LIBS)) -o $@
 
 .PHONY: test-panel-host
@@ -522,8 +522,7 @@ build/panel-fullscreen-live-test: tests/panel-fullscreen-live.mm
 	$(CXX) $(CXXFLAGS) -fobjc-arc $< -framework AppKit -framework ApplicationServices -o $@
 .PHONY: test-panel-fullscreen
 test-panel-fullscreen: build/panel-items build/menubar-bar build/menubar-bar.dylib build/panel-fullscreen-live-test
-	@mkdir -p research/local/panel-integrated
-	./build/panel-fullscreen-live-test "$(CURDIR)" "$(FULLSCREEN_APP)" "$(CURDIR)/research/local/panel-integrated"
+	./build/panel-fullscreen-live-test "$(CURDIR)" "$(FULLSCREEN_APP)"
 build/mc-probe: research/tools/mc-probe.mm
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) -fobjc-arc $< -framework AppKit -framework ApplicationServices -o $@
