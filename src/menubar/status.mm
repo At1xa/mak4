@@ -44,10 +44,21 @@ static void traceStatusEvent(NSString *event) {
 @property(nonatomic,weak) NSView *itemContent;
 @property(nonatomic) NSTimeInterval lastPointerEvent;
 @property(nonatomic,strong) id pressMonitor;
+// The item's frame in the panel host's composition; empty outside the panel.
+@property(nonatomic) NSRect composedFrame;
 - (NSEvent *)retargetItemEvent:(NSEvent *)event;
 @end
 @implementation MAK4_STATUS_PANEL
 - (NSRect)constrainFrameRect:(NSRect)frame toScreen:(NSScreen *)screen {(void)screen;return frame;}
+// Owners anchor popups to the item through this conversion: Control Center places a
+// module at CGRectInset(NSAccessibilityFrameInView(item view), -2 or -10, 0)
+// (0x10034f438, UUID 222bb887), and NSAccessibilityFrameInView is
+// [view.window convertRectToScreen:[view convertRect:rect toView:nil]] (AppKit 14.5).
+// The source stays offscreen; the conversion answers where the item is drawn.
+- (NSRect)convertRectToScreen:(NSRect)rect {
+    if(NSIsEmptyRect(self.composedFrame))return [super convertRectToScreen:rect];
+    return NSOffsetRect(rect,NSMinX(self.composedFrame),NSMinY(self.composedFrame));
+}
 // -[NSStatusBarWindow _retargetEventIfNeeded:] (AppKit, macOS 14.5): a mouse press, release or
 // drag inside the window goes to the nearest point of the item content view, x in
 // [minX, maxX-1] and y in [minY+1, maxY]. Apple runs it in sendEvent: on the press and, until the
@@ -335,16 +346,20 @@ Class base(id object){
 void forward(id self,SEL selector,id argument){
     ((void(*)(id,SEL,id))class_getMethodImplementation(base(self),selector))(self,selector,argument);
 }
+void setSlot(MAK4_STATUS_ENTRY *entry,NSRect frame){
+    if(NSIsEmptyRect(frame))return;
+    entry->panelSlot=frame;
+    if([entry->host isKindOfClass:MAK4_STATUS_PANEL.class])((MAK4_STATUS_PANEL *)entry->host).composedFrame=frame;
+}
 // Presents the item's real menu from the rehosted button, in screen coordinates.
 bool present(MAK4_STATUS_ENTRY *entry){
     NSMenu *menu=entry->item.menu;
     NSButton *button=entry->button;NSWindow *host=entry->host;
     if(!menu || !host)return false;
-    if(panelMode){NSRect frame=remoteSurface::placement(getpid(),host.windowNumber);if(!NSIsEmptyRect(frame))entry->panelSlot=frame;}
+    if(panelMode)setSlot(entry,remoteSurface::placement(getpid(),host.windowNumber));
     [menu update];
     NSRect rect=[host convertRectToScreen:[button convertRect:button.bounds toView:nil]];
-    NSRect bar=host.frame,screen=(host.screen ?: NSScreen.mainScreen).frame;
-    if(panelMode){rect.origin.x+=entry->panelSlot.origin.x-bar.origin.x;rect.origin.y+=entry->panelSlot.origin.y-bar.origin.y;bar=entry->panelSlot;}
+    NSRect bar=panelMode?entry->panelSlot:host.frame,screen=(host.screen ?: NSScreen.mainScreen).frame;
     CGFloat padding=menuTopPadding(menu);
     NSPoint anchor=NSMakePoint(NSMinX(rect),NSMinY(bar)-padding);
     if(NSMidY(bar)<NSMidY(screen))anchor.y=NSMaxY(bar)+menu.size.height-padding;
@@ -537,7 +552,7 @@ NSPoint boundModule(NSWindow *window,NSPoint point){
     // belongs to the new window. A hidden window reopened by a press is new again.
     MAK4_STATUS_ENTRY *known=pressedEntry && !window.visible?nil:[modules objectForKey:window];
     MAK4_STATUS_ENTRY *remote=known ?: pressedEntry;
-    if(panelMode && remote){NSRect frame=remoteSurface::placement(getpid(),remote->host.windowNumber);if(!NSIsEmptyRect(frame))remote->panelSlot=frame;}
+    if(panelMode && remote)setSlot(remote,remoteSurface::placement(getpid(),remote->host.windowNumber));
     if(panelMode && remote && point.y>=NSMinY(remote->host.frame)-8 && point.y<=NSMaxY(remote->host.frame)){
         point.x+=remote->panelSlot.origin.x-remote->host.frame.origin.x;
         point.y+=remote->panelSlot.origin.y-remote->host.frame.origin.y;
@@ -1117,7 +1132,7 @@ extern "C" const char *mak4_menubar_status_call(const char *command,const char *
                 if(!installed || !panelMode)return;
                 for(MAK4_STATUS_ENTRY *entry in entries)if(entry->host.windowNumber==[data[@"window"] integerValue]){
                     if(remoteSurface::press(data) && entry==tracking.closed && [data[@"time"] doubleValue]<=tracking.closedAt)break;
-                    entry->panelSlot=NSRectFromString(data[@"frame"]);
+                    setSlot(entry,NSRectFromString(data[@"frame"]));
                     remoteSurface::postEvent(entry->host,data);break;
                 }
             };
