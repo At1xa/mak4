@@ -35,6 +35,10 @@ handled by native-title-owner.hpp. Integrated menu sources stay offscreen and
 force AppKit occlusion visibility so their hosted layers keep updating. The
 panel host chooses the menu for each Space locally from its front-app map.
 
+Each desktop keeps its own docked state and window pose; only the current desktop
+animates, and a switch makes the destination's state current without animation.
+Coverage counts only windows on the evaluated desktop (SLSCopySpacesForWindows),
+because WindowServer shows both desktops' windows during a switch.
 The host is the sole geometry and animation owner. Every output has a fixed
 native envelope and one body-local composition containing tasks, clock, menu
 and tray. One disabled-actions transaction updates artwork and the body; the
