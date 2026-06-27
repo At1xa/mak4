@@ -166,6 +166,7 @@ static void traceStatusEvent(NSString *event) {
     NSMutableArray *observers;
     NSRect native; // WindowServer frame in Cocoa coordinates, empty when not on screen
     NSRect panelSlot;
+    uint32_t context; // the host's published layer context, 0 until published
 }
 @end
 @implementation MAK4_STATUS_ENTRY
@@ -217,6 +218,7 @@ NSMapTable<NSWindow *,MAK4_STATUS_ENTRY *> *modules; // weak popup window -> wea
 // these lets restore undo our vertical placement without guessing a Swift ABI.
 NSMapTable<NSWindow *,NSValue *> *moduleAnchors;
 unsigned long bounded;
+unsigned long sourceContexts,trayPublishes; // panel layout work, flat across Space changes
 unsigned long modulePlacements;
 const char *moduleState="off";
 // A popup runs a nested loop that services the main queue, so restore/set can arrive while it
@@ -887,13 +889,15 @@ void panelLayout(std::vector<MAK4_STATUS_ENTRY *> &shown){
     auto targets=menuSpaces::targets(topology);
     menuSpaces::Target active;
     for(const auto &target:targets)if(menuSpaces::current(target,topology)){active=target;break;}
+    // A destination-tagged layout must arrive before moving this live view.
+    // Activation/Space notifications can otherwise apply the old desktop's
+    // visible frame to the fullscreen wall for one compositor frame. Such a pass
+    // keeps the published surfaces: publishing fewer would make the host drop
+    // and recreate every tray layer on each desktop switch.
+    if(panelRight<0){for(MAK4_STATUS_ENTRY *entry:shown){[entry->host orderOut:nil];entry->context=0;}}
+    if(panelRight<0 || !active.space || (panelSpace && panelSpace!=active.parent))return;
     NSUInteger gridIndex=0;
     for(MAK4_STATUS_ENTRY *entry:shown){
-        // A destination-tagged layout must arrive before moving this live view.
-        // Activation/Space notifications can otherwise apply the old desktop's
-        // visible frame to the fullscreen wall for one compositor frame.
-        if(panelRight<0 || !active.space){[entry->host orderOut:nil];continue;}
-        if(panelSpace && panelSpace!=active.parent)continue;
         entry->spaceCopies.clear();
         NSSize size=entry->root.frame.size;
         if(flag(getter(entry->item,"view"),"mak4OwnTrayView").value_or(false))size.width=grid.cellWidth;
@@ -925,13 +929,19 @@ void panelLayout(std::vector<MAK4_STATUS_ENTRY *> &shown){
             if(!NSEqualRects(entry->button.frame,frame))entry->button.frame=frame;
         }
         entry->host.alphaValue=1;
-        uint32_t context=remoteSurface::context(entry->host);
+        // The live context keeps updating; only a new or hidden source needs one.
+        uint32_t live=[[[entry->host.contentView.layer valueForKey:@"context"] valueForKey:@"contextId"] unsignedIntValue];
+        if(!entry->context || live!=entry->context || !entry->host.visible || !(entry->host.occlusionState&NSWindowOcclusionStateVisible)){
+            ++sourceContexts;
+            entry->context=remoteSurface::context(entry->host);
+        }
+        uint32_t context=entry->context;
         if(context)[surfaces addObject:@{@"window":@(entry->host.windowNumber),@"context":@(context),@"port":remoteSurface::ownPort(),
             @"x":@(x-panelRight),@"y":@(y-panelY),@"width":@(size.width),@"height":@(height)}];
     }
     NSString *message=remoteSurface::encode(@{@"pid":@(getpid()),@"surfaces":surfaces});
     if(![publishedSurfaces isEqual:message]){
-        publishedSurfaces=message;
+        publishedSurfaces=message;++trayPublishes;
         remoteSurface::publish(@"tray",message);
     }
 }
@@ -1091,7 +1101,7 @@ std::string status(){
         ", inertClocks="+std::to_string(inert)+", trayRight="+std::to_string((long long)llround(panelRight))+", panelSpace="+std::to_string(panelSpace)+
         ", skipped="+std::to_string(skipped)+", adopted="+std::to_string(autoAdopted)+", layouts="+std::to_string(layouts)+", packedGroups="+std::to_string(packedGroups)+", presses="+std::to_string(hostPresses)+", modulePlacements="+std::to_string(modulePlacements)+", recentPresses="+std::string(recentPresses?[recentPresses componentsJoinedByString:@","].UTF8String:"")+", presents="+std::to_string(presents)+
         ", unsupported="+std::to_string(unsupported)+", drags="+std::to_string(drags)+", keptClasses="+std::to_string(keptClasses)+
-        ", moduleHook="+moduleState+", bounded="+std::to_string(bounded)+", observers="+std::to_string(observing)+", backgrounds="+std::to_string(panelBackground.windows.count)+", opacity="+std::to_string((int)std::lround(panelBackground.panelOpacity()*100))+"%, recentEvents="+std::string(recentEvents?[recentEvents componentsJoinedByString:@","].UTF8String:"")+".\n";
+        ", moduleHook="+moduleState+", bounded="+std::to_string(bounded)+", sourceContexts="+std::to_string(sourceContexts)+", trayPublishes="+std::to_string(trayPublishes)+", observers="+std::to_string(observing)+", backgrounds="+std::to_string(panelBackground.windows.count)+", opacity="+std::to_string((int)std::lround(panelBackground.panelOpacity()*100))+"%, recentEvents="+std::string(recentEvents?[recentEvents componentsJoinedByString:@","].UTF8String:"")+".\n";
 }
 }
 extern "C" const char *mak4_menubar_status_call(const char *command,const char *directory){
