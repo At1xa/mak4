@@ -191,6 +191,11 @@ int main(int argc,char **argv){@autoreleasepool{
     [NSApplication sharedApplication];
     if(argc==4 && !strcmp(argv[3],"--owned-tray-only")){
         [NSApp setActivationPolicy:NSApplicationActivationPolicyProhibited];
+        Class module=objc_allocateClassPair(NSPanel.class,"ControlCenterApp.ModuleWindow",0);
+        require(module,"cannot create disposable module window class");
+        class_addMethod(module,@selector(constrainFrameRect:toScreen:),imp_implementationWithBlock(^NSRect(id,NSRect frame,NSScreen *){return frame;}),
+            method_getTypeEncoding(class_getInstanceMethod(NSWindow.class,@selector(constrainFrameRect:toScreen:))));
+        objc_registerClassPair(module);
         void *library=dlopen(argv[1],RTLD_NOW|RTLD_LOCAL);require(library,"status runtime load failed");
         Call call=(Call)dlsym(library,"mak4_menubar_status_call");
         NSString *directory=[NSTemporaryDirectory() stringByAppendingPathComponent:NSUUID.UUID.UUIDString];
@@ -225,6 +230,45 @@ int main(int argc,char **argv){@autoreleasepool{
         }
         pumpUntil(^{return view.clicks>0;});
         require(view.releaseInside && view.currentEventMatches,"remote tray gesture lost tracking release or currentEvent");
+        view.trackRelease=NO;view.moduleSize=NSMakeSize(200,200);
+        NSRect slot=NSMakeRect(700,500,30,48);
+        NSString *press=remoteSurface::encode(@{@"window":@(host.windowNumber),@"type":@(NSEventTypeLeftMouseDown),@"x":@15,@"y":@24,
+            @"time":@(NSProcessInfo.processInfo.systemUptime),@"frame":NSStringFromRect(slot)});
+        call("remote-event",press.UTF8String);
+        call("refresh","");
+        pumpUntil(^{return view.clicks>1;});
+        NSRect composed=remoteSurface::placement(getpid(),host.windowNumber);
+        require(view.module.visible,"hosted tray popup did not open");
+        if(NSIsEmptyRect(composed))
+            require(fabs(NSMaxY(view.module.frame)-(NSMinY(slot)-1))<.01,"tray layout replaced the popup's composed screen anchor");
+        else require(NSMinY(view.module.frame)>=NSMinY(screen) && NSMaxY(view.module.frame)<=NSMaxY(screen),"live host placed the tray popup outside the display");
+        [view.module orderOut:nil];
+        // A press during a tray menu reaches the tracking loop, which dismisses the menu, and
+        // the host. The host's copy toggles the same icon and opens a different one afterwards.
+        NSStatusItem *menuItem=[NSStatusBar.systemStatusBar statusItemWithLength:30];
+        menuItem.button.title=@"M";
+        StatusAction *delegate=[StatusAction new];
+        NSMenu *menu=[NSMenu new];[menu addItemWithTitle:@"Rehosted" action:nil keyEquivalent:@""];menu.delegate=delegate;menuItem.menu=menu;
+        __block unsigned opens=0;unsigned clicks=view.clicks;
+        auto forward=^(NSWindow *window){
+            NSString *event=remoteSurface::encode(@{@"window":@(window.windowNumber),@"type":@(NSEventTypeLeftMouseDown),@"x":@15,@"y":@24,
+                @"time":@(NSProcessInfo.processInfo.systemUptime),@"frame":NSStringFromRect(slot)});
+            call("remote-event",event.UTF8String);
+        };
+        call("refresh","");
+        pumpUntil(^{return menuItem.button.window!=nil && NSMaxX(menuItem.button.window.frame)<NSMinX(screen);});
+        NSWindow *menuHost=menuItem.button.window;
+        onOpen=^(NSMenu *open){
+            if(opens++)return;
+            after(100,^{forward(menuHost);forward(host);[open cancelTracking];});
+        };
+        forward(menuHost);
+        pumpUntil(^{return view.clicks>clicks;});
+        settle();
+        onOpen=nil;
+        require(opens==1,"forwarded press on the open tray icon reopened its menu");
+        [view.module orderOut:nil];
+        [NSStatusBar.systemStatusBar removeStatusItem:menuItem];
         call("restore","");
         require(view.superview==parent && native.contentView==root && fixed.active && NSEqualRects(view.frame,frame),"owned view constraints or parent did not restore exactly");
         [NSStatusBar.systemStatusBar removeStatusItem:item];
