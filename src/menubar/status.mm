@@ -531,7 +531,10 @@ struct {
     bool hooked=false;    // our wrapper is in the class's chain
 } moduleHook;
 NSPoint boundModule(NSWindow *window,NSPoint point){
-    MAK4_STATUS_ENTRY *remote=pressedEntry ?: [modules objectForKey:window];
+    // Switching items re-places the open module before the new one; the press
+    // belongs to the new window. A hidden window reopened by a press is new again.
+    MAK4_STATUS_ENTRY *known=pressedEntry && !window.visible?nil:[modules objectForKey:window];
+    MAK4_STATUS_ENTRY *remote=known ?: pressedEntry;
     if(panelMode && remote){NSRect frame=remoteSurface::placement(getpid(),remote->host.windowNumber);if(!NSIsEmptyRect(frame))remote->panelSlot=frame;}
     if(panelMode && remote && point.y>=NSMinY(remote->host.frame)-8 && point.y<=NSMaxY(remote->host.frame)){
         point.x+=remote->panelSlot.origin.x-remote->host.frame.origin.x;
@@ -544,14 +547,14 @@ NSPoint boundModule(NSWindow *window,NSPoint point){
         NSRect frame=panelMode?entry->panelSlot:host.frame;
         return host && host.visible && [entries containsObject:entry] && point.y>=NSMinY(frame)-8 && point.y<=NSMaxY(frame);
     };
-    MAK4_STATUS_ENTRY *entry=pressedEntry;
+    MAK4_STATUS_ENTRY *entry=known?nil:pressedEntry;
     if(anchored(entry)){
         pressedEntry=nil;[modules setObject:entry forKey:window];
         // The icon runtime follows the actual module window, including dismissal
         // outside the item. No click-only toggle that can drift out of sync.
         [NSNotificationCenter.defaultCenter postNotificationName:@"org.mak4.tray.popup-window" object:window userInfo:@{@"expander":@([entry->item.autosaveName isEqual:@"BentoBox"])}];
     }
-    else {entry=[modules objectForKey:window];if(!anchored(entry))return point;}
+    else {entry=known;if(!anchored(entry))return point;}
     NSWindow *host=entry->host;
     NSRect source=panelMode?entry->panelSlot:[host convertRectToScreen:[entry->root convertRect:entry->root.bounds toView:nil]];
     [moduleAnchors setObject:[NSValue valueWithPoint:NSMakePoint(point.y,NSMinY(source))] forKey:window];

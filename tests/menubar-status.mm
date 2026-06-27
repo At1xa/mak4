@@ -43,6 +43,8 @@ static void require(bool condition,const char *message){if(!condition)throw std:
 @property NSSize moduleSize;
 @property NSWindow *module;
 @property NSPoint proposed;
+// Like Control Center when switching items: re-place this view's open module first.
+@property(weak) CustomStatusView *previous;
 @property BOOL trackRelease, releaseInside, currentEventMatches;
 @property BOOL ownedTray;
 @end
@@ -66,6 +68,10 @@ static void require(bool condition,const char *message){if(!condition)throw std:
 // Like the native coordinator: the popup's top 1 pt below the item and its right edge 10 pt past
 // the screen (shadow overhang), set through the public setter on the module window class.
 - (void)openModule{
+    if(self.previous.module){
+        [self.previous.module setFrameTopLeftPoint:self.previous.proposed];
+        [self.previous.module orderOut:nil];
+    }
     if(!self.module){
         self.module=[[objc_getClass("ControlCenterApp.ModuleWindow") alloc] initWithContentRect:NSZeroRect styleMask:NSWindowStyleMaskBorderless backing:NSBackingStoreBuffered defer:NO];
         self.module.releasedWhenClosed=NO;
@@ -242,6 +248,27 @@ int main(int argc,char **argv){@autoreleasepool{
         if(NSIsEmptyRect(composed))
             require(fabs(NSMaxY(view.module.frame)-(NSMinY(slot)-1))<.01,"tray layout replaced the popup's composed screen anchor");
         else require(NSMinY(view.module.frame)>=NSMinY(screen) && NSMaxY(view.module.frame)<=NSMaxY(screen),"live host placed the tray popup outside the display");
+        // Switching to another module item while this one's module is open.
+        [view.module orderFrontRegardless];
+        NSStatusItem *otherItem=[NSStatusBar.systemStatusBar statusItemWithLength:NSVariableStatusItemLength];
+        CustomStatusView *other=[[CustomStatusView alloc] initWithFrame:NSMakeRect(0,0,22,22)];other.ownedTray=YES;
+        other.moduleSize=NSMakeSize(200,200);other.previous=view;
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+        otherItem.view=other;
+#pragma clang diagnostic pop
+        call("refresh","");
+        pumpUntil(^{return NSMaxX(other.window.frame)<NSMinX(screen) && NSHeight(other.bounds)==48;});
+        NSRect otherSlot=NSMakeRect(640,500,30,48);
+        NSString *switchPress=remoteSurface::encode(@{@"window":@(other.window.windowNumber),@"type":@(NSEventTypeLeftMouseDown),@"x":@15,@"y":@24,
+            @"time":@(NSProcessInfo.processInfo.systemUptime),@"frame":NSStringFromRect(otherSlot)});
+        call("remote-event",switchPress.UTF8String);
+        pumpUntil(^{return other.clicks>0;});
+        if(NSIsEmptyRect(remoteSurface::placement(getpid(),other.window.windowNumber)))
+            require(fabs(NSMaxY(other.module.frame)-(NSMinY(otherSlot)-1))<.01,"switching tray items left the new module at its source window");
+        else require(NSMinY(other.module.frame)>=NSMinY(screen) && NSMaxY(other.module.frame)<=NSMaxY(screen),"switching tray items placed the module outside the display");
+        [other.module orderOut:nil];
+        [NSStatusBar.systemStatusBar removeStatusItem:otherItem];
         [view.module orderOut:nil];
         // A press during a tray menu reaches the tracking loop, which dismisses the menu, and
         // the host. The host's copy toggles the same icon and opens a different one afterwards.
