@@ -156,6 +156,16 @@ inline Bytes capture(const std::vector<std::string> &args) {
   close(out[1]);
   Bytes data;
   if (rc == 0) {
+    struct Child {
+      pid_t pid; int output;
+      ~Child() {
+        if (output >= 0) close(output);
+        if (pid > 0) {
+          kill(pid, SIGKILL);
+          while (waitpid(pid, nullptr, 0) < 0 && errno == EINTR) {}
+        }
+      }
+    } child{pid, out[0]};
     unsigned char buf[65536];
     bool failed = false;
     for (;;) {
@@ -165,12 +175,13 @@ inline Bytes capture(const std::vector<std::string> &args) {
       if (size_t(n) > (64u << 20) - data.size()) { failed = true; break; }
       data.insert(data.end(), buf, buf + n);
     }
-    close(out[0]);
-    if (failed) kill(pid, SIGKILL);
+    if (failed) return {};
+    close(child.output); child.output = -1;
     int status = 0;
     pid_t waited;
     do { waited = waitpid(pid, &status, 0); } while (waited < 0 && errno == EINTR);
-    if (failed || waited != pid || !WIFEXITED(status) || WEXITSTATUS(status))
+    child.pid = -1;
+    if (waited != pid || !WIFEXITED(status) || WEXITSTATUS(status))
       data.clear();
   } else close(out[0]);
   return data;

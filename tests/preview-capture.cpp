@@ -1,6 +1,18 @@
 #include "../src/preview.hpp"
 #include "check.hpp"
 #include <thread>
+#include <atomic>
+#include <new>
+
+static std::atomic<bool> rejectBuffer{false};
+void *operator new(size_t size){
+    if(rejectBuffer && size>=65536)throw std::bad_alloc();
+    if(void *value=malloc(size?size:1))return value;
+    throw std::bad_alloc();
+}
+void operator delete(void *value)noexcept{free(value);}
+void *operator new[](size_t size){return ::operator new(size);}
+void operator delete[](void *value)noexcept{::operator delete(value);}
 
 static volatile sig_atomic_t interruptions;
 static void interrupted(int){++interruptions;}
@@ -56,6 +68,13 @@ int main(int argc,char **argv){
     check::that(preview::capture({executable,"--fail"}).empty() && preview::capture({"/nonexistent/mak4-capture"}).empty() && preview::capture({}).empty(),"Failed and invalid commands return no partial output");
     {auto limit=preview::capture({executable,"--limit"});check::that(limit.size()==(64u<<20),"Valid output at the 64 MiB limit is preserved");}
     check::that(preview::capture({executable,"--flood"}).empty(),"An output flood is terminated and reaped without blocking at the pipe limit");
+    int availableBefore=dup(STDIN_FILENO);close(availableBefore);
+    bool failedAllocation=false;rejectBuffer=true;
+    try{(void)preview::capture({executable,"--flood"});}catch(const std::bad_alloc &){failedAllocation=true;}
+    rejectBuffer=false;
+    check::that(failedAllocation,"The fixture rejects output-buffer growth without applying system memory pressure");
+    int availableAfter=dup(STDIN_FILENO);close(availableAfter);
+    check::that(availableBefore>=0 && availableAfter==availableBefore,"Output-buffer allocation failure releases the capture pipe descriptor");
     int status=0;errno=0;
     check::that(waitpid(-1,&status,WNOHANG)==-1 && errno==ECHILD,"Capture leaves no running children or zombies");
     alarm(0);return check::finish("Preview subprocess capture");
