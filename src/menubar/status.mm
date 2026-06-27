@@ -175,7 +175,7 @@ namespace {void hostPointer(NSWindow *host,NSEvent *event);}
     NSButton *button; // nil for a custom view, which handles its own events
     // Weak: the app owns its item, and releasing it must still remove it while hosted.
     __weak NSStatusItem *item;
-    Class buttonClass, proxy;
+    Class buttonClass, proxy, cellClass, cellProxy;
     NSRect savedFrame,savedButtonFrame;
     NSAutoresizingMaskOptions savedMask;
     BOOL savedPosts;
@@ -364,9 +364,11 @@ void setSlot(MAK4_STATUS_ENTRY *entry,NSRect frame){
 // StatusNotifierItem.qml binds Icon.active to the pointer; the Global Menu keeps its open
 // title active too. A native status button gets that Kirigami highlight as a copy drawn
 // above it, instead of AppKit's selection box. The app's button is left unchanged.
+bool ownTray(MAK4_STATUS_ENTRY *entry){return flag(getter(entry->item,"view"),"mak4OwnTrayView").value_or(false);}
 void setActive(MAK4_STATUS_ENTRY *entry,bool active){
-    NSButton *button=entry->button;NSView *container=entry->container;
-    if(!button || !container)return;
+    // Owned tray views draw Icon.active themselves (icons.cpp).
+    NSView *button=entry->button ?: entry->root,*container=entry->container;
+    if(!button || !container || button==container || ownTray(entry))return;
     if(!active){entry->active.hidden=YES;return;}
     NSRect bounds=button.bounds;
     NSBitmapImageRep *rep=[button bitmapImageRepForCachingDisplayInRect:bounds];
@@ -391,7 +393,7 @@ void setActive(MAK4_STATUS_ENTRY *entry,bool active){
     [CATransaction commit];
 }
 void hostPointer(NSWindow *host,NSEvent *event){
-    for(MAK4_STATUS_ENTRY *entry in entries)if(entry->host==host && entry->button){
+    for(MAK4_STATUS_ENTRY *entry in entries)if(entry->host==host){
         BOOL inside=NSPointInRect(event.locationInWindow,[entry->container convertRect:entry->container.bounds toView:nil]);
         if(inside==entry->hovered)return;
         entry->hovered=inside;
@@ -404,6 +406,52 @@ void hostPointer(NSWindow *host,NSEvent *event){
 // gap passes unseen; hosted, key focus fell back to the front app in between, and its
 // window dimmed and lit again. The pressed item's host keeps key focus across the swap;
 // the new module takes it over.
+// The presenter orders the old module out before the new one is on screen, so for a few
+// frames neither showed and the window behind flashed through. During a switch the old
+// module stays until the next one takes key focus (or 300 ms pass), then leaves natively.
+struct Deferred {__strong NSWindow *window;bool close;};
+std::vector<Deferred> deferredModules;
+double switchUntil=0;
+struct {Class type=Nil;IMP orderOut=nullptr,close=nullptr;bool hooked=false;} hideHook;
+IMP windowImp(SEL selector){return class_getMethodImplementation(NSWindow.class,selector);}
+void releaseModules(){
+    auto list=std::move(deferredModules);deferredModules.clear();
+    for(auto &item:list){
+        ((void(*)(id,SEL,id))(hideHook.orderOut ?: windowImp(@selector(orderOut:))))(item.window,@selector(orderOut:),nil);
+        if(item.close)((void(*)(id,SEL))(hideHook.close ?: windowImp(@selector(close))))(item.window,@selector(close));
+    }
+}
+Deferred *deferredFor(NSWindow *window){for(auto &item:deferredModules)if(item.window==window)return &item;return nullptr;}
+bool deferHide(NSWindow *window,bool close){
+    if(Deferred *known=deferredFor(window)){known->close=known->close || close;return true;}
+    if(!installed || !panelMode || !window.visible || NSProcessInfo.processInfo.systemUptime>switchUntil)return false;
+    deferredModules.push_back({window,close});
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,NSEC_PER_SEC*3/10),dispatch_get_main_queue(),^{releaseModules();});
+    return true;
+}
+void moduleOrderOut(NSWindow *self,SEL selector,id sender){
+    if(deferHide(self,false))return;
+    ((void(*)(id,SEL,id))(hideHook.orderOut ?: windowImp(selector)))(self,selector,sender);
+}
+void moduleClose(NSWindow *self,SEL selector){
+    if(deferHide(self,true))return;
+    ((void(*)(id,SEL))(hideHook.close ?: windowImp(selector)))(self,selector);
+}
+id moduleKeyObserver;
+void hookModuleHiding(Class type){
+    if(hideHook.hooked || !type)return;
+    for(SEL selector:{@selector(orderOut:),@selector(close)}){
+        Method own=class_getInstanceMethod(type,selector),inherited=class_getInstanceMethod(class_getSuperclass(type),selector);
+        IMP replacement=selector==@selector(close)?(IMP)moduleClose:(IMP)moduleOrderOut;
+        if(own==inherited)class_addMethod(type,selector,replacement,method_getTypeEncoding(own));
+        else {IMP original=method_setImplementation(own,replacement);(selector==@selector(close)?hideHook.close:hideHook.orderOut)=original;}
+    }
+    hideHook.type=type;hideHook.hooked=true;
+    moduleKeyObserver=[NSNotificationCenter.defaultCenter addObserverForName:NSWindowDidBecomeKeyNotification object:nil queue:nil usingBlock:^(NSNotification *note){
+        NSWindow *window=note.object;
+        if(!deferredModules.empty() && [window isKindOfClass:hideHook.type] && !deferredFor(window))releaseModules();
+    }];
+}
 void holdKeyForSwitch(MAK4_STATUS_ENTRY *entry){
     if(!modules || ![entry->host isKindOfClass:MAK4_STATUS_PANEL.class])return;
     for(NSWindow *module in modules.keyEnumerator){
@@ -411,6 +459,7 @@ void holdKeyForSwitch(MAK4_STATUS_ENTRY *entry){
         if(!module.visible || !module.keyWindow || owner==entry)continue;
         MAK4_STATUS_PANEL *host=(MAK4_STATUS_PANEL *)entry->host;
         host.holdsKey=YES;[host makeKeyWindow];host.holdsKey=NO;
+        hookModuleHiding(objc_getClass("ControlCenterApp.ModuleWindow"));switchUntil=NSProcessInfo.processInfo.systemUptime+.3;
         return;
     }
 }
@@ -527,6 +576,15 @@ void proxyPerformClick(id self,SEL selector,id sender){
 }
 // Like KVO, the proxy reports the native class so app-side class checks are unchanged.
 Class proxyClass(id self,SEL selector){(void)selector;return base(self);}
+void setActive(MAK4_STATUS_ENTRY *entry,bool active);
+// AppKit highlights a status button while the item's own menu tracks
+// (popUpStatusItemMenu: and the menu property: highlighted=1, state=1). On the panel
+// that is Icon.active, as on Plasma's tray items, never AppKit's selection.
+void proxyHighlight(id self,SEL selector,BOOL flag){
+    MAK4_STATUS_ENTRY *entry=panelMode?hosted(self):nil;
+    if(entry){entry->open=flag;setActive(entry,flag || entry->hovered);flag=NO;}
+    ((void(*)(id,SEL,BOOL))class_getMethodImplementation(base(self),selector))(self,selector,flag);
+}
 void proxySetFrame(id self,SEL selector,NSRect frame){
     if(panelMode)if(MAK4_STATUS_ENTRY *entry=hosted(self))frame=entry->container.bounds;
     ((void(*)(id,SEL,NSRect))class_getMethodImplementation(base(self),selector))(self,selector,frame);
@@ -553,6 +611,58 @@ Class proxyFor(Class type){
         class_addMethod(proxy,@selector(setFrameSize:),(IMP)proxySetFrameSize,method_getTypeEncoding(class_getInstanceMethod(NSView.class,@selector(setFrameSize:))));
         class_addMethod(proxy,@selector(setFrameOrigin:),(IMP)proxySetFrameOrigin,method_getTypeEncoding(class_getInstanceMethod(NSView.class,@selector(setFrameOrigin:))));
         class_addMethod(proxy,@selector(class),(IMP)proxyClass,"#16@0:8");
+        for(SEL selector:{@selector(highlight:),@selector(setHighlighted:)})
+            class_addMethod(proxy,selector,(IMP)proxyHighlight,"v20@0:8B16");
+        objc_registerClassPair(proxy);
+    }
+    if(class_getSuperclass(proxy)!=type)return nil;
+    [proxies addObject:proxy];
+    return proxy;
+}
+// NSControl mouseDown: highlights the cell (-[NSButtonCell highlight:withFrame:inView:]) and the
+// item's menu runs inside that tracking, so the cell drew AppKit's selection the whole time.
+// On the panel the request becomes Icon.active (setActive); the cell itself stays plain.
+// Legacy custom views draw their own selection through this call; on the panel it is
+// Icon.active instead, as for buttons.
+struct {Method method=nullptr;IMP original=nullptr;bool hooked=false;} backgroundHook;
+void itemBackground(NSStatusItem *self,SEL selector,NSRect rect,BOOL highlight){
+    if(installed && panelMode)for(MAK4_STATUS_ENTRY *entry in entries)if(entry->item==self){
+        if(entry->open!=highlight){entry->open=highlight;setActive(entry,highlight || entry->hovered);}
+        highlight=NO;break;
+    }
+    ((void(*)(id,SEL,NSRect,BOOL))backgroundHook.original)(self,selector,rect,highlight);
+}
+void hookBackgrounds(){
+    if(backgroundHook.hooked)return;
+    Method method=class_getInstanceMethod(NSStatusItem.class,@selector(drawStatusBarBackgroundInRect:withHighlight:));
+    if(!method || strcmp(method_getTypeEncoding(method),"v52@0:8{CGRect={CGPoint=dd}{CGSize=dd}}16B48"))return;
+    backgroundHook={method,method_getImplementation(method),true};
+    method_setImplementation(method,(IMP)itemBackground);
+}
+void unhookBackgrounds(){
+    if(!backgroundHook.hooked || method_getImplementation(backgroundHook.method)!=(IMP)itemBackground)return;
+    method_setImplementation(backgroundHook.method,backgroundHook.original);backgroundHook.hooked=false;
+}
+Class cellBase(id cell){
+    Class type=object_getClass(cell);
+    return [proxies containsObject:type]?class_getSuperclass(type):type;
+}
+Class proxyCellClass(id self,SEL){return cellBase(self);}
+void proxyCellHighlight(id self,SEL selector,BOOL flag,NSRect frame,NSView *view){
+    MAK4_STATUS_ENTRY *entry=panelMode?hosted(view):nil;
+    if(entry){entry->open=flag;setActive(entry,flag || entry->hovered);flag=NO;}
+    ((void(*)(id,SEL,BOOL,NSRect,NSView *))class_getMethodImplementation(cellBase(self),selector))(self,selector,flag,frame,view);
+}
+Class cellProxyFor(Class type){
+    Method native=class_getInstanceMethod(type,@selector(highlight:withFrame:inView:));
+    if(!native)return nil;
+    std::string name=std::string(MAK4_TEXT(MAK4_STATUS_CLASS))+"_"+class_getName(type);
+    Class proxy=objc_getClass(name.c_str());
+    if(!proxy){
+        proxy=objc_allocateClassPair(type,name.c_str(),0);
+        if(!proxy)return nil;
+        class_addMethod(proxy,@selector(highlight:withFrame:inView:),(IMP)proxyCellHighlight,method_getTypeEncoding(native));
+        class_addMethod(proxy,@selector(class),(IMP)proxyCellClass,"#16@0:8");
         objc_registerClassPair(proxy);
     }
     if(class_getSuperclass(proxy)!=type)return nil;
@@ -887,7 +997,12 @@ void host(NSWindow *window){
     // pass, which grows the window and relies on autoresizing to widen the root.
     root.autoresizingMask=NSViewWidthSizable|NSViewMinYMargin|NSViewMaxYMargin;
     root.postsFrameChangedNotifications=YES;
-    if(button)object_setClass(button,proxy);
+    if(button){
+        object_setClass(button,proxy);
+        id cell=button.cell;entry->cellClass=cell?object_getClass(cell):Nil;
+        entry->cellProxy=panelMode && cell?cellProxyFor(entry->cellClass):Nil;
+        if(entry->cellProxy)object_setClass(cell,entry->cellProxy);
+    }
     else {++customs;watchDrags();}
     [entries addObject:entry];
     // Item length changes resize the root in place; window moves come from WindowServer. Frame
@@ -941,6 +1056,8 @@ void unhost(MAK4_STATUS_ENTRY *entry){
         if(!--customs && dragMonitor){[NSEvent removeMonitor:dragMonitor];dragMonitor=nil;draggingEntry=nil;pressedEntry=nil;}
     }else if(object_getClass(entry->button)==entry->proxy)object_setClass(entry->button,entry->buttonClass);
     else ++keptClasses;
+    if(entry->button && entry->cellProxy && object_getClass(entry->button.cell)==entry->cellProxy)object_setClass(entry->button.cell,entry->cellClass);
+    [entry->active removeFromSuperlayer];entry->active=nil;
     NSView *root=entry->root;
     root.postsFrameChangedNotifications=entry->savedPosts;
     root.autoresizingMask=entry->savedMask;
@@ -1205,7 +1322,8 @@ void restore(bool keepPanelCache){
     publishedSurfaces=nil;panelMode=false;announcedWidth=-1;panelRight=-1;
     panelBackground.clear();
     entries=nil;rejected=nil;configuration=nil;skipped=0;hostCustom=false;
-    unhookModules();unhookMonitors();moduleState="off";
+    releaseModules();switchUntil=0;
+    unhookModules();unhookMonitors();unhookBackgrounds();moduleState="off";
     if(!keepPanelCache)menuPanel::clear();
     if(objc_getAssociatedObject(NSApp,retireKey())==(id)retireBlock)
         objc_setAssociatedObject(NSApp,retireKey(),nil,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -1316,7 +1434,7 @@ extern "C" const char *mak4_menubar_status_call(const char *command,const char *
                     if(installed){announcedWidth=-1;publishedSurfaces=nil;scheduleLayout();}
                 }]];
             }
-            if(panelMode)hookMonitors();
+            if(panelMode){hookMonitors();hookBackgrounds();}
             if(hostCustom && hookModules()){
                 moduleState="on";modules=[NSMapTable weakToWeakObjectsMapTable];
                 moduleAnchors=[NSMapTable weakToStrongObjectsMapTable];

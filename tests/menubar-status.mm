@@ -14,6 +14,19 @@ static unsigned actions;
 static double menuClosed; // uptime of the last tracked status menu's close
 static void (^onOpen)(NSMenu *);
 static void require(bool condition,const char *message){if(!condition)throw std::runtime_error(message);}
+// An app that opens its menu itself from the button action, as most status apps do.
+@interface StatusPopup : NSObject
+@property(weak) NSStatusItem *item;
+@property NSMenu *menu;
+@end
+@implementation StatusPopup
+- (void)open:(id)sender{(void)sender;
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+    [self.item popUpStatusItemMenu:self.menu];
+#pragma clang diagnostic pop
+}
+@end
 @interface StatusAction : NSObject<NSMenuDelegate>{
     NSTimer *watchdog; // belongs to the open tracking session only
 }
@@ -320,6 +333,18 @@ int main(int argc,char **argv){@autoreleasepool{
         require(menuClosed-pressed<.1,"a press on the panel faded the tray menu out instead of closing it");
         require(activeCopy && !boxed,"an open tray menu showed AppKit's selection box instead of Icon.active");
         require(!activeLayer() || activeLayer().hidden,"Icon.active stayed on after the tray menu closed");
+        // An app-opened menu: AppKit highlights the button cell for the whole tracking.
+        StatusPopup *popup=[StatusPopup new];popup.item=menuItem;popup.menu=menu;
+        menuItem.menu=nil;menuItem.button.target=popup;menuItem.button.action=@selector(open:);
+        menuClosed=0;__block bool cellLit=true;
+        onOpen=^(NSMenu *open){
+            activeCopy=activeLayer() && !activeLayer().hidden;cellLit=((NSCell *)menuItem.button.cell).isHighlighted;
+            after(100,^{[open cancelTrackingWithoutAnimation];});
+        };
+        forward(menuHost);
+        pumpUntil(^{return menuClosed>0;});
+        onOpen=nil;
+        require(activeCopy && !cellLit,"an app-opened tray menu showed AppKit's cell highlight instead of Icon.active");
         [view.module orderOut:nil];
         [NSStatusBar.systemStatusBar removeStatusItem:menuItem];
         call("restore","");
