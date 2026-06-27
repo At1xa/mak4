@@ -62,6 +62,9 @@ use KDE cells for hover and input and the admitted native module action bridge.
 See [TRAY.md](TRAY.md) for the complete tray contract and validation boundaries.
 
 The status host clamps padded-slot mouse coordinates into itemContentView,
+Restoration reads WindowServer's current height into AppKit's named active and
+cached presentation-height fields before rebuilding native title windows, then
+refreshes the screen configuration. Hidden presentation state is preserved.
 updates NSApp.currentEvent and installs a placement-1 tracking monitor through
 release. This preserves custom controls that dequeue events in their own loop.
 `make test-status-tracking` checks that contract without foreground activation.
