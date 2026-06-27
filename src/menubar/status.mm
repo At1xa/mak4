@@ -16,6 +16,7 @@
 #include "panel-background.hpp"
 #include "tray-geometry.hpp"
 #include "remote-surface.hpp"
+#include "native-events.hpp"
 #ifndef MAK4_STATUS_CLASS
 #define MAK4_STATUS_CLASS MAK4StatusView
 #endif
@@ -351,6 +352,25 @@ void setSlot(MAK4_STATUS_ENTRY *entry,NSRect frame){
     entry->panelSlot=frame;
     if([entry->host isKindOfClass:MAK4_STATUS_PANEL.class])((MAK4_STATUS_PANEL *)entry->host).composedFrame=frame;
 }
+// Like the Global Menu's own titles: a press anywhere on the panel while an item's menu
+// tracks closes it at once instead of through AppKit's outside-press fade. The host
+// forwards the press, which opens the pressed item after this loop unwinds.
+bool panelPress(NSPoint point){
+    for(NSScreen *screen in NSScreen.screens)if(NSPointInRect(point,screen.frame))
+        return point.y>=NSMaxY(screen.frame)-panelHeight-2*kdePanel::floatingGap-1;
+    return false;
+}
+bool trayDown(id,NSEvent *event){
+    if(!tracking.depth || !panelMode || tracking.popups.empty())return false;
+    NSPoint point;
+    if(event.window)point=[event.window convertPointToScreen:event.locationInWindow];
+    else if(event.CGEvent){CGPoint global=CGEventGetLocation(event.CGEvent);point=NSMakePoint(global.x,NSMaxY(NSScreen.screens.firstObject.frame)-global.y);}
+    else point=NSEvent.mouseLocation;
+    if(!panelPress(point))return false;
+    nativeMenuEvents::cancelPresentation(tracking.popups.front().menu);
+    return true;
+}
+bool trayPassive(id,NSEvent *){return false;}
 // Presents the item's real menu from the rehosted button, in screen coordinates.
 bool present(MAK4_STATUS_ENTRY *entry){
     NSMenu *menu=entry->item.menu;
@@ -365,8 +385,10 @@ bool present(MAK4_STATUS_ENTRY *entry){
     if(NSMidY(bar)<NSMidY(screen))anchor.y=NSMaxY(bar)+menu.size.height-padding;
     ++presents;++tracking.depth;tracking.popups.push_back({entry,menu});
     [button highlight:YES];
+    bool hooked=tracking.depth==1 && panelMode && nativeMenuEvents::install(trayPassive,trayPassive,nullptr,nullptr,trayDown);
     @try {[menu popUpMenuPositioningItem:nil atLocation:anchor inView:nil];}
     @finally {
+        if(hooked)nativeMenuEvents::remove();
         [button highlight:NO];
         tracking.popups.pop_back();
         tracking.closed=entry;tracking.closedAt=NSProcessInfo.processInfo.systemUptime;

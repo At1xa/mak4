@@ -11,6 +11,7 @@
 #include "../src/menubar/remote-surface.hpp"
 using Call=const char *(*)(const char *,const char *);
 static unsigned actions;
+static double menuClosed; // uptime of the last tracked status menu's close
 static void (^onOpen)(NSMenu *);
 static void require(bool condition,const char *message){if(!condition)throw std::runtime_error(message);}
 @interface StatusAction : NSObject<NSMenuDelegate>{
@@ -28,7 +29,7 @@ static void require(bool condition,const char *message){if(!condition)throw std:
     [NSRunLoop.mainRunLoop addTimer:watchdog forMode:NSRunLoopCommonModes];
     if(onOpen)onOpen(menu);
 }
-- (void)menuDidClose:(NSMenu *)menu{(void)menu;[watchdog invalidate];watchdog=nil;}
+- (void)menuDidClose:(NSMenu *)menu{(void)menu;[watchdog invalidate];watchdog=nil;menuClosed=NSProcessInfo.processInfo.systemUptime;}
 @end
 @interface StatusObserver : NSObject
 @end
@@ -297,6 +298,20 @@ int main(int argc,char **argv){@autoreleasepool{
         settle();
         onOpen=nil;
         require(opens==1,"forwarded press on the open tray icon reopened its menu");
+        // A press elsewhere on the panel closes the menu at once, as the Global Menu does,
+        // instead of through AppKit's outside-press fade.
+        __block double pressed=0;opens=0;menuClosed=0;
+        onOpen=^(NSMenu *){
+            after(100,^{
+                pressed=NSProcessInfo.processInfo.systemUptime;
+                [NSApp postEvent:[NSEvent mouseEventWithType:NSEventTypeLeftMouseDown location:NSMakePoint(NSMidX(screen),NSMaxY(screen)-10) modifierFlags:0
+                    timestamp:pressed windowNumber:0 context:nil eventNumber:0 clickCount:1 pressure:1] atStart:NO];
+            });
+        };
+        forward(menuHost);
+        pumpUntil(^{return menuClosed>0;});
+        onOpen=nil;
+        require(menuClosed-pressed<.1,"a press on the panel faded the tray menu out instead of closing it");
         [view.module orderOut:nil];
         [NSStatusBar.systemStatusBar removeStatusItem:menuItem];
         call("restore","");

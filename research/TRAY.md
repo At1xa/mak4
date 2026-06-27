@@ -62,6 +62,9 @@ placement natively from the visible icon; point conversions are unchanged.
 Global monitors in a status owner do not receive presses on its own hosted
 items, as natively they are that owner's window events. The forwarded press then
 reaches the item, and Control Center switches modules through its own press path.
+While an item's menu tracks, a press anywhere on the panel closes it without
+AppKit's outside-press fade, as the Global Menu closes its titles; the forwarded
+press then opens the pressed item.
 A layout for another Space keeps the published sources, so Space switches do not
 recreate tray layers.
 
