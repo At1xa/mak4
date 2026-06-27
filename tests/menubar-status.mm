@@ -216,7 +216,10 @@ int main(int argc,char **argv){@autoreleasepool{
         NSLayoutConstraint *fixed=[view.heightAnchor constraintEqualToConstant:22];fixed.active=YES;
         [native orderFrontRegardless];
         writeConfig(directory,@{@"location":@"top",@"thickness":@48,@"integrated":@YES,@"customViews":@YES});
+        Method monitor=class_getClassMethod(NSEvent.class,@selector(addGlobalMonitorForEventsMatchingMask:handler:));
+        IMP nativeMonitor=method_getImplementation(monitor);
         require(strncmp(call("set",directory.UTF8String),"ERROR",5),"owned tray set failed");
+        require(method_getImplementation(monitor)!=nativeMonitor,"hosted item presses still reach global monitors");
         NSRect screen=NSScreen.mainScreen.frame;
         NSString *layout=[NSString stringWithFormat:@"%d %g %g 48 1",getpid(),NSMaxX(screen)-100,NSMaxY(screen)-100];
         [NSDistributedNotificationCenter.defaultCenter postNotificationName:@"org.mak4.panel.status-layout" object:layout userInfo:nil deliverImmediately:YES];
@@ -297,6 +300,7 @@ int main(int argc,char **argv){@autoreleasepool{
         [view.module orderOut:nil];
         [NSStatusBar.systemStatusBar removeStatusItem:menuItem];
         call("restore","");
+        require(method_getImplementation(monitor)==nativeMonitor,"global monitor registration not restored");
         require(view.superview==parent && native.contentView==root && fixed.active && NSEqualRects(view.frame,frame),"owned view constraints or parent did not restore exactly");
         [NSStatusBar.systemStatusBar removeStatusItem:item];
         [NSFileManager.defaultManager removeItemAtPath:directory error:nil];

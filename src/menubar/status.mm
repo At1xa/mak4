@@ -598,6 +598,48 @@ void moduleSetTopLeft(NSWindow *self,SEL selector,NSPoint point){
     if(installed && modules)point=boundModule(self,point);
     ((void(*)(id,SEL,NSPoint))next)(self,selector,point);
 }
+// Global monitors see only other processes' events. Natively a press on an owner's status
+// item is an event of its own window; hosted, the press lands in the panel host first.
+// Control Center's module monitor (0x10015c75c, mask 0x200000a, UUID 222bb887) dismisses
+// the open module on any press whose window is not the module, so a press on another of
+// its items closed the module before the forwarded press reached that item. Presses on
+// this process's hosted items stay local, as they are natively; the item handles them.
+struct {Method method=nullptr;IMP original=nullptr;bool hooked=false;} monitorHook;
+const char *const monitorEncoding="@32@0:8Q16@?24";
+bool ownsGlobalPress(NSEvent *event){
+    if(!installed || !panelMode)return false;
+    if(event.type!=NSEventTypeLeftMouseDown && event.type!=NSEventTypeRightMouseDown && event.type!=NSEventTypeOtherMouseDown)return false;
+    NSPoint point=event.window?[event.window convertPointToScreen:event.locationInWindow]:event.locationInWindow;
+    NSScreen *screen=nil;
+    for(NSScreen *candidate in NSScreen.screens)if(NSPointInRect(point,candidate.frame)){screen=candidate;break;}
+    // The panel holds the top edge; nothing below it can be an item.
+    if(!screen || point.y<NSMaxY(screen.frame)-panelHeight-2*kdePanel::floatingGap-1)return false;
+    for(MAK4_STATUS_ENTRY *entry in entries){
+        if(!entry->host.visible)continue;
+        NSRect slot=remoteSurface::placement(getpid(),entry->host.windowNumber);
+        if(NSPointInRect(point,slot)){setSlot(entry,slot);return true;}
+    }
+    return false;
+}
+id addGlobalMonitor(id self,SEL selector,NSEventMask mask,id handler){
+    IMP next=monitorHook.original;
+    void (^original)(NSEvent *)=[handler copy];
+    void (^wrapped)(NSEvent *)=nil;
+    if(original)wrapped=^(NSEvent *event){if(!ownsGlobalPress(event))original(event);};
+    return ((id(*)(id,SEL,NSEventMask,id))next)(self,selector,mask,wrapped);
+}
+void hookMonitors(){
+    if(monitorHook.hooked)return;
+    Method method=class_getClassMethod(NSEvent.class,@selector(addGlobalMonitorForEventsMatchingMask:handler:));
+    if(!method || strcmp(method_getTypeEncoding(method),monitorEncoding))return;
+    monitorHook.method=method;monitorHook.original=method_getImplementation(method);
+    method_setImplementation(method,(IMP)addGlobalMonitor);monitorHook.hooked=true;
+}
+// Monitors added meanwhile keep their wrapper; it passes every event once this build is off.
+void unhookMonitors(){
+    if(!monitorHook.hooked || method_getImplementation(monitorHook.method)!=(IMP)addGlobalMonitor)return;
+    method_setImplementation(monitorHook.method,monitorHook.original);monitorHook.hooked=false;
+}
 // Hooks only the named class, and only when its method is NSWindow's public setter with the
 // expected encoding. Never changes an object's class. Unavailable leaves native behavior.
 bool hookModules(){
@@ -1075,7 +1117,7 @@ void restore(bool keepPanelCache){
     publishedSurfaces=nil;panelMode=false;announcedWidth=-1;panelRight=-1;
     panelBackground.clear();
     entries=nil;rejected=nil;configuration=nil;skipped=0;hostCustom=false;
-    unhookModules();moduleState="off";
+    unhookModules();unhookMonitors();moduleState="off";
     if(!keepPanelCache)menuPanel::clear();
     if(objc_getAssociatedObject(NSApp,retireKey())==(id)retireBlock)
         objc_setAssociatedObject(NSApp,retireKey(),nil,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -1185,6 +1227,7 @@ extern "C" const char *mak4_menubar_status_call(const char *command,const char *
                     if(installed){announcedWidth=-1;publishedSurfaces=nil;scheduleLayout();}
                 }]];
             }
+            if(panelMode)hookMonitors();
             if(hostCustom && hookModules()){
                 moduleState="on";modules=[NSMapTable weakToWeakObjectsMapTable];
                 moduleAnchors=[NSMapTable weakToStrongObjectsMapTable];
