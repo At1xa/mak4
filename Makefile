@@ -341,6 +341,13 @@ build/preview-test: tests/preview.cpp tests/check.hpp src/preview.hpp src/iconca
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) $< $(CACHE_LIBS) -framework QuickLook -framework CoreServices -o $@
 
+build/preview-capture-test: tests/preview-capture.cpp tests/check.hpp src/preview.hpp src/iconcache.hpp
+	$(CXX) $(CXXFLAGS) $< $(CACHE_LIBS) -framework QuickLook -framework CoreServices -o $@
+.PHONY: test-preview-capture
+test-preview-capture: build/preview-capture-test
+	./build/preview-capture-test
+test: test-preview-capture
+
 # Experimental menu-title renderer: menu actions stay in their owning app.
 build/menubar-titles.dylib: src/menubar/titles.mm
 	@mkdir -p build
