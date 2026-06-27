@@ -301,7 +301,13 @@ int main(int argc,char **argv){@autoreleasepool{
         // A press elsewhere on the panel closes the menu at once, as the Global Menu does,
         // instead of through AppKit's outside-press fade.
         __block double pressed=0;opens=0;menuClosed=0;
+        __block bool activeCopy=false,boxed=true;
+        auto activeLayer=^CALayer *(void){
+            for(CALayer *layer in menuHost.contentView.layer.sublayers)if(layer.zPosition==1 && layer.contents)return layer;
+            return (CALayer *)nil;
+        };
         onOpen=^(NSMenu *){
+            activeCopy=activeLayer() && !activeLayer().hidden;boxed=menuItem.button.isHighlighted;
             after(100,^{
                 pressed=NSProcessInfo.processInfo.systemUptime;
                 [NSApp postEvent:[NSEvent mouseEventWithType:NSEventTypeLeftMouseDown location:NSMakePoint(NSMidX(screen),NSMaxY(screen)-10) modifierFlags:0
@@ -312,6 +318,8 @@ int main(int argc,char **argv){@autoreleasepool{
         pumpUntil(^{return menuClosed>0;});
         onOpen=nil;
         require(menuClosed-pressed<.1,"a press on the panel faded the tray menu out instead of closing it");
+        require(activeCopy && !boxed,"an open tray menu showed AppKit's selection box instead of Icon.active");
+        require(!activeLayer() || activeLayer().hidden,"Icon.active stayed on after the tray menu closed");
         [view.module orderOut:nil];
         [NSStatusBar.systemStatusBar removeStatusItem:menuItem];
         call("restore","");

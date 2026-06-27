@@ -17,6 +17,7 @@
 #include "tray-geometry.hpp"
 #include "remote-surface.hpp"
 #include "native-events.hpp"
+#include "../panel/icon-highlight.hpp"
 #ifndef MAK4_STATUS_CLASS
 #define MAK4_STATUS_CLASS MAK4StatusView
 #endif
@@ -40,6 +41,7 @@ static void traceStatusEvent(NSString *event) {
     [recentEvents addObject:event];
     if(recentEvents.count>24)[recentEvents removeObjectAtIndex:0];
 }
+namespace {void hostPointer(NSWindow *host,NSEvent *event);}
 @interface MAK4_STATUS_PANEL : NSPanel
 // A custom item's content view: the native window's -itemContentView (an ivar getter).
 @property(nonatomic,weak) NSView *itemContent;
@@ -47,10 +49,14 @@ static void traceStatusEvent(NSString *event) {
 @property(nonatomic,strong) id pressMonitor;
 // The item's frame in the panel host's composition; empty outside the panel.
 @property(nonatomic) NSRect composedFrame;
+// Set only while a press hands one Control Center module to another item's.
+@property(nonatomic) BOOL holdsKey;
 - (NSEvent *)retargetItemEvent:(NSEvent *)event;
 @end
 @implementation MAK4_STATUS_PANEL
 - (NSRect)constrainFrameRect:(NSRect)frame toScreen:(NSScreen *)screen {(void)screen;return frame;}
+- (BOOL)canBecomeKeyWindow {return self.holdsKey;}
+- (void)resignKeyWindow {[super resignKeyWindow];self.holdsKey=NO;}
 // Owners anchor popups to the item through this conversion: Control Center places a
 // module at CGRectInset(NSAccessibilityFrameInView(item view), -2 or -10, 0)
 // (0x10034f438, UUID 222bb887), and NSAccessibilityFrameInView is
@@ -67,8 +73,9 @@ static void traceStatusEvent(NSString *event) {
 // on the panel slot reaches the item, as anywhere on Apple's bar slot does. Command-presses stay
 // native: they start item dragging (watchDrags).
 - (void)sendEvent:(NSEvent *)event {
-    if(event.type==NSEventTypeMouseMoved || event.type==NSEventTypeMouseEntered || event.type==NSEventTypeMouseExited)
-        self.lastPointerEvent=event.timestamp;
+    if(event.type==NSEventTypeMouseMoved || event.type==NSEventTypeMouseEntered || event.type==NSEventTypeMouseExited){
+        self.lastPointerEvent=event.timestamp;hostPointer(self,event);
+    }
     if(event.type==NSEventTypeLeftMouseDown || event.type==NSEventTypeLeftMouseUp){
         traceStatusEvent([NSString stringWithFormat:@"%@/w%ld/t%.3f/x%.1f/y%.1f/c%ld/pointerMs%.1f",
             event.type==NSEventTypeLeftMouseDown?@"down":@"up",(long)self.windowNumber,event.timestamp,
@@ -179,6 +186,8 @@ static void traceStatusEvent(NSString *event) {
     NSRect native; // WindowServer frame in Cocoa coordinates, empty when not on screen
     NSRect panelSlot;
     uint32_t context; // the host's published layer context, 0 until published
+    CALayer *active;  // a native button's Icon.active copy
+    BOOL hovered,open;
 }
 @end
 @implementation MAK4_STATUS_ENTRY
@@ -352,6 +361,59 @@ void setSlot(MAK4_STATUS_ENTRY *entry,NSRect frame){
     entry->panelSlot=frame;
     if([entry->host isKindOfClass:MAK4_STATUS_PANEL.class])((MAK4_STATUS_PANEL *)entry->host).composedFrame=frame;
 }
+// StatusNotifierItem.qml binds Icon.active to the pointer; the Global Menu keeps its open
+// title active too. A native status button gets that Kirigami highlight as a copy drawn
+// above it, instead of AppKit's selection box. The app's button is left unchanged.
+void setActive(MAK4_STATUS_ENTRY *entry,bool active){
+    NSButton *button=entry->button;NSView *container=entry->container;
+    if(!button || !container)return;
+    if(!active){entry->active.hidden=YES;return;}
+    NSRect bounds=button.bounds;
+    NSBitmapImageRep *rep=[button bitmapImageRepForCachingDisplayInRect:bounds];
+    if(!rep)return;
+    [button cacheDisplayInRect:bounds toBitmapImageRep:rep];
+    size_t width=rep.pixelsWide,height=rep.pixelsHigh;
+    CGColorSpaceRef space=CGColorSpaceCreateDeviceRGB();
+    CGContextRef context=CGBitmapContextCreate(nullptr,width,height,8,width*4,space,kCGImageAlphaPremultipliedLast);
+    CGColorSpaceRelease(space);if(!context)return;
+    CGContextDrawImage(context,CGRectMake(0,0,width,height),rep.CGImage);
+    kirigamiIcon::highlight((uint8_t *)CGBitmapContextGetData(context),width*height);
+    CGImageRef image=CGBitmapContextCreateImage(context);CGContextRelease(context);
+    if(!image)return;
+    container.wantsLayer=YES;
+    if(!entry->active){entry->active=[CALayer layer];entry->active.zPosition=1;}
+    if(entry->active.superlayer!=container.layer)[container.layer addSublayer:entry->active];
+    [CATransaction begin];[CATransaction setDisableActions:YES];
+    entry->active.frame=[button convertRect:bounds toView:container];
+    entry->active.contents=(__bridge_transfer id)image;
+    entry->active.contentsScale=width/std::max(1.0,(double)NSWidth(bounds));
+    entry->active.hidden=NO;
+    [CATransaction commit];
+}
+void hostPointer(NSWindow *host,NSEvent *event){
+    for(MAK4_STATUS_ENTRY *entry in entries)if(entry->host==host && entry->button){
+        BOOL inside=NSPointInRect(event.locationInWindow,[entry->container convertRect:entry->container.bounds toView:nil]);
+        if(inside==entry->hovered)return;
+        entry->hovered=inside;
+        if(!entry->open)setActive(entry,inside);
+        return;
+    }
+}
+// Control Center's presenter (0x10036a500) dismisses the open module (0x10015cea4) before
+// it creates the pressed item's (0x10015b980). Natively both are its own windows and the
+// gap passes unseen; hosted, key focus fell back to the front app in between, and its
+// window dimmed and lit again. The pressed item's host keeps key focus across the swap;
+// the new module takes it over.
+void holdKeyForSwitch(MAK4_STATUS_ENTRY *entry){
+    if(!modules || ![entry->host isKindOfClass:MAK4_STATUS_PANEL.class])return;
+    for(NSWindow *module in modules.keyEnumerator){
+        MAK4_STATUS_ENTRY *owner=[modules objectForKey:module];
+        if(!module.visible || !module.keyWindow || owner==entry)continue;
+        MAK4_STATUS_PANEL *host=(MAK4_STATUS_PANEL *)entry->host;
+        host.holdsKey=YES;[host makeKeyWindow];host.holdsKey=NO;
+        return;
+    }
+}
 // Like the Global Menu's own titles: a press anywhere on the panel while an item's menu
 // tracks closes it at once instead of through AppKit's outside-press fade. The host
 // forwards the press, which opens the pressed item after this loop unwinds.
@@ -384,12 +446,14 @@ bool present(MAK4_STATUS_ENTRY *entry){
     NSPoint anchor=NSMakePoint(NSMinX(rect),NSMinY(bar)-padding);
     if(NSMidY(bar)<NSMidY(screen))anchor.y=NSMaxY(bar)+menu.size.height-padding;
     ++presents;++tracking.depth;tracking.popups.push_back({entry,menu});
-    [button highlight:YES];
+    entry->open=YES;setActive(entry,YES);
     bool hooked=tracking.depth==1 && panelMode && nativeMenuEvents::install(trayPassive,trayPassive,nullptr,nullptr,trayDown);
     @try {[menu popUpMenuPositioningItem:nil atLocation:anchor inView:nil];}
     @finally {
         if(hooked)nativeMenuEvents::remove();
-        [button highlight:NO];
+        entry->open=NO;
+        entry->hovered=NSPointInRect(NSEvent.mouseLocation,entry->panelSlot);
+        setActive(entry,entry->hovered);
         tracking.popups.pop_back();
         tracking.closed=entry;tracking.closedAt=NSProcessInfo.processInfo.systemUptime;
         if(tracking.depth==1){
@@ -617,6 +681,8 @@ void moduleSetTopLeft(NSWindow *self,SEL selector,NSPoint point){
     ++modulePlacements;
     traceStatusEvent([NSString stringWithFormat:@"place/w%ld/t%.3f/press%lu",(long)self.windowNumber,
         NSProcessInfo.processInfo.systemUptime,hostPresses]);
+    // The first placement after a press is that item's module, wherever it is placed.
+    if(installed && modules && pressedEntry && ![modules objectForKey:self])[modules setObject:pressedEntry forKey:self];
     if(installed && modules)point=boundModule(self,point);
     ((void(*)(id,SEL,NSPoint))next)(self,selector,point);
 }
@@ -1197,6 +1263,7 @@ extern "C" const char *mak4_menubar_status_call(const char *command,const char *
                 for(MAK4_STATUS_ENTRY *entry in entries)if(entry->host.windowNumber==[data[@"window"] integerValue]){
                     if(remoteSurface::press(data) && entry==tracking.closed && [data[@"time"] doubleValue]<=tracking.closedAt)break;
                     setSlot(entry,NSRectFromString(data[@"frame"]));
+                    if(remoteSurface::press(data))holdKeyForSwitch(entry);
                     remoteSurface::postEvent(entry->host,data);break;
                 }
             };

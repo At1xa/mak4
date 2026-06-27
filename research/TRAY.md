@@ -65,6 +65,12 @@ reaches the item, and Control Center switches modules through its own press path
 While an item's menu tracks, a press anywhere on the panel closes it without
 AppKit's outside-press fade, as the Global Menu closes its titles; the forwarded
 press then opens the pressed item.
+Control Center's presenter (0x10036a500) dismisses the open module (0x10015cea4)
+before creating the next (0x10015b980). Hosted, key focus fell back to the front
+app between them (about 50 ms, sampled through AX); the pressed item's source
+window now holds key focus across that swap. Native status buttons show the
+Kirigami Icon.active highlight while hovered or while their menu is open,
+drawn as a copy above the button, never AppKit's selection box.
 A layout for another Space keeps the published sources, so Space switches do not
 recreate tray layers.
 
