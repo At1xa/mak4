@@ -118,6 +118,13 @@ test-folder-watch: build/folder-watch-test
 	./build/folder-watch-test
 test: test-folder-watch
 
+build/folder-workers-test: tests/folder-workers.cpp tests/check.hpp src/finder/preview.cpp src/finder/watch.hpp src/preview.hpp src/dock/port.hpp src/iconcache.hpp
+	$(CXX) -arch $(ARCH) $(CXXFLAGS) -Wno-auto-var-id $< $(CACHE_LIBS) -framework Foundation -framework QuickLook -framework CoreServices -o $@
+.PHONY: test-folder-workers
+test-folder-workers: build/folder-workers-test
+	./build/folder-workers-test
+test: test-folder-workers
+
 build/window-buttons.dylib: src/buttons/runtime.cpp src/dock/port.hpp src/iconcache.hpp
 	@mkdir -p build
 	$(CXX) $(DYLIB) $< $(CACHE_LIBS) -o $@
