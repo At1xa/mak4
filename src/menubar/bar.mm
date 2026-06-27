@@ -827,6 +827,7 @@ void restore(bool keepPanelCache){
     installed=false;integrated=false;revealState={};fronts.clear();
     if(clockTimer){[clockTimer invalidate];clockTimer=nil;}
     releaseClock();
+    panelClock::dateFormats().clear();
     nativeMenuEvents::remove();
     for(id observer in observers)[NSNotificationCenter.defaultCenter removeObserver:observer];
     observing-=observers.count;observers=nil;
