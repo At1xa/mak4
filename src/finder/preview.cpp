@@ -16,6 +16,7 @@
 // Finder is launching (inject.sh finder_load); "set" and "restore" only flip it on/off.
 #include "../dock/port.hpp"
 #include "../preview.hpp"
+#include "watch.hpp"
 #include <CoreServices/CoreServices.h>
 #include <atomic>
 #include <condition_variable>
@@ -508,17 +509,7 @@ void changed(ConstFSEventStreamRef, void *, size_t n, void *paths, const FSEvent
     recheck(path);
   }
 }
-void watch() {
-  auto root = CFSTR("/");
-  auto paths = CFArrayCreate(nullptr, (const void **)&root, 1, &kCFTypeArrayCallBacks);
-  auto stream = FSEventStreamCreate(nullptr, changed, nullptr, paths, kFSEventStreamEventIdSinceNow,
-                                    0.3, kFSEventStreamCreateFlagNone);
-  CFRelease(paths);
-  if (!stream)
-    return;
-  FSEventStreamSetDispatchQueue(stream, dispatch_queue_create("org.mak4.folderpreview.watch", nullptr));
-  FSEventStreamStart(stream); // lives as long as Finder
-}
+FolderWatch folderWatch;
 
 void dropAll() {
   std::lock_guard<std::mutex> g(lock);
@@ -561,7 +552,6 @@ bool install() {
   // render in 1.6 s with one worker, 0.8 s with two, 0.5 s with four, 0.4 s with eight.
   for (int i = 0; i < 4; i++)
     std::thread(worker).detach();
-  watch();
   realInit = method_setImplementation(initMethod, (IMP)iconForURL);
   return true;
 }
@@ -578,10 +568,15 @@ void runtime::handle(const std::vector<std::string> &args, std::ostringstream &o
        "Folder preview hook is not installed in this Finder");
   auto &command = args[0];
   if (command == "set") {
-    if (!enabled.exchange(true)) reloadViews();
+    if (!enabled.load()) {
+      need(folderWatch.start(CFSTR("/"), changed), "Cannot watch folder changes");
+      enabled = true;
+      reloadViews();
+    }
     out << "PASS: Finder draws folder previews (" << stats() << ").\n";
   } else if (command == "restore") {
     enabled = false;
+    folderWatch.stop();
     dropAll();
     reloadViews();
     out << "PASS: Finder folder previews off; folders show their own icons.\n";
@@ -593,6 +588,7 @@ void runtime::handle(const std::vector<std::string> &args, std::ostringstream &o
 }
 void runtime::release() {
   enabled = false;
+  folderWatch.stop();
   if (initMethod && realInit && method_getImplementation(initMethod) == (IMP)iconForURL)
     method_setImplementation(initMethod, realInit);
   dropAll();

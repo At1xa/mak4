@@ -107,9 +107,16 @@ test-dock-label-contract: build/dock-client-probe build/dock-label-redirect.dyli
 	./build/dock-label-contract "$(CURDIR)/build/dock-client-probe" "$(CURDIR)/build/dock-label-redirect.dylib" ""
 	./build/dock-label-contract "$(CURDIR)/build/dock-client-probe" "$(CURDIR)/build/dock-label-redirect.dylib" "7 • Küçük 🐧"
 
-build/finder-preview.dylib: src/finder/preview.cpp src/preview.hpp src/dock/port.hpp src/iconcache.hpp
+build/finder-preview.dylib: src/finder/preview.cpp src/finder/watch.hpp src/preview.hpp src/dock/port.hpp src/iconcache.hpp
 	@mkdir -p build
 	$(CXX) $(DYLIB) $< $(CACHE_LIBS) -framework QuickLook -framework CoreServices -o $@
+
+build/folder-watch-test: tests/folder-watch.cpp tests/check.hpp src/finder/watch.hpp
+	$(CXX) -arch $(ARCH) $(CXXFLAGS) $< -framework CoreServices -o $@
+.PHONY: test-folder-watch
+test-folder-watch: build/folder-watch-test
+	./build/folder-watch-test
+test: test-folder-watch
 
 build/window-buttons.dylib: src/buttons/runtime.cpp src/dock/port.hpp src/iconcache.hpp
 	@mkdir -p build
