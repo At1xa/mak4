@@ -37,6 +37,7 @@ to mak4. Empty, hidden, offscreen or transparent native windows are not retireme
 | `space-windows.hpp` | Uses `SLSAddWindowsToSpaces`/`SLSRemoveWindowsFromSpaces`; maps desktops/fullscreen walls from managed Space dictionaries | General WindowServer integration to retain; it does not retire native menu packages |
 | `panel-host.mm` | Records each Space's front app using Workspace/AX/window data; owns composition, geometry, input and popup anchors | Continue with native bar outputs absent; validate unvisited/new Spaces and app/owner restarts |
 | `server-height.hpp` | Writes the admitted server display menu-height field, rebuilds display configuration and posts safe-aperture notification 127 | Preserve independent native metric publication and restoration after producer shutdown |
+| `server-outputs.hpp` | Gates `rebuild_one_menu_bar`'s output decision into its null-output branch through a remapped SkyLight code page, marks every menu Space for recreation and rebuilds them; requests `outputs-retire`, `outputs-restore`, `outputs-status` | Verify live; not part of `panel on` until reveal, fade, height and status consumers are proved without outputs |
 | `work-area.hpp` | Hooks `NSScreen.visibleFrame` in injected apps to reserve thickness | Determine whether native metric publication makes this redundant; verify uninjected and fullscreen apps before removal |
 | `status.mm` | Adopts native item views/roots; leaves native placeholders/windows; uses original status windows for native event delivery and ordering; retains `NSStatusItem` registrations | Replace the original-window/action dependency, registration, persistence/order and wake/recreation lifecycle before teardown |
 | `icons.cpp` | Installs owned `NSStatusItem.view` artwork; reads native state/controllers and invokes native module actions | Keep required state/action service adapters without requiring native registered bar slots; cover clock lifecycle as well as visible artwork |
@@ -65,13 +66,17 @@ producer-level registration and teardown evidence for retirement acceptance.
 Admitted SkyLight UUID: `995bcbdd56563d16bfa10ab357c2a13e`.
 Admitted AppKit UUID: `61f710be91323cc2883d066365fba1ad`.
 Addresses identify the analysed images, not portable callable ABIs. Existing REA
-exports and runtime admission checks support this map; shutdown is not yet probed.
+exports and runtime admission checks support this map; live shutdown is not yet verified.
 
 | Native interface | Established contract / remaining limit |
 |---|---|
 | `NSMenuBarDisplayWindow._ensureReplicantWindows`, `0x184b6b204` | Lazy title-source producer; current hook gates it and retires replicants |
 | `SLSTransactionSetMenuBars`, encoder `0x185f64c90`, decoder `0x185d5727c` | Publishes per-bar/global settings and source window IDs; source publication is distinct from the server's final output |
-| `rebuild_one_menu_bar`, `0x185cf6a30` | Creates native `Menubar` output through `WSWindowCreate`; server-owned menu Space stores its output at `+0x60` |
+| `rebuild_one_menu_bar`, `0x185cf6a30` | Creates native `Menubar` output through `WSWindowCreate`; server-owned menu Space stores its output at `+0x60`. The only other `0x1814` creator, `0x185c7b498`, is the privacy indicator |
+| Output decision, `0x185cf6b60..0x185cf6b78` | Reached when bar bounds change or Space `+0xb2` is set. Reads byte `+0x150` of the session object at `+0x20 → +0x90`, which only `session_will_destroy` (`0x185dd905c`) writes. When set: stores a null output, releases the previous one, invalidates menu capture, clears `+0xb2`, then still runs reveal and status visibility; later output uses in the function are null-checked. `server-outputs.hpp` takes this branch by replacing the byte load at `0x185cf6b6c`, without touching the session |
+| Space `+0xb2` | Recreate flag; Apple sets it when a Space's appearance changes (`0x185c5c424`) |
+| Rebuild reveal, `0x185cf76a8..` | `effective_reveal` gives the target (Space `+0x88`); the current value (`+0x80`) animates through `managed_menu_space_synchronized_set_menu_bar_reveal` (`0x185e07918`). Begin/end post `0x524`/`0x525`. Fullscreen tiled Spaces post a coordinated notification to tile connections; other Spaces rebuild on each step |
+| `rebuild_menu_bars_passing_test`, `0x185cf6614` | `(type, BOOL(^)(space))`: walks `PKGForEachManagedMenuSpace` (`0x185df9bf4`), skips collapsing Spaces (`+0x2b`), rebuilds and flushes. `CGXSetProcessListWantsToHideMenuBar` (`0x185cff7ec`) calls it with type 0 and a block returning 1 |
 | `managed_menu_space_clear_menu_data`, `0x185e03e80` | Releases the output and destroys the context at Space `+0xc8`, but also resets reveal state, other windows and animation; it is not an established selective teardown |
 | `PKGMenuBarContext::~PKGMenuBarContext`, `0x185cfdd70` | Releases fourteen object fields and leaves allocation disposal to its caller; selective teardown and restoration in WindowServer remain unverified |
 | Rebuild reveal setup, `0x185cf76a8` | The rebuild starts synchronized reveal updates and animation callbacks after the `+0xb3` return; suppressing the whole function also suppresses this setup |
@@ -115,6 +120,19 @@ at `0x185cfdd70..0x185cfde04` and clear routine at
 destructor releases fourteen fields, and that clearing menu data removes the
 output/context pointers and resets reveal to one. It does not exercise a server
 context or the release of an actual server window.
+
+`make probe-menu-gate` runs `serverOutputs::write` in its own process: it checks
+the decision bytes and routine prefixes, remaps the gate page with the changed
+word, executes `rebuild_one_menu_bar`'s guarded return from that page, restores
+it and compares the whole page with the original. It does not rebuild Spaces,
+which needs WindowServer's session.
+
+`mak4 menubar outputs-retire` applies the gate in WindowServer and rebuilds every
+menu Space; it restores production and reports an error if any output remains.
+`outputs-restore` removes the gate and rebuilds; `outputs-status` reports the
+gate and the number of outputs. A WindowServer restart starts without the gate.
+Without outputs, `native-menu-frames.hpp` receives no movement events, so
+uninjected fullscreen owners get reveal endpoints from `0x515`/`0x516` only.
 
 ## STATUS LIFECYCLE PROBE
 
