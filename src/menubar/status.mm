@@ -782,6 +782,33 @@ void unhookMonitors(){
     if(!monitorHook.hooked || method_getImplementation(monitorHook.method)!=(IMP)addGlobalMonitor)return;
     method_setImplementation(monitorHook.method,monitorHook.original);monitorHook.hooked=false;
 }
+// With Apple's bar a module takes key focus and the front window resigns key. On the panel
+// modules behave like the Global Menu's popups and leave the front window focused: the
+// module window does not become key. Control Center dismisses a module when it resigns
+// key (0x10015c714) and on outside presses (0x10015c75c); a module that is never key is
+// still dismissed by the second, and switches through its presenter (0x10036a500).
+struct {Class type=Nil;IMP original=nullptr;bool added=false,hooked=false;} moduleKeyHook;
+BOOL moduleCanBecomeKey(NSWindow *self,SEL selector){
+    if(installed && panelMode)return NO;
+    IMP next=moduleKeyHook.original ?: class_getMethodImplementation(class_getSuperclass(moduleKeyHook.type),selector);
+    return ((BOOL(*)(id,SEL))next)(self,selector);
+}
+void hookModuleKey(Class type){
+    if(moduleKeyHook.hooked || !type)return;
+    SEL selector=@selector(canBecomeKeyWindow);
+    Method own=class_getInstanceMethod(type,selector),inherited=class_getInstanceMethod(class_getSuperclass(type),selector);
+    if(!own || strcmp(method_getTypeEncoding(own),"B16@0:8"))return;
+    moduleKeyHook.type=type;
+    if(own==inherited){if(!class_addMethod(type,selector,(IMP)moduleCanBecomeKey,"B16@0:8"))return;moduleKeyHook.added=true;}
+    else moduleKeyHook.original=method_setImplementation(own,(IMP)moduleCanBecomeKey);
+    moduleKeyHook.hooked=true;
+}
+void unhookModuleKey(){
+    if(!moduleKeyHook.hooked || moduleKeyHook.added)return; // an added method stays and forwards when off
+    Method method=class_getInstanceMethod(moduleKeyHook.type,@selector(canBecomeKeyWindow));
+    if(method_getImplementation(method)!=(IMP)moduleCanBecomeKey)return;
+    method_setImplementation(method,moduleKeyHook.original);moduleKeyHook.hooked=false;
+}
 // Hooks only the named class, and only when its method is NSWindow's public setter with the
 // expected encoding. Never changes an object's class. Unavailable leaves native behavior.
 bool hookModules(){
@@ -1266,7 +1293,7 @@ void restore(bool keepPanelCache){
     publishedSurfaces=nil;panelMode=false;announcedWidth=-1;panelRight=-1;
     panelBackground.clear();
     entries=nil;rejected=nil;configuration=nil;skipped=0;hostCustom=false;
-    unhookModules();unhookMonitors();unhookBackgrounds();moduleState="off";
+    unhookModules();unhookModuleKey();unhookMonitors();unhookBackgrounds();moduleState="off";
     if(!keepPanelCache)menuPanel::clear();
     if(objc_getAssociatedObject(NSApp,retireKey())==(id)retireBlock)
         objc_setAssociatedObject(NSApp,retireKey(),nil,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -1383,6 +1410,7 @@ extern "C" const char *mak4_menubar_status_call(const char *command,const char *
             }
             if(panelMode){hookMonitors();hookBackgrounds();}
             if(hostCustom && hookModules()){
+                if(panelMode)hookModuleKey(objc_getClass(moduleClassName));
                 moduleState="on";modules=[NSMapTable weakToWeakObjectsMapTable];
                 moduleAnchors=[NSMapTable weakToStrongObjectsMapTable];
             }

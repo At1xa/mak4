@@ -69,7 +69,10 @@ Control Center's presenter (0x10036a500) dismisses the open module (0x10015cea4)
 before creating the next (0x10015b980), and the module takes key focus. With
 Apple's bar the front app's window therefore resigns key on open, becomes and
 resigns key once on a switch, and becomes key on close (recorded inside the app);
-the hosted switch matches that. 0x10036a7f0 acts on the press and closes the
+on the panel, modules behave like the Global Menu's popups instead: the module
+window does not become key, so the front window stays focused. Control Center
+still dismisses it on outside presses (0x10015c75c) and switches through its
+presenter. 0x10036a7f0 acts on the press and closes the
 module on a release 0.5 s after the stored press, so forwarded events keep their
 order when a press waits for a tracking loop. Module placement during the swap
 uses the composed frame the press delivered, without a host round trip; with
