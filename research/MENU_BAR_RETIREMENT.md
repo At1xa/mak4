@@ -38,7 +38,7 @@ to mak4. Empty, hidden, offscreen or transparent native windows are not retireme
 | `panel-host.mm` | Records each Space's front app using Workspace/AX/window data; owns composition, geometry, input and popup anchors | Continue with native bar outputs absent; validate unvisited/new Spaces and app/owner restarts |
 | `server-height.hpp` | Writes the admitted server display menu-height field, rebuilds display configuration and posts safe-aperture notification 127 | Preserve independent native metric publication and restoration after producer shutdown |
 | `server-outputs.hpp` | Gates `rebuild_one_menu_bar`'s output decision into its null-output branch through a remapped SkyLight code page, marks every menu Space for recreation and rebuilds them; requests `outputs-retire`, `outputs-restore`, `outputs-status`; installs `server-companions.hpp` with the gate | Verified live; not part of `panel on` until fullscreen companions and status windows work without outputs |
-| `server-companions.hpp` | Patches `reposition_one_menu_bar`'s null-output block to place fullscreen companions with Apple's walk and the published height | Verify live with fullscreen apps, reveal and restore |
+| `server-companions.hpp` | Patches `reposition_one_menu_bar`'s null-output block to place fullscreen companions with Apple's walk and the published height | Verified live with LibreWolf and AppKit apps; cover display/scale changes and fullscreen tiles |
 | `work-area.hpp` | Hooks `NSScreen.visibleFrame` in injected apps to reserve thickness | Determine whether native metric publication makes this redundant; verify uninjected and fullscreen apps before removal |
 | `status.mm` | Adopts native item views/roots; leaves native placeholders/windows; uses original status windows for native event delivery and ordering; retains `NSStatusItem` registrations | Replace the original-window/action dependency, registration, persistence/order and wake/recreation lifecycle before teardown |
 | `icons.cpp` | Installs owned `NSStatusItem.view` artwork; reads native state/controllers and invokes native module actions | Keep required state/action service adapters without requiring native registered bar slots; cover clock lifecycle as well as visible artwork |
@@ -140,10 +140,11 @@ Two consumers still depend on the output:
 
 - `reposition_one_menu_bar` (`0x185cf94cc`) returns at its null-output check,
   before computing travel and before `PKGManagedMenuSpaceWalkMenuBarCompanionWindows`
-  places companions. Fullscreen title bars then stay at the top edge, as if the
-  bar had no height. `outputs-retire` now installs WindowServer-side placement
-  for this path ([below](#fullscreen-companion-placement)); it has not yet been
-  verified live.
+  places companions. Without placement, fullscreen title bars stay at the top
+  edge, as if the bar had no height. `outputs-retire` installs WindowServer-side
+  placement for this path ([below](#fullscreen-companion-placement)); live,
+  fullscreen title bars of LibreWolf and AppKit apps are placed under the panel
+  and WindowServer keeps running across retire and restore.
 - System-status placement clips every status window to 0×0 at the display's
   right edge; owners also create zero-size windows. Status popups and actions
   stop. Restoring returns the windows to their slots; one zero-size, Space-less
@@ -151,8 +152,7 @@ Two consumers still depend on the output:
 
 Without outputs, `native-menu-frames.hpp` also receives no movement events, so
 uninjected fullscreen owners get reveal endpoints from `0x515`/`0x516` only.
-The gate therefore stays out of `panel on` until companion placement is verified
-live and the status lifecycle is replaced.
+The gate therefore stays out of `panel on` until the status lifecycle is replaced.
 
 ## FULLSCREEN COMPANION PLACEMENT
 
