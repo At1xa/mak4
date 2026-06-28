@@ -397,7 +397,12 @@ void hostPointer(NSWindow *host,NSEvent *event){
         BOOL inside=NSPointInRect(event.locationInWindow,[entry->container convertRect:entry->container.bounds toView:nil]);
         if(inside==entry->hovered)return;
         entry->hovered=inside;
-        if(!entry->open)setActive(entry,inside);
+        // Owned Oxygen views draw Icon.active from their tracking area; an offscreen source
+        // never contains the real pointer, so the forwarded pointer drives it.
+        if(ownTray(entry)){
+            NSView *own=getter(entry->item,"view");
+            if(inside)[own mouseEntered:event];else [own mouseExited:event];
+        }else if(!entry->open)setActive(entry,inside);
         return;
     }
 }
@@ -406,52 +411,6 @@ void hostPointer(NSWindow *host,NSEvent *event){
 // gap passes unseen; hosted, key focus fell back to the front app in between, and its
 // window dimmed and lit again. The pressed item's host keeps key focus across the swap;
 // the new module takes it over.
-// The presenter orders the old module out before the new one is on screen, so for a few
-// frames neither showed and the window behind flashed through. During a switch the old
-// module stays until the next one takes key focus (or 300 ms pass), then leaves natively.
-struct Deferred {__strong NSWindow *window;bool close;};
-std::vector<Deferred> deferredModules;
-double switchUntil=0;
-struct {Class type=Nil;IMP orderOut=nullptr,close=nullptr;bool hooked=false;} hideHook;
-IMP windowImp(SEL selector){return class_getMethodImplementation(NSWindow.class,selector);}
-void releaseModules(){
-    auto list=std::move(deferredModules);deferredModules.clear();
-    for(auto &item:list){
-        ((void(*)(id,SEL,id))(hideHook.orderOut ?: windowImp(@selector(orderOut:))))(item.window,@selector(orderOut:),nil);
-        if(item.close)((void(*)(id,SEL))(hideHook.close ?: windowImp(@selector(close))))(item.window,@selector(close));
-    }
-}
-Deferred *deferredFor(NSWindow *window){for(auto &item:deferredModules)if(item.window==window)return &item;return nullptr;}
-bool deferHide(NSWindow *window,bool close){
-    if(Deferred *known=deferredFor(window)){known->close=known->close || close;return true;}
-    if(!installed || !panelMode || !window.visible || NSProcessInfo.processInfo.systemUptime>switchUntil)return false;
-    deferredModules.push_back({window,close});
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,NSEC_PER_SEC*3/10),dispatch_get_main_queue(),^{releaseModules();});
-    return true;
-}
-void moduleOrderOut(NSWindow *self,SEL selector,id sender){
-    if(deferHide(self,false))return;
-    ((void(*)(id,SEL,id))(hideHook.orderOut ?: windowImp(selector)))(self,selector,sender);
-}
-void moduleClose(NSWindow *self,SEL selector){
-    if(deferHide(self,true))return;
-    ((void(*)(id,SEL))(hideHook.close ?: windowImp(selector)))(self,selector);
-}
-id moduleKeyObserver;
-void hookModuleHiding(Class type){
-    if(hideHook.hooked || !type)return;
-    for(SEL selector:{@selector(orderOut:),@selector(close)}){
-        Method own=class_getInstanceMethod(type,selector),inherited=class_getInstanceMethod(class_getSuperclass(type),selector);
-        IMP replacement=selector==@selector(close)?(IMP)moduleClose:(IMP)moduleOrderOut;
-        if(own==inherited)class_addMethod(type,selector,replacement,method_getTypeEncoding(own));
-        else {IMP original=method_setImplementation(own,replacement);(selector==@selector(close)?hideHook.close:hideHook.orderOut)=original;}
-    }
-    hideHook.type=type;hideHook.hooked=true;
-    moduleKeyObserver=[NSNotificationCenter.defaultCenter addObserverForName:NSWindowDidBecomeKeyNotification object:nil queue:nil usingBlock:^(NSNotification *note){
-        NSWindow *window=note.object;
-        if(!deferredModules.empty() && [window isKindOfClass:hideHook.type] && !deferredFor(window))releaseModules();
-    }];
-}
 void holdKeyForSwitch(MAK4_STATUS_ENTRY *entry){
     if(!modules || ![entry->host isKindOfClass:MAK4_STATUS_PANEL.class])return;
     for(NSWindow *module in modules.keyEnumerator){
@@ -459,7 +418,6 @@ void holdKeyForSwitch(MAK4_STATUS_ENTRY *entry){
         if(!module.visible || !module.keyWindow || owner==entry)continue;
         MAK4_STATUS_PANEL *host=(MAK4_STATUS_PANEL *)entry->host;
         host.holdsKey=YES;[host makeKeyWindow];host.holdsKey=NO;
-        hookModuleHiding(objc_getClass("ControlCenterApp.ModuleWindow"));switchUntil=NSProcessInfo.processInfo.systemUptime+.3;
         return;
     }
 }
@@ -1322,7 +1280,6 @@ void restore(bool keepPanelCache){
     publishedSurfaces=nil;panelMode=false;announcedWidth=-1;panelRight=-1;
     panelBackground.clear();
     entries=nil;rejected=nil;configuration=nil;skipped=0;hostCustom=false;
-    releaseModules();switchUntil=0;
     unhookModules();unhookMonitors();unhookBackgrounds();moduleState="off";
     if(!keepPanelCache)menuPanel::clear();
     if(objc_getAssociatedObject(NSApp,retireKey())==(id)retireBlock)

@@ -68,8 +68,10 @@ press then opens the pressed item.
 Control Center's presenter (0x10036a500) dismisses the open module (0x10015cea4)
 before creating the next (0x10015b980). Hosted, key focus fell back to the front
 app between them (about 50 ms, sampled through AX); the pressed item's source
-window now holds key focus across that swap, and the old module stays on
-screen until the new one takes key focus, so no frame shows the window behind.
+window now holds key focus across that swap.
+Hosted sources are offscreen, so AppKit tracking areas never see the real
+pointer; forwarded pointer movement sends owned Oxygen views mouseEntered: and
+mouseExited:, which drive their Icon.active hover.
 AppKit highlights a status button's cell for the whole menu tracking
 (-[NSControl mouseDown:] -> -[NSButtonCell highlight:withFrame:inView:]); hosted
 cells and legacy drawStatusBarBackgroundInRect:withHighlight: callers turn that
