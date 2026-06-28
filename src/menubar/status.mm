@@ -49,14 +49,10 @@ namespace {void hostPointer(NSWindow *host,NSEvent *event);}
 @property(nonatomic,strong) id pressMonitor;
 // The item's frame in the panel host's composition; empty outside the panel.
 @property(nonatomic) NSRect composedFrame;
-// Set only while a press hands one Control Center module to another item's.
-@property(nonatomic) BOOL holdsKey;
 - (NSEvent *)retargetItemEvent:(NSEvent *)event;
 @end
 @implementation MAK4_STATUS_PANEL
 - (NSRect)constrainFrameRect:(NSRect)frame toScreen:(NSScreen *)screen {(void)screen;return frame;}
-- (BOOL)canBecomeKeyWindow {return self.holdsKey;}
-- (void)resignKeyWindow {[super resignKeyWindow];self.holdsKey=NO;}
 // Owners anchor popups to the item through this conversion: Control Center places a
 // module at CGRectInset(NSAccessibilityFrameInView(item view), -2 or -10, 0)
 // (0x10034f438, UUID 222bb887), and NSAccessibilityFrameInView is
@@ -239,6 +235,7 @@ NSMapTable<NSWindow *,MAK4_STATUS_ENTRY *> *modules; // weak popup window -> wea
 // these lets restore undo our vertical placement without guessing a Swift ABI.
 NSMapTable<NSWindow *,NSValue *> *moduleAnchors;
 unsigned long bounded;
+unsigned long deferredEvents,deferrals;
 unsigned long sourceContexts,trayPublishes; // panel layout work, flat across Space changes
 unsigned long modulePlacements;
 const char *moduleState="off";
@@ -403,21 +400,6 @@ void hostPointer(NSWindow *host,NSEvent *event){
             NSView *own=getter(entry->item,"view");
             if(inside)[own mouseEntered:event];else [own mouseExited:event];
         }else if(!entry->open)setActive(entry,inside);
-        return;
-    }
-}
-// Control Center's presenter (0x10036a500) dismisses the open module (0x10015cea4) before
-// it creates the pressed item's (0x10015b980). Natively both are its own windows and the
-// gap passes unseen; hosted, key focus fell back to the front app in between, and its
-// window dimmed and lit again. The pressed item's host keeps key focus across the swap;
-// the new module takes it over.
-void holdKeyForSwitch(MAK4_STATUS_ENTRY *entry){
-    if(!modules || ![entry->host isKindOfClass:MAK4_STATUS_PANEL.class])return;
-    for(NSWindow *module in modules.keyEnumerator){
-        MAK4_STATUS_ENTRY *owner=[modules objectForKey:module];
-        if(!module.visible || !module.keyWindow || owner==entry)continue;
-        MAK4_STATUS_PANEL *host=(MAK4_STATUS_PANEL *)entry->host;
-        host.holdsKey=YES;[host makeKeyWindow];host.holdsKey=NO;
         return;
     }
 }
@@ -1325,7 +1307,7 @@ std::string status(){
         ", inertClocks="+std::to_string(inert)+", trayRight="+std::to_string((long long)llround(panelRight))+", panelSpace="+std::to_string(panelSpace)+
         ", skipped="+std::to_string(skipped)+", adopted="+std::to_string(autoAdopted)+", layouts="+std::to_string(layouts)+", packedGroups="+std::to_string(packedGroups)+", presses="+std::to_string(hostPresses)+", modulePlacements="+std::to_string(modulePlacements)+", recentPresses="+std::string(recentPresses?[recentPresses componentsJoinedByString:@","].UTF8String:"")+", presents="+std::to_string(presents)+
         ", unsupported="+std::to_string(unsupported)+", drags="+std::to_string(drags)+", keptClasses="+std::to_string(keptClasses)+
-        ", moduleHook="+moduleState+", bounded="+std::to_string(bounded)+", sourceContexts="+std::to_string(sourceContexts)+", trayPublishes="+std::to_string(trayPublishes)+", observers="+std::to_string(observing)+", backgrounds="+std::to_string(panelBackground.windows.count)+", opacity="+std::to_string((int)std::lround(panelBackground.panelOpacity()*100))+"%, recentEvents="+std::string(recentEvents?[recentEvents componentsJoinedByString:@","].UTF8String:"")+".\n";
+        ", moduleHook="+moduleState+", bounded="+std::to_string(bounded)+", sourceContexts="+std::to_string(sourceContexts)+", trayPublishes="+std::to_string(trayPublishes)+", deferrals="+std::to_string(deferrals)+", observers="+std::to_string(observing)+", backgrounds="+std::to_string(panelBackground.windows.count)+", opacity="+std::to_string((int)std::lround(panelBackground.panelOpacity()*100))+"%, recentEvents="+std::string(recentEvents?[recentEvents componentsJoinedByString:@","].UTF8String:"")+".\n";
 }
 }
 extern "C" const char *mak4_menubar_status_call(const char *command,const char *directory){
@@ -1342,12 +1324,16 @@ extern "C" const char *mak4_menubar_status_call(const char *command,const char *
                 for(MAK4_STATUS_ENTRY *entry in entries)if(entry->host.windowNumber==[data[@"window"] integerValue]){
                     if(remoteSurface::press(data) && entry==tracking.closed && [data[@"time"] doubleValue]<=tracking.closedAt)break;
                     setSlot(entry,NSRectFromString(data[@"frame"]));
-                    if(remoteSurface::press(data))holdKeyForSwitch(entry);
                     remoteSurface::postEvent(entry->host,data);break;
                 }
             };
-            if(remoteSurface::press(data) && remoteSurface::tracking())remoteSurface::afterTracking(deliver);
-            else deliver();
+            // Control Center decides on the press and measures the release against it
+            // (0x10036a7f0: a release 0.5 s after the stored press closes the module).
+            // Once a press waits for a tracking loop, later events wait behind it in order.
+            if(deferredEvents || (remoteSurface::press(data) && remoteSurface::tracking())){
+                ++deferredEvents;++deferrals;
+                remoteSurface::afterTracking(^{--deferredEvents;deliver();});
+            }else deliver();
             *response="PASS: event queued.\n";return;
         }
         if(!strcmp(command,"inspect")){*response=inventory();return;}
