@@ -402,6 +402,13 @@ probe-status-lifecycle:
 	pgrep -fl 'panel-items panel' || true
 	research/local/status-lifecycle/probe > research/local/status-lifecycle/result.json
 
+.PHONY: probe-status-window
+probe-status-window:
+	@mkdir -p research/local/status-window
+	$(CXX) -arch arm64e $(CXXFLAGS) -fobjc-arc research/tools/status-window-probe.mm -framework AppKit -framework ApplicationServices -o research/local/status-window/probe
+	pgrep -fl 'panel-items panel' || true
+	research/local/status-window/probe > research/local/status-window/result.json
+
 
 build/menubar-geometry: research/tools/menubar-geometry.mm
 	@mkdir -p build

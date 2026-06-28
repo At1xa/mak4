@@ -72,11 +72,13 @@ exports and runtime admission checks support this map; shutdown is not yet probe
 | `NSMenuBarDisplayWindow._ensureReplicantWindows`, `0x184b6b204` | Lazy title-source producer; current hook gates it and retires replicants |
 | `SLSTransactionSetMenuBars`, encoder `0x185f64c90`, decoder `0x185d5727c` | Publishes per-bar/global settings and source window IDs; source publication is distinct from the server's final output |
 | `rebuild_one_menu_bar`, `0x185cf6a30` | Creates native `Menubar` output through `WSWindowCreate`; server-owned menu Space stores its output at `+0x60` |
+| Rebuild reveal setup, `0x185cf76a8` | The rebuild starts synchronized reveal updates and animation callbacks after the `+0xb3` return; suppressing the whole function also suppresses this setup |
 | `managed_space_add_window`, `0x185dfc588` | Internal server-object contract; cannot be called with a client's numeric Space ID |
 | `reposition_one_menu_bar`, `0x185cf94cc` | Returns when Space `+0x60` is null; replacement ports its movement arithmetic, not ownership |
 | `update_menu_bar_alpha_on_space`, `0x185cfa954` | Returns when Space `+0x60` is null, before walking status items; status alpha updates therefore also stop on this path |
 | `PKGManagedSpaceSetFrontConnection`, `0x185e02334` | Can set Space `+0xb3` when front-connection handling defers a rebuild; explicit rebuild and divest paths clear it and request a rebuild. This byte is not a durable retirement gate |
 | Coordinated fullscreen reveal, `0x185e07918` | Builds its notification recipient list from fullscreen tile-entry connections (`0x185e0827c`) and posts to that list (`0x185d1a2c8`). A non-tile panel host cannot assume it receives these events; live delivery remains to be verified |
+| `update_menu_status_on_space`, `0x185cf9b94` | Emits visibility notifications `0x515`/`0x516`; both known calls are inside `rebuild_one_menu_bar`, after its `+0xb3` return. Suppressing rebuild through that guard also skips these calls |
 | `PKGSystemStatusBarUpdateSpaceAssignmentAndPositioning`, `0x185e9ce40` | Native status placement, cleanup and clone lifecycle remain active |
 | Transactional system-status registration, `0x185ca983c` / `0x185e9d894` | Registers native status windows and schedules rebuild; general client-window creation is not equivalent registration |
 | `NSStatusItem._uninstall`, `0x1845712f8` | Invalidates navigation, can clear autosaved state, closes the original window and removes replicants; not safe to invoke blindly as a detach operation |
@@ -113,6 +115,14 @@ WindowServer census after `_uninstall`, although no longer visible. Thus that
 call alone does not retire native production or the original window. The probe
 uses no autosave name and does not establish saved-order/settings preservation.
 A generic compatibility lifecycle and native-window teardown still need proof.
+In an own-process fixture, closing the retained window again leaves its window ID
+listed and wake reuses that ID. Clearing `_fWindow` before wake causes AppKit's
+status registration to trap, so that field cannot simply be cleared as teardown.
+`make probe-status-window` removes the own-process window from AppKit's window
+list, requests its release, constructs a new `NSStatusBarWindow`, attaches the
+retained button and wakes registration with a new window ID. The button action
+still fires, but the original window remains listed. This does not establish
+saved settings, custom-view behavior or a complete restoration contract.
 
 ## IMPLEMENTATION GATES
 
