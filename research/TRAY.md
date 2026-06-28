@@ -68,7 +68,10 @@ press then opens the pressed item.
 Control Center's presenter (0x10036a500) dismisses the open module (0x10015cea4)
 before creating the next (0x10015b980). Hosted, key focus fell back to the front
 app between them (about 50 ms, sampled through AX); the pressed item's source
-window now holds key focus across that swap.
+window now holds key focus across that swap. Module placement during the swap
+uses the composed frame the press delivered, without a host round trip; with
+Apple's bar the old module is replaced by the next between consecutive 2 ms
+samples, and the hosted switch now matches that.
 Hosted sources are offscreen, so AppKit tracking areas never see the real
 pointer; forwarded pointer movement sends owned Oxygen views mouseEntered: and
 mouseExited:, which drive their Icon.active hover.

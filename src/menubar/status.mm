@@ -445,7 +445,8 @@ bool present(MAK4_STATUS_ENTRY *entry){
     NSMenu *menu=entry->item.menu;
     NSButton *button=entry->button;NSWindow *host=entry->host;
     if(!menu || !host)return false;
-    if(panelMode)setSlot(entry,remoteSurface::placement(getpid(),host.windowNumber));
+    // A forwarded press carries the composed frame; ask the host only without one.
+    if(panelMode && NSIsEmptyRect(entry->panelSlot))setSlot(entry,remoteSurface::placement(getpid(),host.windowNumber));
     [menu update];
     NSRect rect=[host convertRectToScreen:[button convertRect:button.bounds toView:nil]];
     NSRect bar=panelMode?entry->panelSlot:host.frame,screen=(host.screen ?: NSScreen.mainScreen).frame;
@@ -706,7 +707,8 @@ NSPoint boundModule(NSWindow *window,NSPoint point){
     // belongs to the new window. A hidden window reopened by a press is new again.
     MAK4_STATUS_ENTRY *known=pressedEntry && !window.visible?nil:[modules objectForKey:window];
     MAK4_STATUS_ENTRY *remote=known ?: pressedEntry;
-    if(panelMode && remote)setSlot(remote,remoteSurface::placement(getpid(),remote->host.windowNumber));
+    // Runs inside Control Center's module switch: no host round trip when the press set the frame.
+    if(panelMode && remote && NSIsEmptyRect(remote->panelSlot))setSlot(remote,remoteSurface::placement(getpid(),remote->host.windowNumber));
     if(panelMode && remote && point.y>=NSMinY(remote->host.frame)-8 && point.y<=NSMaxY(remote->host.frame)){
         point.x+=remote->panelSlot.origin.x-remote->host.frame.origin.x;
         point.y+=remote->panelSlot.origin.y-remote->host.frame.origin.y;
@@ -770,6 +772,8 @@ bool ownsGlobalPress(NSEvent *event){
     for(NSScreen *candidate in NSScreen.screens)if(NSPointInRect(point,candidate.frame)){screen=candidate;break;}
     // The panel holds the top edge; nothing below it can be an item.
     if(!screen || point.y<NSMaxY(screen.frame)-panelHeight-2*kdePanel::floatingGap-1)return false;
+    // Frames from earlier presses first; the host only for an item not pressed yet.
+    for(MAK4_STATUS_ENTRY *entry in entries)if(entry->host.visible && NSPointInRect(point,entry->panelSlot))return true;
     for(MAK4_STATUS_ENTRY *entry in entries){
         if(!entry->host.visible)continue;
         NSRect slot=remoteSurface::placement(getpid(),entry->host.windowNumber);
