@@ -56,7 +56,7 @@ system data/action services may remain in use without retaining Apple's bar.
 | TextInputMenuAgent | One hosted entry; original system slot remains | Retire native registration; preserve input-source selection, updates and popup/input behavior |
 | SystemUIServer | Process is running; status runtime is unavailable in the live query | Inventory actual menu extras and their producer APIs; running alone does not prove bar ownership or replacement coverage |
 | Spotlight / AirPlayUIAgent | Processes are running; current audit does not establish independent bar-item coverage | Identify whether each publishes bar items directly or through another owner; replace any required item before retiring its producer |
-| Fullscreen reveal | Host and app runtimes consume native bar visibility, reveal progress and native `Menubar` movement | Replace bar-dependent reveal policy/progress with a proved WindowServer/Space contract that works after native output teardown |
+| Fullscreen reveal | Host and app runtimes consume native bar visibility, reveal progress and native `Menubar` movement | Replace bar-dependent reveal policy/progress with a proved WindowServer/Space contract that works after native output teardown; companions are placed inside WindowServer only |
 | Mission Control / Dock | Native overview notifications and Dock menu-bar alpha transactions drive the composed panel | Prove the fade source survives bar retirement or connect the whole panel to the underlying overview transaction independently |
 | Notifications | Notification services remain native; panel height is published | Verify banner placement and fullscreen behavior after bar retirement; notification widgets/actions remain excluded |
 
@@ -79,8 +79,9 @@ Exact interfaces and source locations: [native menu ownership](research/MENU_BAR
    output (see the [ownership map](research/MENU_BAR_RETIREMENT.md)).
 3. [ ] Give fullscreen reveal and overview fade an output-independent contract.
    Do not remove native `Menubar` windows while the host still watches their
-   movement for reveal progress. Fullscreen title-bar companions must be placed
-   with the published height when `reposition_one_menu_bar` has no output.
+   movement for reveal progress. Fullscreen title-bar companions are placed inside
+   WindowServer while outputs are retired; this is the only supported method
+   (see [fullscreen companion placement](research/MENU_BAR_RETIREMENT.md#fullscreen-companion-placement)).
 4. [ ] Replace status registration and recreate/wake handling. Preserve native
    item APIs as compatibility inputs, settings/order, custom views, actions,
    drag/hold semantics, accessibility and owner restart behavior. Close native

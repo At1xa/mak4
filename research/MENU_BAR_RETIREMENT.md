@@ -151,6 +151,41 @@ uninjected fullscreen owners get reveal endpoints from `0x515`/`0x516` only.
 The gate therefore stays out of `panel on` until companion placement and the
 status lifecycle are replaced.
 
+## FULLSCREEN COMPANION PLACEMENT
+
+Fullscreen title bars and toolbars are menu-bar companion windows. WindowServer
+places them in `reposition_one_menu_bar` (`0x185cf94cc`), reached from every
+menu-bar rebuild, including `managed_tiled_space_move_menu_bar` (`0x185e084f4`)
+after a coordinated fullscreen reveal step. With outputs retired the function
+returns at its null-output check, so companions are never moved.
+
+The only supported implementation places companions inside WindowServer, in the
+WindowServer runtime, while outputs are retired:
+
+- When a rebuild repositions a Space that has no output, WindowServer's own
+  companion placement runs for that Space before the native function continues
+  to its null-output return. Apple's return value and travel output stay as the
+  native null path leaves them; Spaces with an output are untouched.
+- Inputs are the native ones: `calculate_menu_bar_max_companion_height`
+  (`0x185cfc0c4`), `menu_bar_bounds_for_space` (`0x185cf8e94`, from the published
+  `Display+0xd8` height), `PKGManagedMenuSpaceGetMaximumCompanionWindowOffset`
+  (`0x185e08af4`), `PKGManagedMenuSpaceUsesStationaryMenuBar` (`0x185e08854`) and
+  the reveal passed to the function. Travel is `menuReveal::travel`, which
+  `make test-native-reveal` matches bit for bit with `0x185cf9564..0x185cf95b4`.
+- Placement is Apple's: `PKGManagedMenuSpaceWalkMenuBarCompanionWindows`
+  (`0x185e081d0`) with the companion block `0x185cfc1a8`, whose captures are mode
+  (`+0x20`, session `+0x20 → +0xe0 → +0x290 → +0x10`), bar bounds
+  (`+0x28..+0x40`), travel (`+0x48`) and Space (`+0x50`). None of these read the
+  output.
+- It is installed and removed with the output gate, admitted by SkyLight UUID
+  and instruction bytes, and validated in an own-process probe before live use.
+
+Not used: placement by app runtimes (AppKit) or by the panel host (accessibility
+or client window moves), keeping or hiding a native output, and session state.
+Those would miss apps without a runtime, add a cross-process move per reveal frame
+and lag the native frame; the WindowServer path costs one placement walk inside
+a rebuild that already runs.
+
 ## STATUS LIFECYCLE PROBE
 
 `make probe-status-lifecycle` creates and removes an item in its own prohibited-
