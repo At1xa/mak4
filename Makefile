@@ -395,6 +395,18 @@ probe-menu-null:
 	$(CXX) -arch arm64e $(CXXFLAGS) -fobjc-arc research/tools/menu-null-probe.mm -framework AppKit -o research/local/menu-null/probe
 	research/local/menu-null/probe
 
+.PHONY: probe-menu-creation
+probe-menu-creation:
+	@mkdir -p research/local/menu-creation
+	$(CXX) -arch arm64e $(CXXFLAGS) -fobjc-arc research/tools/menu-creation-probe.mm -framework AppKit -o research/local/menu-creation/probe
+	research/local/menu-creation/probe
+
+.PHONY: probe-menu-context
+probe-menu-context:
+	@mkdir -p research/local/menu-context-test
+	$(CXX) -arch arm64e $(CXXFLAGS) -fobjc-arc research/tools/menu-context-probe.mm -framework AppKit -o research/local/menu-context-test/probe
+	research/local/menu-context-test/probe
+
 .PHONY: probe-status-lifecycle
 probe-status-lifecycle:
 	@mkdir -p research/local/status-lifecycle
