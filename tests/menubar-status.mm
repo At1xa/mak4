@@ -341,7 +341,11 @@ int main(int argc,char **argv){@autoreleasepool{
             activeCopy=activeLayer() && !activeLayer().hidden;cellLit=((NSCell *)menuItem.button.cell).isHighlighted;
             after(100,^{[open cancelTrackingWithoutAnimation];});
         };
+        // A whole click: the cell tracks the press until its release.
         forward(menuHost);
+        NSString *release=remoteSurface::encode(@{@"window":@(menuHost.windowNumber),@"type":@(NSEventTypeLeftMouseUp),@"x":@15,@"y":@24,
+            @"time":@(NSProcessInfo.processInfo.systemUptime),@"frame":NSStringFromRect(slot)});
+        call("remote-event",release.UTF8String);
         pumpUntil(^{return menuClosed>0;});
         onOpen=nil;
         require(activeCopy && !cellLit,"an app-opened tray menu showed AppKit's cell highlight instead of Icon.active");
