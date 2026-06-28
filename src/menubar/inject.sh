@@ -75,6 +75,13 @@ run() { # DYLIB COMMAND: reports PASS/ERROR in $report
   [[ -f $report ]] || { echo 'ERROR: the runtime did not report; see the LLDB log.' >"$report"; return 1; }
   ! grep -q '^ERROR:' "$report"
 }
+# The height override belongs to the image that applied it, so the last "height"
+# request is recorded for this WindowServer and applied again by a replacement.
+heights="$DEST/height" held=
+if [[ -f $heights ]]; then read -r pid held <"$heights" || true; [[ $pid == "$ws" ]] || held=; fi
+record() { # after a successful COMMAND
+  case $1 in "height "*) printf "%s %s\n" "$ws" "$1" >"$heights" ;; height-restore) rm -f "$heights" ;; esac
+}
 # "height N" and outputs-* also need the current runtime: older images lack them.
 if [[ $cmd == set || $cmd == set-over || ( ( $cmd == toggle || $cmd == "height "* || $cmd == outputs-* ) && $loaded != "$new" ) ]]; then
   [[ $cmd == toggle ]] && cmd=set
@@ -84,9 +91,13 @@ if [[ $cmd == set || $cmd == set-over || ( ( $cmd == toggle || $cmd == "height "
   fi
   # A rebuilt runtime is a new image; the old one gives the menu bar back first
   # (it may already be off, which is fine).
-  if [[ -n $loaded && $loaded != "$new" ]]; then run "$loaded" restore || true; run "$loaded" height-restore || true; fi
+  if [[ -n $loaded && $loaded != "$new" ]]; then
+    run "$loaded" restore || true; run "$loaded" height-restore || true
+    if [[ -n $held && $cmd != "height "* ]] && run "$new" "$held"; then loaded=$new; fi
+  fi
   status=0; run "$new" "$cmd" || status=$?
   if [[ $status == 0 ]]; then
+    record "$cmd"
     printf '%s %s\n' "$ws" "$new" >"$DEST/loaded.tmp"
     mv -f "$DEST/loaded.tmp" "$DEST/loaded"
   fi
@@ -101,5 +112,5 @@ elif [[ -z $loaded ]]; then
   echo 'ERROR: the Oxygen menu bar runtime is not loaded in this WindowServer.' >"$report"
   exit 1
 else
-  run "$loaded" "$cmd"
+  run "$loaded" "$cmd" && record "$cmd"
 fi

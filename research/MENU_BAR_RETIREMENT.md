@@ -37,7 +37,7 @@ to mak4. Empty, hidden, offscreen or transparent native windows are not retireme
 | `space-windows.hpp` | Uses `SLSAddWindowsToSpaces`/`SLSRemoveWindowsFromSpaces`; maps desktops/fullscreen walls from managed Space dictionaries | General WindowServer integration to retain; it does not retire native menu packages |
 | `panel-host.mm` | Records each Space's front app using Workspace/AX/window data; owns composition, geometry, input and popup anchors | Continue with native bar outputs absent; validate unvisited/new Spaces and app/owner restarts |
 | `server-height.hpp` | Writes the admitted server display menu-height field, rebuilds display configuration and posts safe-aperture notification 127 | Preserve independent native metric publication and restoration after producer shutdown |
-| `server-outputs.hpp` | Gates `rebuild_one_menu_bar`'s output decision into its null-output branch through a remapped SkyLight code page, marks every menu Space for recreation and rebuilds them; requests `outputs-retire`, `outputs-restore`, `outputs-status` | Verify live; not part of `panel on` until reveal, fade, height and status consumers are proved without outputs |
+| `server-outputs.hpp` | Gates `rebuild_one_menu_bar`'s output decision into its null-output branch through a remapped SkyLight code page, marks every menu Space for recreation and rebuilds them; requests `outputs-retire`, `outputs-restore`, `outputs-status` | Verified live; not part of `panel on` until fullscreen companions and status windows work without outputs |
 | `work-area.hpp` | Hooks `NSScreen.visibleFrame` in injected apps to reserve thickness | Determine whether native metric publication makes this redundant; verify uninjected and fullscreen apps before removal |
 | `status.mm` | Adopts native item views/roots; leaves native placeholders/windows; uses original status windows for native event delivery and ordering; retains `NSStatusItem` registrations | Replace the original-window/action dependency, registration, persistence/order and wake/recreation lifecycle before teardown |
 | `icons.cpp` | Installs owned `NSStatusItem.view` artwork; reads native state/controllers and invokes native module actions | Keep required state/action service adapters without requiring native registered bar slots; cover clock lifecycle as well as visible artwork |
@@ -131,8 +131,25 @@ which needs WindowServer's session.
 menu Space; it restores production and reports an error if any output remains.
 `outputs-restore` removes the gate and rebuilds; `outputs-status` reports the
 gate and the number of outputs. A WindowServer restart starts without the gate.
-Without outputs, `native-menu-frames.hpp` receives no movement events, so
+
+Live result with the installed panel: WindowServer keeps running, no `Menubar`
+window is recreated across desktop, fullscreen and Mission Control changes, and
+the published 48 pt height, window placement, global menu and tasks continue.
+Two consumers still depend on the output:
+
+- `reposition_one_menu_bar` (`0x185cf94cc`) returns at its null-output check,
+  before computing travel and before `PKGManagedMenuSpaceWalkMenuBarCompanionWindows`
+  places companions. Fullscreen title bars then stay at the top edge, as if the
+  bar had no height.
+- System-status placement clips every status window to 0×0 at the display's
+  right edge; owners also create zero-size windows. Status popups and actions
+  stop. Restoring returns the windows to their slots; one zero-size, Space-less
+  ControlCenter window may remain.
+
+Without outputs, `native-menu-frames.hpp` also receives no movement events, so
 uninjected fullscreen owners get reveal endpoints from `0x515`/`0x516` only.
+The gate therefore stays out of `panel on` until companion placement and the
+status lifecycle are replaced.
 
 ## STATUS LIFECYCLE PROBE
 
