@@ -158,10 +158,22 @@ Two consumers still depend on the output:
 
 Without outputs, `native-menu-frames.hpp` also receives no movement events, so
 uninjected fullscreen owners get reveal endpoints from `0x515`/`0x516` only. The
-`outputs-trace` result above shows WindowServer's own per-Space reveal animation
-is also not driven, so companions, placed correctly, never reveal.
-The gate therefore stays out of `panel on` until fullscreen reveal is driven
-without an output and the status lifecycle is replaced.
+`outputs-trace` result above shows no reveal begins at all: every fullscreen
+Space keeps `+0x80` (current), `+0x88` and the coordinated flags `+0x134`/`+0x135`
+at 0 through a pointer-at-top gesture. WindowServer's menu-bar cursor tracking is
+not armed without an output: the tracking handler (`0x185d1d9d4`) arms the hit
+region through `update_menubar_tracking_display_rect` (`0x185d1e280`) and ends it
+through `PKGMenuBarTrackingDidEndOnDisplay` (`0x185d008f4` →
+`update_menu_bar_visibility_override` `0x185d0066c`); the begin path sets the
+reveal and posts `0x515`. With no output it never arms, so
+`managed_tiled_space_move_menu_bar` (`0x185e084f4`, which writes `+0x80` and
+rebuilds type 2) never runs. The same dead trigger stops the panel host's own
+reveal: its fractional progress reads native menu-frame movement and its begin/end
+read `0x515`/`0x516`, both downstream of a reveal that never begins. Companion
+placement is correct and fed reveal 0, so it parks the bar hidden.
+The gate therefore stays out of `panel on` until the reveal trigger is armed
+without an output (so the native animation runs, which it already does once begun)
+and the status lifecycle is replaced.
 
 ## FULLSCREEN COMPANION PLACEMENT
 

@@ -72,9 +72,12 @@ inline void walkCompanions(void *space,double reveal){
  if(chain)literal.mode=*reinterpret_cast<uint64_t *>(chain+0x10);
  ++placements;
  if(trace.size()<traceLimit){
-  int type=*reinterpret_cast<int *>(static_cast<uint8_t *>(space)+8);
-  char b[256];snprintf(b,sizeof b,"space=%p type=%d reveal=%.3f bar=%s compH=%.1f off=%.1f stat=%d mode=%llu travel=%.1f",
-   space,type,reveal,rect(bar).c_str(),height,double(offset),stationary,(unsigned long long)literal.mode,literal.travel);
+  auto s=static_cast<uint8_t *>(space);int type=*reinterpret_cast<int *>(s+8);
+  // Reveal fields: cur=current (+0x80), tgt=candidate target (+0x88), the two
+  // coordinated-reveal flag bytes (+0x134/+0x135) and the deferred target (+0x138).
+  double cur=*reinterpret_cast<double *>(s+0x80),tgt=*reinterpret_cast<double *>(s+0x88),defer=*reinterpret_cast<double *>(s+0x138);
+  char b[320];snprintf(b,sizeof b,"space=%p type=%d reveal=%.3f cur=%.3f tgt=%.3f f134=%d f135=%d defer=%.3f bar=%s compH=%.1f travel=%.1f",
+   space,type,reveal,cur,tgt,int(s[0x134]),int(s[0x135]),defer,rect(bar).c_str(),height,literal.travel);
   traceln(b);
  }
  Literal *captured=&literal;auto invoke=n.invoke;auto windowBounds=n.windowBounds;

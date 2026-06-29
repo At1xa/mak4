@@ -81,9 +81,12 @@ Exact interfaces and source locations: [native menu ownership](research/MENU_BAR
    Do not remove native `Menubar` windows while the host still watches their
    movement for reveal progress. Fullscreen title-bar companions are placed inside
    WindowServer while outputs are retired (`server-companions.hpp`, installed by
-   `outputs-retire`); `outputs-trace` confirms the placement geometry live, but
-   the reveal it receives stays 0 without an output, so this step must also drive
-   the per-Space reveal animation. This is the only supported placement method
+   `outputs-retire`); `outputs-trace` confirms the placement geometry live. But no
+   reveal begins without an output: WindowServer's menu-bar cursor tracking is not
+   armed, so pointer-at-top sets no reveal and the native animation never runs. The
+   same dead trigger stops the panel host's own reveal. This step must arm the reveal
+   trigger (or drive reveal from the host) so the companions and the panel bar reveal
+   together. Companion placement is the only supported placement method
    (see [fullscreen companion placement](research/MENU_BAR_RETIREMENT.md#fullscreen-companion-placement)).
 4. [ ] Replace status registration and recreate/wake handling. Preserve native
    item APIs as compatibility inputs, settings/order, custom views, actions,
