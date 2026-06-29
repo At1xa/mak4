@@ -53,6 +53,7 @@ inline Native native;
 struct Resume {const CGRect *rect;uintptr_t epilogue;};
 inline Resume resume{};
 inline void (*place)(void *space,double reveal);
+inline unsigned entries=0,nullSpaces=0,placements=0,moves=0; // since install, for outputs-status
 
 inline void walkCompanions(void *space,double reveal){
  auto &n=native;
@@ -64,7 +65,7 @@ inline void walkCompanions(void *space,double reveal){
  for(size_t offset:{size_t(0x20),size_t(0xe0),size_t(0x290)})if(chain)chain=*reinterpret_cast<uint8_t **>(chain+offset);
  if(chain)literal.mode=*reinterpret_cast<uint64_t *>(chain+0x10);
  Literal *captured=&literal;auto invoke=n.invoke;
- n.walk(space,^(void *menuSpace,void *window){invoke(captured,menuSpace,window);});
+ ++placements;n.walk(space,^(void *menuSpace,void *window){++moves;invoke(captured,menuSpace,window);});
 }
 
 inline uint32_t *at(uint64_t address){return reinterpret_cast<uint32_t *>(address+serverHeight::slide());}
@@ -83,6 +84,7 @@ inline uint32_t *site(){
 }
 
 extern "C" __attribute__((used,visibility("hidden"))) serverCompanions::Resume mak4_companion_place(void *space,double reveal) noexcept {
+ ++serverCompanions::entries;if(!space)++serverCompanions::nullSpaces;
  if(space&&serverCompanions::place)serverCompanions::place(space,reveal);
  return serverCompanions::resume;
 }
@@ -110,6 +112,7 @@ inline void install(void (*patch)(uint32_t *,const uint32_t *,size_t)){
  n.walk=(void (*)(void *,void (^)(void *,void *)))resolve(walk);n.invoke=(void (*)(Literal *,void *,void *))resolve(invoke);
  resume={*reinterpret_cast<const CGRect **>(nullRect+serverHeight::slide()),uintptr_t(epilogue+serverHeight::slide())};
  if(!place)place=walkCompanions;
+ if(!installed())entries=nullSpaces=placements=moves=0;
  auto stub=uint64_t(ptrauth_strip((void *)&mak4_companion_stub,ptrauth_key_function_pointer));
  uint32_t words[4]={jump[0],jump[1],uint32_t(stub),uint32_t(stub>>32)};
  patch(block,words,4);

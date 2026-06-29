@@ -82,7 +82,7 @@ inline void rebuild(){
  passing(0,^bool(void *){return true;});
 }
 inline void report(std::ostream &out){
- out<<"PASS: native menu-bar outputs "<<(gated()?"retired":"produced")<<"; "<<outputs()<<" output(s) on menu Spaces; companions placed by "<<(serverCompanions::installed()?"mak4":"Apple")<<".\n";
+ out<<"PASS: native menu-bar outputs "<<(gated()?"retired":"produced")<<"; "<<outputs()<<" output(s) on menu Spaces; companions placed by "<<(serverCompanions::installed()?"mak4 ("+std::to_string(serverCompanions::entries)+" entries, "+std::to_string(serverCompanions::nullSpaces)+" without a Space, "+std::to_string(serverCompanions::placements)+" placements, "+std::to_string(serverCompanions::moves)+" windows)":"Apple")<<".\n";
 }
 // Companion placement is installed before any Space loses its output and removed
 // after every output is back.
