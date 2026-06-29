@@ -57,7 +57,7 @@ inline void (*place)(void *space,double reveal);
 inline unsigned entries=0,nullSpaces=0,placements=0,moves=0; // since install, for outputs-status
 // Bounded trace for outputs-trace: one line per placement and per moved window.
 inline std::vector<std::string> trace;
-constexpr size_t traceLimit=200;
+constexpr size_t traceLimit=1024;
 inline void traceln(std::string line){if(trace.size()<traceLimit)trace.push_back(std::move(line));}
 inline std::string rect(CGRect r){char b[96];snprintf(b,sizeof b,"{%.0f,%.0f,%.0f,%.0f}",r.origin.x,r.origin.y,r.size.width,r.size.height);return b;}
 
