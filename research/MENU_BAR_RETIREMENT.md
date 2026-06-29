@@ -38,7 +38,7 @@ to mak4. Empty, hidden, offscreen or transparent native windows are not retireme
 | `panel-host.mm` | Records each Space's front app using Workspace/AX/window data; owns composition, geometry, input and popup anchors | Continue with native bar outputs absent; validate unvisited/new Spaces and app/owner restarts |
 | `server-height.hpp` | Writes the admitted server display menu-height field, rebuilds display configuration and posts safe-aperture notification 127 | Preserve independent native metric publication and restoration after producer shutdown |
 | `server-outputs.hpp` | Gates `rebuild_one_menu_bar`'s output decision into its null-output branch through a remapped SkyLight code page, marks every menu Space for recreation and rebuilds them; requests `outputs-retire`, `outputs-restore`, `outputs-status`; installs `server-companions.hpp` with the gate | Verified live; not part of `panel on` until fullscreen companions and status windows work without outputs |
-| `server-companions.hpp` | Patches `reposition_one_menu_bar`'s null-output block to place fullscreen companions with Apple's walk and the published height | Verified live with LibreWolf and AppKit apps; cover display/scale changes and fullscreen tiles |
+| `server-companions.hpp` | Patches `reposition_one_menu_bar`'s null-output block to place fullscreen companions with Apple's walk and the published height | Runs live (`outputs-status` counts); confirm positions in newly fullscreened apps, display/scale changes and tiles |
 | `work-area.hpp` | Hooks `NSScreen.visibleFrame` in injected apps to reserve thickness | Determine whether native metric publication makes this redundant; verify uninjected and fullscreen apps before removal |
 | `status.mm` | Adopts native item views/roots; leaves native placeholders/windows; uses original status windows for native event delivery and ordering; retains `NSStatusItem` registrations | Replace the original-window/action dependency, registration, persistence/order and wake/recreation lifecycle before teardown |
 | `icons.cpp` | Installs owned `NSStatusItem.view` artwork; reads native state/controllers and invokes native module actions | Keep required state/action service adapters without requiring native registered bar slots; cover clock lifecycle as well as visible artwork |
@@ -131,7 +131,8 @@ which needs WindowServer's session.
 `mak4 menubar outputs-retire` applies the gate in WindowServer and rebuilds every
 menu Space; it restores production and reports an error if any output remains.
 `outputs-restore` removes the gate and rebuilds; `outputs-status` reports the
-gate and the number of outputs. A WindowServer restart starts without the gate.
+gate, the number of outputs and, while placement is installed, its stub entries,
+placements and moved companion windows. A WindowServer restart starts without the gate.
 
 Live result with the installed panel: WindowServer keeps running, no `Menubar`
 window is recreated across desktop, fullscreen and Mission Control changes, and
@@ -142,9 +143,10 @@ Two consumers still depend on the output:
   before computing travel and before `PKGManagedMenuSpaceWalkMenuBarCompanionWindows`
   places companions. Without placement, fullscreen title bars stay at the top
   edge, as if the bar had no height. `outputs-retire` installs WindowServer-side
-  placement for this path ([below](#fullscreen-companion-placement)); live,
-  fullscreen title bars of LibreWolf and AppKit apps are placed under the panel
-  and WindowServer keeps running across retire and restore.
+  placement for this path ([below](#fullscreen-companion-placement)); live, every
+  rebuild of an output-less Space reaches it and moves companion windows, and
+  WindowServer keeps running across retire and restore. Positions in apps that
+  enter fullscreen while outputs are retired are not yet confirmed.
 - System-status placement clips every status window to 0×0 at the display's
   right edge; owners also create zero-size windows. Status popups and actions
   stop. Restoring returns the windows to their slots; one zero-size, Space-less
