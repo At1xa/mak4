@@ -93,4 +93,10 @@ inline void retire(std::ostream &out){
 }
 // Without the gate the outputs are already Apple's; a rebuild would only recreate them.
 inline void restore(std::ostream &out){if(gated()){write(sessionByte);rebuild();}serverCompanions::remove(patch);report(out);}
+// Per-placement companion trace since install: inputs and each window's move.
+inline void trace(std::ostream &out){
+ report(out);
+ for(auto &line:serverCompanions::trace)out<<line<<"\n";
+ if(serverCompanions::trace.size()>=serverCompanions::traceLimit)out<<"(trace truncated at "<<serverCompanions::traceLimit<<" lines)\n";
+}
 }
