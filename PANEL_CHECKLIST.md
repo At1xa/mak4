@@ -102,6 +102,107 @@ Exact interfaces and source locations: [native menu ownership](research/MENU_BAR
    under one second, with password-entry time reported separately. Cached layout
    timing is not complete animation or interaction timing.
 
+## PERL AND PYTHON REPLACEMENT
+
+This is a planned dependency cleanup, not implemented behavior. Keep native
+menu-bar retirement as the primary workstream. Use focused C/C++ changes; no
+LuaJIT runtime is needed for these operations. Retain Bash for build wrappers
+where it only invokes existing native tools.
+
+### Scope
+
+Replace direct Perl calls in `mak4` and `scripts/agents.sh`, and implicit Perl
+through `shasum` in `Makefile`, `mak4`, `scripts/install.sh`, `scripts/backup.sh`,
+`src/menubar/inject.sh` and `tests/reveal-native.sh`.
+
+Replace these six Python entry points outside REA:
+
+| Entry point | Replacement boundary |
+| --- | --- |
+| `research/tools/admin-pass` | Native expiring privilege broker/client; installation and `MAK4_ADMIN_PASS` integration |
+| `research/tools/wifi-scale` | Make target plus small Bash launcher for the existing `.mm` probe |
+| `research/tools/controlcenter-probe` | Build/sign its native library and client through make; preserve CLI and content-addressed dylib identity |
+| `research/tools/controlcenter-check` | Objective-C++ geometry/action/restoration fixture using native JSON handling |
+| `research/tools/custom-status-probe` | Native or Bash build launcher preserving the scoped Swift module-map overlay; no Python orchestration |
+| `research/tools/kawase-sigma` | C++ numeric tool replacing Python and NumPy |
+
+Leave REA itself, its packages and its integration tools unchanged:
+`research/tools/rea`, `rea-session`, `rea-swiftc`, `rea-control-center` and
+`reverse`. Merely living under `research/tools` does not make a tool part of REA;
+the six above perform independent work. This scope removes Python launchers,
+not the disposable SwiftUI fixture used by `custom-status-probe`.
+
+### Ordered changes and acceptance
+
+1. [ ] **Native clocks and timeouts.** Extend existing native command-support
+   tooling (consider `src/stat.c`) rather than introducing separate interpreters.
+   Supply monotonic integer timestamps to Bash and use shell integer subtraction
+   instead of Perl floating-point arithmetic in `now()` and `pmark()`. Keep
+   password-entry timing separate and retain timing labels/units. A small clock
+   subcommand is an intermediate step: it removes Perl but still spawns a process;
+   do not claim it eliminates subprocess overhead. Replace the agent alarm with
+   native child supervision, preserving working directory, redirected logs and
+   exit status. Define timeout status and cancellation explicitly; account for
+   descendants so a timed-out turn cannot keep changing the checkout. Check normal
+   exit, signal exit, interrupted waits, timeout and child cleanup with disposable
+   processes, and compare timing behavior before/after.
+2. [ ] **Native hashing.** Reuse native digest APIs and remove every non-REA
+   `shasum` invocation. Support SHA-256 and the existing default SHA-1 used for
+   backup ref identity; do not accidentally change that to SHA-256 while removing
+   Perl. Preserve stdin hashing, ordered multi-file manifests, filename handling,
+   locale-independent output, truncated content IDs and missing-file errors.
+   Make-generated status class names hash manifest text and then hash it again;
+   preserve this identity contract or deliberately update all consumers together.
+   Build the hash tool before any target whose recipe needs it; include installed
+   use paths and bootstrap builds. Verify known vectors and actual manifests,
+   including spaces in filenames, plus backup ref reuse and native-library IDs.
+3. [ ] **Native admin session.** Compare `admin-pass` with `src/root.c` before
+   sharing implementation: they have different executable allowlists, protocols,
+   lifetimes and stdio handling. Prefer shared bounded socket/process primitives
+   with a separate explicit session mode over broadening normal root permissions.
+   Preserve start/run/status/stop, UID peer checks, executable restrictions,
+   request limits, one-hour/idle expiry, child timeout, output and return codes,
+   state/socket cleanup and cancellation without automatic password retries.
+   Update `src/cli.sh` and installation together. Verify protocol rejection,
+   disconnects and timeout paths in an unprivileged own-process fixture first;
+   privileged integration must use disposable commands and restore its state.
+4. [ ] **Native probe build paths.** Move `wifi-scale` and `controlcenter-probe`
+   builds into make and replace their Python launchers with Bash or a shared native
+   launcher. Preserve source/header/compiler/flag invalidation and signing;
+   content-hashed probe dylibs must remain distinct across live loads. For
+   `custom-status-probe`, generate the Swift VFS overlay through a scoped native
+   helper if required, without modifying SDK module maps. Preserve its JSON output
+   argument and cache invalidation. Check paths with spaces, incremental rebuilds,
+   compiler failures and invalid arguments before running native probes.
+5. [ ] **Native Control Center check.** Port the orchestration and assertions in
+   `controlcenter-check` into an Objective-C++ opt-in fixture, reusing existing
+   probe clients and Foundation JSON parsing. Preserve explicit PID/module input,
+   no-popup behavior, geometry tolerances, native/host root identity checks and
+   restoration on every failure path. Source contains old independent-preview
+   assumptions: reconcile with current tray ownership before asserting coverage.
+   Keep it outside default tests; use the installed runtime and check the panel
+   before live changes. Do not toggle user settings or treat synthetic input as
+   proof of physical interaction behavior.
+6. [ ] **Native blur calculator.** Port `kawase-sigma` to C++ double-precision
+   arrays with its existing bilinear sampling, edge clamping, level sizes,
+   strength-table generation, normalization and second-moment calculation.
+   Preserve the implemented arithmetic; do not silently correct edge behavior
+   during the language port. Compare all 15 strengths against a captured numeric
+   reference with explicit tolerances. This removes the independent NumPy need;
+   no image rendering/comparison is needed.
+7. [ ] **Final dependency audit.** Search tracked executable sources, build rules
+   and launchers for Perl/Python shebangs, direct and generated invocations,
+   `shasum` and NumPy imports. Allow only the named REA exclusions; inspect false
+   matches such as Objective-C `superlayer`. Verify installed helper paths as well
+   as checkout paths. Update dependency/candidate documentation and retire obsolete
+   entry points only after their callers use the replacements. Do not claim removal
+   of Python/Perl internal to external agent clients or excluded REA packages.
+
+For each runtime change, run `make test AUTO_INSTALL=0`, appropriate focused
+checks, `make install`, then make a focused commit. Before live changes run
+`pgrep -fl 'panel-items panel'`, preserve windows/settings and restore test state.
+Documentation-only planning requires link/content validation, not runtime tests.
+
 ## SCOPE AND CONSTRAINTS
 
 - Keep WindowServer and the system's non-bar services running. Native Dock service

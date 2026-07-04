@@ -31,9 +31,6 @@ Native menu-bar retirement remains the priority.
 | Unix text/file/process utilities | `awk`, `sed`, `grep`, `sort`, `cut`, `tr`, `head`, `tail`, `wc`, `find`, `xargs`, `cat`, `cp`, `mv`, `rm`, `ln`, `mkdir`, `rmdir`, `chmod`, `mktemp`, `touch`, `ls`, `du`, `date`, `sleep`, `dirname`, `basename`, `uname`, `ps`, `pgrep`, `kill`; scripts use host implementations | Review current usage |
 | Codex CLI and Claude CLI | Optional unattended [agent script](../scripts/agents.sh), with external accounts/services | Review current usage |
 
-Python research wrappers are retained with REA; the installed admin helper is
-listed separately because it is not solely a research dependency. Codex and
-Claude are optional automation tools, separate from the REA backend.
 See [preview.hpp](../src/preview.hpp), [iconcache.hpp](../src/iconcache.hpp),
 [mak4](../mak4), [installer](../scripts/install.sh), and
 [backup script](../scripts/backup.sh).
@@ -115,10 +112,32 @@ specific library-size, compatibility or deployment problem is demonstrated.
 
 ### FFmpeg executable
 
-**Current reason:** [preview.hpp](../src/preview.hpp) uses FFmpeg after native
-preview paths fail, to extract a representative video frame or attached artwork.
-The child returns PNG data to the existing native image decoder. This extends
-format coverage without embedding media decoder lifecycle in the host.
+**Current reason:** FFmpeg supplies pictures for the Finder folder-preview
+feature. For example, a folder containing movies can show miniature frames from
+those movies on its folder icon. FFmpeg is not involved in panel rendering,
+menu-bar replacement, tray icons, animation, screen recording or video playback.
+
+[preview.hpp](../src/preview.hpp) first checks its thumbnail cache. For an uncached
+video, it asks macOS Quick Look for a thumbnail. Only if that fails and the file
+is recognized as video does it run FFmpeg. It extracts one frame, scales it to the
+thumbnail bounds and returns PNG bytes. When available, ffprobe supplies duration
+so extraction starts about 20% into the video instead of at an opening black frame;
+the FFmpeg thumbnail filter selects a representative frame from a small batch.
+
+There is a second use for audio folder previews: display embedded album artwork,
+not a generated waveform. A native FLAC parser and AVFoundation handle their
+respective paths first. Other audio types reaching the fallback use FFmpeg to
+extract the first video/image stream. The source mentions Matroska/WebM video
+and Ogg/Opus/WMA audio as examples; actual success depends on the file, installed
+decoders and native preview providers, not just its extension.
+
+FFmpeg is optional: the code searches existing Homebrew/local executable paths
+and returns no thumbnail if it is absent. The folder composer can use other
+previewable files or ordinary file icons. Removing FFmpeg therefore reduces
+folder-preview coverage when native extraction fails; it does not break the
+panel. Cached thumbnails can mask this difference, so compare uncached inputs
+when deciding whether the fallback is useful. Missing-thumbnail results are also
+cached, which must be accounted for when rechecking coverage.
 
 **C/C++:** Linking the relevant FFmpeg libraries could replace spawning the tool,
 but retains FFmpeg and adds explicit demuxing, decoding, seek, conversion and
@@ -311,25 +330,9 @@ flashcards and presentation/web frameworks are outside this consideration.
 | [Lopsub, via maan](https://people.tuebingen.mpg.de/maan/lopsub/) | Generate C option parsing and roff documentation from one specification. Candidate for growing native CLIs; needs linked library and macOS validation. |
 | [DSS, via maan](https://people.tuebingen.mpg.de/maan/dss/) | Snapshot/retention reference using rsync link-dest. Does not establish parity with Git bundles, immutable directories or optional research snapshots. |
 
-## SUCKLESS SKILL CANDIDATES
-
-The installed suckless skill catalogs these additional relevant libraries and
-documentation tools. They are not currently mak4 dependencies.
-
-| Repository / project | Possible use and admission limit |
-| --- | --- |
-| [libgrapheme](https://git.suckless.org/libgrapheme/) | Unicode segmentation/case handling for C text code. Skill records failed line-break conformance tests on macOS arm64 for 3.0.0 and rejects installation; do not treat as admitted. |
-| [libdither](https://github.com/robertkist/libdither) | Image dithering if an explicit asset requirement needs it. Skill records a pinned build/smoke pass, not comprehensive correctness or an existing need. |
-| [werc / wman](https://werc.cat-v.org/) | Optional man-page web publishing. Adds a Plan 9 command environment and CGI server; greater operational cost than local generated HTML. |
-| [plan9port](https://github.com/9fans/plan9port), [9base](https://git.suckless.org/9base/) | Supporting tools only if werc/wman is selected. Skill leaves stable 9base arm64 admission unverified. |
-
-Skill recipes and admission evidence live outside this checkout at
-`/Users/a1/.codex/skills/suckless/references/libraries.md` and
-`/Users/a1/.codex/skills/suckless/references/dependencies.md`. Other cataloged
-web applications do not serve this project's current documentation/code needs.
-No candidate is selected solely because it is listed by suckless.
-
 ## SEE ALSO
 
 [Retained dependencies](DEPENDENCIES.md), [implementation map](NOTES.md),
-[research index](README.md), [retirement checklist](../PANEL_CHECKLIST.md).
+[research index](README.md),
+[Perl/Python replacement plan](../PANEL_CHECKLIST.md#perl-and-python-replacement),
+[retirement checklist](../PANEL_CHECKLIST.md).
