@@ -165,6 +165,81 @@ supported fallback but changes frame selection.
 by itself. **Disposition:** review alongside FFmpeg; stronger removal candidate
 than the decoder because it only supplies a selection hint.
 
+### Smaller media backend
+
+Reading a movie container and decoding its compressed frames are separate jobs.
+A small MP4 parser can locate compressed H.264 samples, but cannot turn them into
+a picture without a decoder. A single-codec decoder cannot read every container
+or extract cover metadata. That is why a tiny library is not automatically an
+equivalent replacement for the fallback's mixed-format coverage.
+
+| Option | What it replaces | Fit for mak4 |
+| --- | --- | --- |
+| Reduced FFmpeg C libraries: libavformat, libavcodec, libavutil, libswscale | General-purpose executables and unnecessary configured features; retains selected FFmpeg source | Best first prototype for broad fallback coverage. One native helper can obtain duration, decode and scale without ffprobe, encoders, playback, device capture or filter graphs. Final size depends on enabled codecs and must be measured. |
+| [ffmpegthumbnailer](https://github.com/dirkvdb/ffmpegthumbnailer) | Thumbnail application logic | Still depends on FFmpeg plus image libraries. Its upstream README also covers HDR filter dependencies. Not an independent minimal decoder replacement. |
+| [minimp4](https://github.com/lieff/minimp4) | MP4 mux/demux | Small container library, not a video decoder. Does not address Matroska/WebM fallback by itself; MP4 is often already served by native preview paths. |
+| [libvpx](https://github.com/webmproject/libvpx) or [dav1d](https://code.videolan.org/videolan/dav1d) with a matching demuxer | VP8/VP9 or AV1 decoding respectively | Narrower codec choices; require container parsing, seeking, scaling and separate cover-art handling. Appropriate only after choosing a narrower supported-format set. No build/size comparison performed. |
+
+The reduced-library proposal is supported by FFmpeg's
+[configuration options](https://github.com/FFmpeg/FFmpeg/blob/master/configure):
+disable programs, automatic external-library detection, networking and unrelated
+components, then explicitly enable the demuxers/decoders/parsers needed by a
+defined fixture set. Its [C decoding example](https://github.com/FFmpeg/FFmpeg/blob/master/doc/examples/demux_decode.c)
+shows the format/codec API boundary. This is a proposed build profile, not a
+verified configure command or a claim that all dependencies disappear.
+
+Proposed native helper: `build/mak4-thumbnail`, using C for decode/scale and an
+Objective-C++ adapter only where existing native image handling is needed. Keep
+it outside the injected Finder process so corrupt media does not move the whole
+decoder into Finder. The host can launch one bounded helper request instead of
+ffprobe plus ffmpeg, receiving validated image bytes or a versioned RGBA buffer.
+Prefer the buffer path to avoid a new PNG encoder: return dimensions/stride/pixel
+format and exact byte count; validate multiplication/size bounds before creating
+the native image. Parent-enforced timeout and child cleanup must cover decoder
+loops, since an I/O interrupt callback alone cannot interrupt every decode call.
+
+Inside the helper, open only local input, inspect streams/duration, prefer actual
+attached pictures for audio, otherwise seek to the target video timestamp and
+decode forward until a usable frame. Use `avcodec_send_packet`/
+`avcodec_receive_frame`, rescale via libswscale, handle rotation and non-square
+pixels, and release packets/frames/contexts on every return. No audio decoding,
+encoding, muxing, network protocols, playback or libavfilter is inherently needed
+for this limited path. Replacing `thumbnail=20` with simpler selection changes
+the chosen frame; either implement an explicit bounded selection rule or accept
+that difference after comparison. Validate color/range and HDR handling rather
+than promising equivalence from successful decoding alone.
+
+First establish an uncached fixture matrix: native successes, current fallback
+successes, unsupported files, attached covers, no covers, rotated media, truncated
+files and excessive dimensions. Measure installed dependency size, per-request
+latency, peak RSS and lingering children for the existing command path versus
+the candidate. Select only required formats; record the exact source pin,
+configure output and enabled components, including license/deployment details
+of the selected build. Keep existing behavior until this proves useful coverage.
+Full FFmpeg removal is a separate decision if the chosen coverage can be met with
+native APIs plus smaller container/codec libraries.
+
+### Lilu and injection
+
+[Lilu](https://github.com/acidanthera/Lilu) is a kernel extension offering kernel,
+process and framework patching through plugin kexts. It is not an ordinary
+user-process injection library. The inspected upstream
+[build configuration](https://github.com/acidanthera/Lilu/blob/master/Lilu.xcodeproj/project.pbxproj)
+selects `ARCHS = x86_64` and x86-specific disassembler settings, with x86/ACID32
+valid architectures; it does not establish an Apple-silicon arm64e target.
+
+Mak4's [loader](../src/inject/main.cpp) uses Mach task access, remote memory,
+an arm64e bootstrap and authenticated target-process calls. Its restoration and
+generation lifetime contracts are part of that user-process architecture.
+The inference from the architecture mismatch is that Lilu cannot replace this
+loader as supplied. Kernel/plugin integration would add a different lifecycle
+and would not establish task access, library-validation compatibility, pointer
+authentication or native bar retirement on the supported build.
+
+**Disposition:** do not add Lilu as an injection dependency for this Apple-silicon
+project. Its patching architecture may be useful reading, but reusing specific
+code would require separate license/ABI review and a narrowly demonstrated need.
+
 ### Python admin helper
 
 **Current reason:** [admin-pass](tools/admin-pass) provides an optional expiring
