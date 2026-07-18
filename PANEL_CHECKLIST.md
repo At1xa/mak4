@@ -113,11 +113,10 @@ where it only invokes existing native tools.
 
 Replace the direct Perl call in `scripts/agents.sh`.
 
-Replace these six Python entry points outside REA:
+Replace these five Python entry points outside REA:
 
 | Entry point | Replacement boundary |
 | --- | --- |
-| `research/tools/admin-pass` | Native expiring privilege broker/client; installation and `MAK4_ADMIN_PASS` integration |
 | `research/tools/wifi-scale` | Make target plus small Bash launcher for the existing `.mm` probe |
 | `research/tools/controlcenter-probe` | Build/sign its native library and client through make; preserve CLI and content-addressed dylib identity |
 | `research/tools/controlcenter-check` | Objective-C++ geometry/action/restoration fixture using native JSON handling |
@@ -127,7 +126,7 @@ Replace these six Python entry points outside REA:
 Leave REA itself, its packages and its integration tools unchanged:
 `research/tools/rea`, `rea-session`, `rea-swiftc`, `rea-control-center` and
 `reverse`. Merely living under `research/tools` does not make a tool part of REA;
-the six above perform independent work. This scope removes Python launchers,
+the five above perform independent work. This scope removes Python launchers,
 not the disposable SwiftUI fixture used by `custom-status-probe`.
 
 ### Ordered changes and acceptance
@@ -141,16 +140,8 @@ not the disposable SwiftUI fixture used by `custom-status-probe`.
    processes, and compare timing behavior before/after.
 2. [x] **Native hashing.** `build/mak4-hash` (`src/hash.c`, CommonCrypto)
    replaces every non-REA `shasum` call with byte-identical output.
-3. [ ] **Native admin session.** Compare `admin-pass` with `src/root.c` before
-   sharing implementation: they have different executable allowlists, protocols,
-   lifetimes and stdio handling. Prefer shared bounded socket/process primitives
-   with a separate explicit session mode over broadening normal root permissions.
-   Preserve start/run/status/stop, UID peer checks, executable restrictions,
-   request limits, one-hour/idle expiry, child timeout, output and return codes,
-   state/socket cleanup and cancellation without automatic password retries.
-   Update `src/cli.sh` and installation together. Verify protocol rejection,
-   disconnects and timeout paths in an unprivileged own-process fixture first;
-   privileged integration must use disposable commands and restore its state.
+3. [x] **Single admin path.** `mak4-root` (`src/root.c`) is the only elevation
+   broker.
 4. [ ] **Native probe build paths.** Move `wifi-scale` and `controlcenter-probe`
    builds into make and replace their Python launchers with Bash or a shared native
    launcher. Preserve source/header/compiler/flag invalidation and signing;
@@ -207,32 +198,7 @@ or document that limitation before claiming complete descendant cleanup. Do not
 kill unrelated or reused PIDs. Replace only the alarm invocation in the user's
 current agent script; preserve its other changes and snapshot lifecycle.
 
-**B. Expiring admin session (`src/admin-pass.mm`, native broker support,
-`src/cli.sh`, `scripts/install.sh`).** Preserve the public helper path by installing
-a native executable there, built separately from `mak4-root` if that avoids mixing
-privilege policies. Use Objective-C++ only for Foundation JSON and native launch
-integration; keep socket/process primitives in C where practical. Reuse bounded
-read/write routines after reviewing ownership and error contracts, not by copying
-the normal broker's broader policy. Preserve four-byte network-order JSON message
-lengths with a 4 MiB input cap, explicit argument arrays, same-owner `getpeereid`
-checks and 0600 socket/state files. Resolve allowlisted executables consistently
-and compare exact paths; never authorize shell command strings.
-
-Use `mkdtemp`, `socket`/`bind`/`listen`, deadline-aware I/O and `posix_spawn` or
-`fork`/`execve`. Poll stdout and stderr concurrently so either pipe cannot deadlock
-the broker; define and test a bounded captured-output limit with an explicit
-failure result. Preserve the 150-second command bound, 180-second client bound,
-one-hour lifetime and ten-minute idle expiry as initial settings. On failed launch,
-EOF, timeout or stop, close descriptors, reap children and remove session artifacts.
-Keep the existing explicit password start; a failed run must not start another
-session or fall back silently to normal elevation. Replace the Python self-spawn
-with the native server executable. Atomically publish state only after a successful
-status exchange. Test unknown commands, invalid JSON, oversized lengths, partial
-frames, wrong peers where a test account permits, expiry, stop and interrupted
-clients without elevation first. An optional privileged test must exercise only
-disposable allowlisted commands and preserve the user's current normal root session.
-
-**C. Wi-Fi probe launcher (`research/tools/wifi-scale`, Makefile).** Keep the existing
+**B. Wi-Fi probe launcher (`research/tools/wifi-scale`, Makefile).** Keep the existing
 `wifi-scale.mm` computation. Add an explicit target using `wifi-events.hpp` as a
 dependency and Foundation/CoreWLAN link flags. A short Bash launcher resolves ROOT,
 requests the target with `AUTO_INSTALL=0`, then `exec`s the probe. Record compiler
@@ -241,7 +207,7 @@ flags invalidates the binary. No Python or new library is needed. Verify a heade
 edit rebuilds, an unchanged invocation does not, and failed compilation never runs
 an old binary. Keep the live read-only probe opt-in.
 
-**D. Control Center probe launcher (`research/tools/controlcenter-probe`, Makefile).**
+**C. Control Center probe launcher (`research/tools/controlcenter-probe`, Makefile).**
 Retain `controlcenter-probe.mm` and `controlcenter-probe-client.mm`. Define separate
 arm64e targets for the injected library and injector-linked client with their
 existing flags/frameworks/entitlements. Use the native hash helper to derive a
@@ -253,7 +219,7 @@ injector sources, bootstrap and entitlements in invalidation. Verify two revisio
 produce distinct dylib paths; no in-place overwrite of a mapped test generation.
 Keep execution separate from build-only validation and do not inject during make.
 
-**E. Swift fixture launcher (`research/tools/custom-status-probe`).** Leave the
+**D. Swift fixture launcher (`research/tools/custom-status-probe`).** Leave the
 existing SwiftUI fixture source unchanged. Use a Bash launcher and a small
 Objective-C++ setup helper to locate the compiler through `xcrun`, read the two
 module maps and generate overlay JSON using `NSJSONSerialization`. Write overlay
@@ -266,7 +232,7 @@ output path/default JSON destination. Test both overlay-required and no-overlay
 cases with synthetic map inputs, including paths needing JSON escaping; then
 compile the fixture without launching it. Live fixture launch is opt-in.
 
-**F. Control Center assertions (`research/tools/controlcenter-check.mm`).** Parse
+**E. Control Center assertions (`research/tools/controlcenter-check.mm`).** Parse
 PID/output/module/no-popup options explicitly; reject invalid arguments before
 touching a live owner. Replace subprocess JSON parsing with Foundation dictionaries
 and typed rectangle validation; run clients using argument-vector spawning with

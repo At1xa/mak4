@@ -14,7 +14,7 @@ for directory in src assets config themes profiles; do
   mkdir -p "$destination/$directory"
   /usr/bin/rsync -a --delay-updates --delete-after "$root/$directory/" "$destination/$directory/"
 done
-mkdir -p "$destination/build" "$destination/research/tools"
+mkdir -p "$destination/build" "$destination/research"
 receipt_files=(mak4)
 for binary in "$root"/build/*; do
   [[ -f $binary && ( $binary == *.dylib || -x $binary ) ]] || continue
@@ -22,7 +22,6 @@ for binary in "$root"/build/*; do
   /usr/bin/rsync -a "$binary" "$destination/build/"
   receipt_files+=("${binary#"$root/"}")
 done
-/usr/bin/rsync -a "$root/research/tools/admin-pass" "$destination/research/tools/"
 /usr/bin/rsync -a "$root/research/DOCK_COMPATIBILITY.md" "$destination/research/"
 if [[ ! -d $destination/backups ]]; then
   mkdir -p "$destination/backups"

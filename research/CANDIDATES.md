@@ -22,7 +22,6 @@ Native menu-bar retirement remains the priority.
 | zlib | Compressed icon-cache backups; linked with `-lz` | Runtime library, normally supplied by the platform |
 | FFmpeg (`ffmpeg`) | Video thumbnails and embedded artwork beyond native preview coverage | Optional preview fallback |
 | FFmpeg (`ffprobe`) | Media duration used to choose a thumbnail position | Optional; code handles absence |
-| Python 3 admin helper | Installed `research/tools/admin-pass`; research-only uses are retained with REA | Review the admin helper separately from the accepted research stack |
 | pkg-config interface | Qt compiler/linker flags for asset exporters; implementation is not pinned | Review current usage |
 | librsvg (`rsvg-convert`) | Rasterize Oxygen SVG icons in [asset scripts](../assets/build-oxygen.sh) | Review current usage |
 | rsync | Installation and hardlink snapshots; [backup script](../scripts/backup.sh) | Review current usage |
@@ -236,25 +235,6 @@ authentication or native bar retirement on the supported build.
 **Disposition:** do not add Lilu as an injection dependency for this Apple-silicon
 project. Its patching architecture may be useful reading, but reusing specific
 code would require separate license/ABI review and a narrowly demonstrated need.
-
-### Python admin helper
-
-**Current reason:** [admin-pass](tools/admin-pass) provides an optional expiring
-privileged session using peer-authenticated Unix sockets, an executable allowlist,
-framed JSON requests, timeouts and captured child output. It is installed and used
-by [cli.sh](../src/cli.sh) when `MAK4_ADMIN_PASS` is set. The normal elevation path
-already uses the C broker [root.c](../src/root.c).
-
-**C/C++:** The existing C broker establishes that an interpreter is unnecessary
-for this class of operation. It is not drop-in equivalent: allowed commands,
-expiry, request protocol, output handling and lifecycle differ. Either extend a
-shared native broker with explicitly scoped sessions or port the remaining helper
-contract. Preserve peer checks, bounded messages and failure/expiry behavior.
-
-**LuaJIT:** Could bind sockets and process APIs, but retains an interpreter in the
-privileged helper and does not simplify the native trust boundary. **Disposition:**
-strong C replacement/consolidation candidate; no technical need for Python in
-this helper is established. Research Python remains outside this review.
 
 ### pkg-config interface
 
