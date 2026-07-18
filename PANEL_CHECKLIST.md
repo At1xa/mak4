@@ -111,18 +111,17 @@ where it only invokes existing native tools.
 
 ### Scope
 
-Replace these three Python entry points outside REA:
+Replace these two Python entry points outside REA:
 
 | Entry point | Replacement boundary |
 | --- | --- |
 | `research/tools/controlcenter-check` | Objective-C++ geometry/action/restoration fixture using native JSON handling |
-| `research/tools/custom-status-probe` | Native or Bash build launcher preserving the scoped Swift module-map overlay; no Python orchestration |
 | `research/tools/kawase-sigma` | C++ numeric tool replacing Python and NumPy |
 
 Leave REA itself, its packages and its integration tools unchanged:
 `research/tools/rea`, `rea-session`, `rea-swiftc`, `rea-control-center` and
 `reverse`. Merely living under `research/tools` does not make a tool part of REA;
-the three above perform independent work. This scope removes Python launchers,
+the two above perform independent work. This scope removes Python launchers,
 not the disposable SwiftUI fixture used by `custom-status-probe`.
 
 ### Ordered changes and acceptance
@@ -134,12 +133,10 @@ not the disposable SwiftUI fixture used by `custom-status-probe`.
    replaces every non-REA `shasum` call with byte-identical output.
 3. [x] **Single admin path.** `mak4-root` (`src/root.c`) is the only elevation
    broker.
-4. [ ] **Native probe build paths.** `make probe-wifi-scale` builds and runs the
+4. [x] **Native probe build paths.** `make probe-wifi-scale` builds and runs the
    Wi-Fi probe; make builds `controlcenter-probe`'s library and client, and its
-   Bash launcher loads the library under its content hash. Remaining:
-   `custom-status-probe`. Generate its Swift VFS overlay through a scoped native
-   helper if required, without modifying SDK module maps; preserve its JSON output
-   argument and rebuild on source changes.
+   Bash launcher loads the library under its content hash. `custom-status-probe`
+   is Bash and keeps its scoped SwiftBridging VFS overlay.
 5. [ ] **Native Control Center check.** Port the orchestration and assertions in
    `controlcenter-check` into an Objective-C++ opt-in fixture, reusing existing
    probe clients and Foundation JSON parsing. Preserve explicit PID/module input,
@@ -170,20 +167,7 @@ Names below are proposed interfaces, not commands that exist yet. Split changes
 by the boundaries below so each commit builds and preserves its existing callers.
 Keep the existing make build; do not migrate build systems during this cleanup.
 
-**A. Swift fixture launcher (`research/tools/custom-status-probe`).** Leave the
-existing SwiftUI fixture source unchanged. Use a Bash launcher and a small
-Objective-C++ setup helper to locate the compiler through `xcrun`, read the two
-module maps and generate overlay JSON using `NSJSONSerialization`. Write overlay
-files only under `research/local/tools/custom-status-probe`; never edit the SDK.
-Create the overlay only when both maps contain the duplicate module declaration.
-Hash source, compiler version, actual overlay/map contents and normalized flags;
-the current Python cache does not establish that every such input is covered.
-Build/sign as required into an immutable generation and preserve the optional
-output path/default JSON destination. Test both overlay-required and no-overlay
-cases with synthetic map inputs, including paths needing JSON escaping; then
-compile the fixture without launching it. Live fixture launch is opt-in.
-
-**B. Control Center assertions (`research/tools/controlcenter-check.mm`).** Parse
+**A. Control Center assertions (`research/tools/controlcenter-check.mm`).** Parse
 PID/output/module/no-popup options explicitly; reject invalid arguments before
 touching a live owner. Replace subprocess JSON parsing with Foundation dictionaries
 and typed rectangle validation; run clients using argument-vector spawning with
