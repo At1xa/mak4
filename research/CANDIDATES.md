@@ -25,7 +25,6 @@ Native menu-bar retirement remains the priority.
 | pkg-config interface | Qt compiler/linker flags for asset exporters; implementation is not pinned | Review current usage |
 | librsvg (`rsvg-convert`) | Rasterize Oxygen SVG icons in [asset scripts](../assets/build-oxygen.sh) | Review current usage |
 | rsync | Installation and hardlink snapshots; [backup script](../scripts/backup.sh) | Review current usage |
-| gzip/gunzip | Read compressed SVG source artwork | Review current usage |
 | Unix text/file/process utilities | `awk`, `sed`, `grep`, `sort`, `cut`, `tr`, `head`, `tail`, `wc`, `find`, `xargs`, `cat`, `cp`, `mv`, `rm`, `ln`, `mkdir`, `rmdir`, `chmod`, `mktemp`, `touch`, `ls`, `du`, `date`, `sleep`, `dirname`, `basename`, `uname`, `ps`, `pgrep`, `kill`; scripts use host implementations | Review current usage |
 | Codex CLI and Claude CLI | Optional unattended [agent script](../scripts/agents.sh), with external accounts/services | Review current usage |
 
@@ -94,7 +93,8 @@ supervision; no functional justification for retaining Perl here is established.
 ### zlib
 
 **Current reason:** [iconcache.hpp](../src/iconcache.hpp) already calls zlib from
-C++ to read/write compressed restore backups. Restore accepts gzip backups and
+C++ to read/write compressed restore backups, and [svg-filter](../src/svg-filter.cpp)
+reads `.svgz` artwork through it. Restore accepts gzip backups and
 checks decompression completion and size limits.
 
 **C/C++:** The integration is already native. Removing the library would require
@@ -290,19 +290,6 @@ does not establish backup parity.
 **LuaJIT:** Can coordinate native file operations but must implement those same
 contracts and adds a runtime. **Disposition:** plausible C/C++ installer replacement;
 retain snapshot use until a replacement proves hardlink and restoration behavior.
-
-### gzip / gunzip
-
-**Current reason:** [build-oxygen.sh](../assets/build-oxygen.sh) decompresses `.svgz`
-artwork before piping it through the native SVG filter and renderer.
-
-**C/C++:** Existing zlib can decompress this input inside a native asset converter.
-That removes the executable/pipeline boundary without adding a new library or
-compression implementation. Validate truncated/error cases and bounded output.
-
-**LuaJIT:** Could call zlib with FFI, retaining both zlib and a Lua runtime.
-**Disposition:** remove the command dependency when consolidating asset generation;
-no reason to introduce LuaJIT solely for decompression.
 
 ### Unix text, file and process utilities
 

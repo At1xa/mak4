@@ -212,7 +212,7 @@ assets/oxygen-buttons/close_active@2x.png: build/buttons-export
 
 build/svg-filter: src/svg-filter.cpp
 	@mkdir -p build
-	$(CXX) $(CXXFLAGS) $< -o $@
+	$(CXX) $(CXXFLAGS) $< -lz -o $@
 
 assets/oxygen-tray/colors: assets/build-tray.sh build/svg-filter | kde-sources
 	bash assets/build-tray.sh
