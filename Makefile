@@ -436,6 +436,13 @@ probe-status-window:
 	pgrep -fl 'panel-items panel' || true
 	research/local/status-window/probe > research/local/status-window/result.json
 
+# Read-only: CoreWLANKit's signal bars against mak4's KDE Wi-Fi levels.
+.PHONY: probe-wifi-scale
+probe-wifi-scale:
+	@mkdir -p research/local/wifi-scale
+	$(CXX) $(CXXFLAGS) research/tools/wifi-scale.mm -framework Foundation -framework CoreWLAN -o research/local/wifi-scale/probe
+	research/local/wifi-scale/probe
+
 
 build/menubar-geometry: research/tools/menubar-geometry.mm
 	@mkdir -p build
