@@ -27,7 +27,6 @@ Native menu-bar retirement remains the priority.
 | librsvg (`rsvg-convert`) | Rasterize Oxygen SVG icons in [asset scripts](../assets/build-oxygen.sh) | Review current usage |
 | rsync | Installation and hardlink snapshots; [backup script](../scripts/backup.sh) | Review current usage |
 | gzip/gunzip | Read compressed SVG source artwork | Review current usage |
-| shasum / Digest::SHA | Build receipts, content identity and evidence validation | Review current usage |
 | Unix text/file/process utilities | `awk`, `sed`, `grep`, `sort`, `cut`, `tr`, `head`, `tail`, `wc`, `find`, `xargs`, `cat`, `cp`, `mv`, `rm`, `ln`, `mkdir`, `rmdir`, `chmod`, `mktemp`, `touch`, `ls`, `du`, `date`, `sleep`, `dirname`, `basename`, `uname`, `ps`, `pgrep`, `kill`; scripts use host implementations | Review current usage |
 | Codex CLI and Claude CLI | Optional unattended [agent script](../scripts/agents.sh), with external accounts/services | Review current usage |
 
@@ -320,23 +319,6 @@ compression implementation. Validate truncated/error cases and bounded output.
 **LuaJIT:** Could call zlib with FFI, retaining both zlib and a Lua runtime.
 **Disposition:** remove the command dependency when consolidating asset generation;
 no reason to introduce LuaJIT solely for decompression.
-
-### shasum / Digest::SHA
-
-**Current reason:** Build receipts, loaded-library identity and evidence scripts
-need SHA-256; shell commands use shasum, which relies on Perl's Digest::SHA.
-Identity checks have a real purpose; the external Perl command is incidental.
-
-**C/C++:** Native code already uses SHA-256 in
-[iconcache.hpp](../src/iconcache.hpp). A shared native hashing path can preserve
-the algorithm and receipt format without the Perl dependency. Preserve byte
-ordering, filename encoding, manifest formatting and error behavior for callers;
-do not replace content hashes with timestamps or names.
-
-**LuaJIT:** Could call the same hashing API through FFI, but adds a runtime for a
-small operation already available natively. **Disposition:** strong native
-replacement candidate, preferably integrated into receipt/library operations
-rather than spawning a hash tool once per file.
 
 ### Unix text, file and process utilities
 

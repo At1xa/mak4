@@ -111,9 +111,7 @@ where it only invokes existing native tools.
 
 ### Scope
 
-Replace direct Perl calls in `mak4` and `scripts/agents.sh`, and implicit Perl
-through `shasum` in `Makefile`, `mak4`, `scripts/install.sh`, `scripts/backup.sh`,
-`src/menubar/inject.sh` and `tests/reveal-native.sh`.
+Replace the direct Perl call in `scripts/agents.sh`.
 
 Replace these six Python entry points outside REA:
 
@@ -141,16 +139,8 @@ not the disposable SwiftUI fixture used by `custom-status-probe`.
    descendants so a timed-out turn cannot keep changing the checkout. Check normal
    exit, signal exit, interrupted waits, timeout and child cleanup with disposable
    processes, and compare timing behavior before/after.
-2. [ ] **Native hashing.** Reuse native digest APIs and remove every non-REA
-   `shasum` invocation. Support SHA-256 and the existing default SHA-1 used for
-   backup ref identity; do not accidentally change that to SHA-256 while removing
-   Perl. Preserve stdin hashing, ordered multi-file manifests, filename handling,
-   locale-independent output, truncated content IDs and missing-file errors.
-   Make-generated status class names hash manifest text and then hash it again;
-   preserve this identity contract or deliberately update all consumers together.
-   Build the hash tool before any target whose recipe needs it; include installed
-   use paths and bootstrap builds. Verify known vectors and actual manifests,
-   including spaces in filenames, plus backup ref reuse and native-library IDs.
+2. [x] **Native hashing.** `build/mak4-hash` (`src/hash.c`, CommonCrypto)
+   replaces every non-REA `shasum` call with byte-identical output.
 3. [ ] **Native admin session.** Compare `admin-pass` with `src/root.c` before
    sharing implementation: they have different executable allowlists, protocols,
    lifetimes and stdio handling. Prefer shared bounded socket/process primitives
@@ -217,27 +207,7 @@ or document that limitation before claiming complete descendant cleanup. Do not
 kill unrelated or reused PIDs. Replace only the alarm invocation in the user's
 current agent script; preserve its other changes and snapshot lifecycle.
 
-**B. Hash replacement (`src/hash.c`, proposed `build/mak4-hash`).** Implement a
-small streaming digest command backed by CommonCrypto's SHA-1/SHA-256 update/final
-APIs. Proposed interface: `mak4-hash [-a 1|256] [FILE ...]`; no files means stdin,
-default algorithm 1 for compatibility. Match the exact output subset current
-callers consume, including two-space filename separation and newline. Derive
-newline/backslash filename handling from the existing tool before defining the
-format; reject unsupported options. Read bounded chunks and handle EINTR/read
-failures. Add known vectors, empty input, stdin/file equality, multiple ordered
-files, filename escapes, unreadable files and broken-output handling.
-
-Build it independently of recipes that hash their inputs. Add it as an order-only
-prerequisite where `$^` currently feeds identity hashing, so the helper binary does
-not silently enter the hashed source list. Explicitly select semantic input files
-if needed. Replace four Makefile class-identity pipelines, runtime build receipts,
-injection dylib names, install receipts, backup ref digest and native reveal fixture
-digest. Compare emitted manifests byte-for-byte before switching callers. Install
-the binary before installed receipt/injection code uses it, and preserve its own
-receipt identity. Shell launchers should resolve it relative to their ROOT, without
-depending on PATH or introducing a hash-to-build bootstrap cycle.
-
-**C. Expiring admin session (`src/admin-pass.mm`, native broker support,
+**B. Expiring admin session (`src/admin-pass.mm`, native broker support,
 `src/cli.sh`, `scripts/install.sh`).** Preserve the public helper path by installing
 a native executable there, built separately from `mak4-root` if that avoids mixing
 privilege policies. Use Objective-C++ only for Foundation JSON and native launch
@@ -262,7 +232,7 @@ frames, wrong peers where a test account permits, expiry, stop and interrupted
 clients without elevation first. An optional privileged test must exercise only
 disposable allowlisted commands and preserve the user's current normal root session.
 
-**D. Wi-Fi probe launcher (`research/tools/wifi-scale`, Makefile).** Keep the existing
+**C. Wi-Fi probe launcher (`research/tools/wifi-scale`, Makefile).** Keep the existing
 `wifi-scale.mm` computation. Add an explicit target using `wifi-events.hpp` as a
 dependency and Foundation/CoreWLAN link flags. A short Bash launcher resolves ROOT,
 requests the target with `AUTO_INSTALL=0`, then `exec`s the probe. Record compiler
@@ -271,7 +241,7 @@ flags invalidates the binary. No Python or new library is needed. Verify a heade
 edit rebuilds, an unchanged invocation does not, and failed compilation never runs
 an old binary. Keep the live read-only probe opt-in.
 
-**E. Control Center probe launcher (`research/tools/controlcenter-probe`, Makefile).**
+**D. Control Center probe launcher (`research/tools/controlcenter-probe`, Makefile).**
 Retain `controlcenter-probe.mm` and `controlcenter-probe-client.mm`. Define separate
 arm64e targets for the injected library and injector-linked client with their
 existing flags/frameworks/entitlements. Use the native hash helper to derive a
@@ -283,7 +253,7 @@ injector sources, bootstrap and entitlements in invalidation. Verify two revisio
 produce distinct dylib paths; no in-place overwrite of a mapped test generation.
 Keep execution separate from build-only validation and do not inject during make.
 
-**F. Swift fixture launcher (`research/tools/custom-status-probe`).** Leave the
+**E. Swift fixture launcher (`research/tools/custom-status-probe`).** Leave the
 existing SwiftUI fixture source unchanged. Use a Bash launcher and a small
 Objective-C++ setup helper to locate the compiler through `xcrun`, read the two
 module maps and generate overlay JSON using `NSJSONSerialization`. Write overlay
@@ -296,7 +266,7 @@ output path/default JSON destination. Test both overlay-required and no-overlay
 cases with synthetic map inputs, including paths needing JSON escaping; then
 compile the fixture without launching it. Live fixture launch is opt-in.
 
-**G. Control Center assertions (`research/tools/controlcenter-check.mm`).** Parse
+**F. Control Center assertions (`research/tools/controlcenter-check.mm`).** Parse
 PID/output/module/no-popup options explicitly; reject invalid arguments before
 touching a live owner. Replace subprocess JSON parsing with Foundation dictionaries
 and typed rectangle validation; run clients using argument-vector spawning with

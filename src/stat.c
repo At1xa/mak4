@@ -4,7 +4,7 @@
  *   mak4-stat ms
  *   mak4-stat peak COMMAND [ARG...]
  *
- * ms prints a monotonic clock in milliseconds; only differences are meaningful.
+ * ms prints a monotonic clock in milliseconds; only differences mean much.
  * peak runs COMMAND and appends its peak RSS in bytes to $MAK4_PEAK.
  * The peak is the largest RSS of COMMAND or any descendant it waited for.
  */
@@ -25,10 +25,12 @@ ms(void)
 	struct timespec ts;
 
 	if (clock_gettime(CLOCK_MONOTONIC, &ts)) {
-		fprintf(stderr, "mak4-stat: clock_gettime: %s\n", strerror(errno));
+		fprintf(stderr, "mak4-stat: clock_gettime: %s\n",
+		    strerror(errno));
 		return 1;
 	}
-	printf("%llu\n", (unsigned long long)((uint64_t)ts.tv_sec * 1000 + (uint64_t)ts.tv_nsec / 1000000));
+	printf("%llu\n", (unsigned long long)((uint64_t)ts.tv_sec * 1000 +
+	    (uint64_t)ts.tv_nsec / 1000000));
 	return 0;
 }
 
@@ -43,7 +45,8 @@ peak(char *argv[])
 
 	if ((pid = fork()) == 0) {
 		execvp(argv[0], argv);
-		fprintf(stderr, "mak4-stat: %s: %s\n", argv[0], strerror(errno));
+		fprintf(stderr, "mak4-stat: %s: %s\n", argv[0],
+		    strerror(errno));
 		_exit(127);
 	}
 	if (pid < 0 || wait4(pid, &status, 0, &ru) != pid)
@@ -52,7 +55,9 @@ peak(char *argv[])
 		fprintf(fp, "%ld\n", (long)ru.ru_maxrss);
 		fclose(fp);
 	}
-	return WIFEXITED(status) ? WEXITSTATUS(status) : 128 + WTERMSIG(status);
+	if (WIFEXITED(status))
+		return WEXITSTATUS(status);
+	return 128 + WTERMSIG(status);
 }
 
 int
@@ -62,6 +67,7 @@ main(int argc, char *argv[])
 		return ms();
 	if (argc >= 3 && !strcmp(argv[1], "peak"))
 		return peak(argv + 2);
-	fputs("usage: mak4-stat ms\n       mak4-stat peak COMMAND [ARG...]\n", stderr);
+	fputs("usage: mak4-stat ms\n"
+	    "       mak4-stat peak COMMAND [ARG...]\n", stderr);
 	return 2;
 }

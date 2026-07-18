@@ -253,7 +253,7 @@ panel() { # on|off|status
       wait "$watcher_spawn" || { wait "$host_spawn"; panel off; die 'Global Menu watcher failed'; }
       wait "$host_spawn" || { panel off; die 'panel host failed'; }
       pmark spawn
-      shasum -a 256 "$ROOT/build/panel-items" "$ROOT/build/menubar-bar.dylib" "$ROOT/build/menubar-status.dylib" "$ROOT/build/menubar-icons.dylib" >"$PANEL_STATE/builds"
+      "$ROOT/build/mak4-hash" -a 256 "$ROOT/build/panel-items" "$ROOT/build/menubar-bar.dylib" "$ROOT/build/menubar-status.dylib" "$ROOT/build/menubar-icons.dylib" >"$PANEL_STATE/builds"
       wait "$fade_job" || true
       wait "$height_job" || true
       pmark height
@@ -677,7 +677,7 @@ case "$feature" in
   -h|--help|help|'') usage ;;
   --version)
     if [[ -f $ROOT/.build-receipt ]]; then
-      read -r build_id _ < <(LC_ALL=C shasum -a 256 "$ROOT/.build-receipt")
+      read -r build_id _ < <("$ROOT/build/mak4-hash" -a 256 "$ROOT/.build-receipt")
       printf 'mak4 %s\n' "${build_id:0:12}"
     else echo 'mak4 development checkout'; fi ;;
   checklist) cat "$ROOT/PANEL_CHECKLIST.md" ;;
