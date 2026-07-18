@@ -157,9 +157,13 @@ operation, eliminating this extra executable invocation. Hand-parsing every medi
 container solely for duration is broader work. Omitting duration is already a
 supported fallback but changes frame selection.
 
+ffprobe ships with FFmpeg, so dropping the call removes no installed dependency.
+It runs once per uncached video that Quick Look cannot open. Without it the frame
+comes from the opening seconds, often black, instead of KDE ffmpegthumbs' 20%.
+
 **LuaJIT:** Can orchestrate either operation but does not decode container metadata
-by itself. **Disposition:** review alongside FFmpeg; stronger removal candidate
-than the decoder because it only supplies a selection hint.
+by itself. **Disposition:** retain the call while the FFmpeg executable is used;
+the reduced-library helper below obtains duration in-process.
 
 ### Smaller media backend
 
