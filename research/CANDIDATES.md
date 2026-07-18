@@ -18,7 +18,7 @@ Native menu-bar retirement remains the priority.
 | Dependency | Use | Requirement |
 | --- | --- | --- |
 | Bash | Installed `mak4`, component scripts and service orchestration | Required by current command implementation |
-| Perl, Time::HiRes | Millisecond timing in `mak4`; alarm wrapper in agent loop | Current CLI timing and optional automation |
+| Perl | Alarm wrapper in agent loop | Optional automation |
 | zlib | Compressed icon-cache backups; linked with `-lz` | Runtime library, normally supplied by the platform |
 | FFmpeg (`ffmpeg`) | Video thumbnails and embedded artwork beyond native preview coverage | Optional preview fallback |
 | FFmpeg (`ffprobe`) | Media duration used to choose a thumbnail position | Optional; code handles absence |
@@ -78,12 +78,10 @@ enough Bash/helper code is removed. No measured reason currently favors it over
 the existing native executables. **Disposition:** investigate a native runtime
 coordinator; keep build-time shell glue for now.
 
-### Perl and Time::HiRes
+### Perl
 
-**Current reason:** [mak4](../mak4) launches Perl for millisecond timestamps and
-some elapsed-time arithmetic; [agents.sh](../scripts/agents.sh) uses Perl's alarm
-to bound a turn. These are narrow facilities, not substantial Perl application
-logic.
+**Current reason:** [agents.sh](../scripts/agents.sh) uses Perl's alarm to bound a
+turn. `mak4` timing uses `mak4-stat ms` from [stat.c](../src/stat.c).
 
 **C/C++:** Clock calls, integer arithmetic and a process supervisor can implement
 these operations without Perl. A separate timestamp executable would still incur

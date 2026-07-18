@@ -134,13 +134,8 @@ not the disposable SwiftUI fixture used by `custom-status-probe`.
 
 ### Ordered changes and acceptance
 
-1. [ ] **Native clocks and timeouts.** Extend existing native command-support
-   tooling (consider `src/stat.c`) rather than introducing separate interpreters.
-   Supply monotonic integer timestamps to Bash and use shell integer subtraction
-   instead of Perl floating-point arithmetic in `now()` and `pmark()`. Keep
-   password-entry timing separate and retain timing labels/units. A small clock
-   subcommand is an intermediate step: it removes Perl but still spawns a process;
-   do not claim it eliminates subprocess overhead. Replace the agent alarm with
+1. [ ] **Native timeouts.** `mak4` timing uses `mak4-stat ms` (`src/stat.c`);
+   each reading still spawns a process. Replace the agent alarm with
    native child supervision, preserving working directory, redirected logs and
    exit status. Define timeout status and cancellation explicitly; account for
    descendants so a timed-out turn cannot keep changing the checkout. Check normal
@@ -204,19 +199,7 @@ Names below are proposed interfaces, not commands that exist yet. Split changes
 by the boundaries below so each commit builds and preserves its existing callers.
 Keep the existing make build; do not migrate build systems during this cleanup.
 
-**A. Clock replacement (`src/stat.c`, `mak4`, Makefile).** Add
-`mak4-stat monotonic-ms` alongside the existing `peak` operation. Implement it
-with `clock_gettime(CLOCK_MONOTONIC, ...)`, checked return values and `uint64_t`
-arithmetic; print one unsigned integer and newline. Replace `now()` and panel
-phase timestamp calls with that installed binary and compute `end-start` using
-Bash integer arithmetic. Preserve phase ordering, displayed milliseconds and
-separate password duration. Build the helper before any checkout command needs
-it; installed commands must not require the checkout. Do not use monotonic time
-for calendar timestamps or provider quota reset times. Validate increasing readings,
-error propagation and phase formatting; measure executable-spawn cost separately.
-This is a small Perl-removal change, not a claim that timing is now in-process.
-
-**B. Agent timeout (`src/stat.c`, `scripts/agents.sh`).** Add a proposed
+**A. Agent timeout (`src/stat.c`, `scripts/agents.sh`).** Add a proposed
 `mak4-stat timeout SECONDS COMMAND ...` operation. Parse a positive finite duration
 without shell evaluation; use `fork`/`execvp`, a dedicated process group and a
 monotonic deadline. Integrate child notification and termination signals using
@@ -234,7 +217,7 @@ or document that limitation before claiming complete descendant cleanup. Do not
 kill unrelated or reused PIDs. Replace only the alarm invocation in the user's
 current agent script; preserve its other changes and snapshot lifecycle.
 
-**C. Hash replacement (`src/hash.c`, proposed `build/mak4-hash`).** Implement a
+**B. Hash replacement (`src/hash.c`, proposed `build/mak4-hash`).** Implement a
 small streaming digest command backed by CommonCrypto's SHA-1/SHA-256 update/final
 APIs. Proposed interface: `mak4-hash [-a 1|256] [FILE ...]`; no files means stdin,
 default algorithm 1 for compatibility. Match the exact output subset current
@@ -254,7 +237,7 @@ the binary before installed receipt/injection code uses it, and preserve its own
 receipt identity. Shell launchers should resolve it relative to their ROOT, without
 depending on PATH or introducing a hash-to-build bootstrap cycle.
 
-**D. Expiring admin session (`src/admin-pass.mm`, native broker support,
+**C. Expiring admin session (`src/admin-pass.mm`, native broker support,
 `src/cli.sh`, `scripts/install.sh`).** Preserve the public helper path by installing
 a native executable there, built separately from `mak4-root` if that avoids mixing
 privilege policies. Use Objective-C++ only for Foundation JSON and native launch
@@ -279,7 +262,7 @@ frames, wrong peers where a test account permits, expiry, stop and interrupted
 clients without elevation first. An optional privileged test must exercise only
 disposable allowlisted commands and preserve the user's current normal root session.
 
-**E. Wi-Fi probe launcher (`research/tools/wifi-scale`, Makefile).** Keep the existing
+**D. Wi-Fi probe launcher (`research/tools/wifi-scale`, Makefile).** Keep the existing
 `wifi-scale.mm` computation. Add an explicit target using `wifi-events.hpp` as a
 dependency and Foundation/CoreWLAN link flags. A short Bash launcher resolves ROOT,
 requests the target with `AUTO_INSTALL=0`, then `exec`s the probe. Record compiler
@@ -288,7 +271,7 @@ flags invalidates the binary. No Python or new library is needed. Verify a heade
 edit rebuilds, an unchanged invocation does not, and failed compilation never runs
 an old binary. Keep the live read-only probe opt-in.
 
-**F. Control Center probe launcher (`research/tools/controlcenter-probe`, Makefile).**
+**E. Control Center probe launcher (`research/tools/controlcenter-probe`, Makefile).**
 Retain `controlcenter-probe.mm` and `controlcenter-probe-client.mm`. Define separate
 arm64e targets for the injected library and injector-linked client with their
 existing flags/frameworks/entitlements. Use the native hash helper to derive a
@@ -300,7 +283,7 @@ injector sources, bootstrap and entitlements in invalidation. Verify two revisio
 produce distinct dylib paths; no in-place overwrite of a mapped test generation.
 Keep execution separate from build-only validation and do not inject during make.
 
-**G. Swift fixture launcher (`research/tools/custom-status-probe`).** Leave the
+**F. Swift fixture launcher (`research/tools/custom-status-probe`).** Leave the
 existing SwiftUI fixture source unchanged. Use a Bash launcher and a small
 Objective-C++ setup helper to locate the compiler through `xcrun`, read the two
 module maps and generate overlay JSON using `NSJSONSerialization`. Write overlay
@@ -313,7 +296,7 @@ output path/default JSON destination. Test both overlay-required and no-overlay
 cases with synthetic map inputs, including paths needing JSON escaping; then
 compile the fixture without launching it. Live fixture launch is opt-in.
 
-**H. Control Center assertions (`research/tools/controlcenter-check.mm`).** Parse
+**G. Control Center assertions (`research/tools/controlcenter-check.mm`).** Parse
 PID/output/module/no-popup options explicitly; reject invalid arguments before
 touching a live owner. Replace subprocess JSON parsing with Foundation dictionaries
 and typed rectangle validation; run clients using argument-vector spawning with

@@ -194,8 +194,8 @@ panel() { # on|off|status
       build "${PANEL_TARGETS[@]}"
       mkdir -p "$DOCK_STATE"; : >"$DOCK_STATE/applied" # `mak4 off` has something to restore
       local pt='' pt_at=''
-      if [[ -n ${MAK4_VERBOSE:-} ]]; then pt_at=$(/usr/bin/perl -MTime::HiRes=time -e 'printf "%.4f", time'); fi
-      pmark() { [[ -n ${MAK4_VERBOSE:-} ]] || return 0; local t; t=$(/usr/bin/perl -MTime::HiRes=time -e 'printf "%.4f", time'); pt+=" $1 $(/usr/bin/perl -e 'printf "%d", ($ARGV[1]-$ARGV[0])*1000+0.5' "$pt_at" "$t") ms"; pt_at=$t; }
+      if [[ -n ${MAK4_VERBOSE:-} ]]; then pt_at=$(now); fi
+      pmark() { [[ -n ${MAK4_VERBOSE:-} ]] || return 0; local t; t=$(now); pt+=" $1 $((t - pt_at)) ms"; pt_at=$t; }
       # A rebuilt executable does not change an existing process or injected image.
       local old_menus old_host
       panel_stop menus & old_menus=$!
@@ -501,7 +501,7 @@ folder_preview_watch() {
 # it) alongside the Dock ones; the menu bar (WindowServer) runs alongside all of it.
 # MAK4_VERBOSE (mak4 -v) adds step times, the panel's own steps, and the PID and COMMAND
 # of the processes each feature runs in.
-now() { /usr/bin/perl -MTime::HiRes=time -e 'printf "%d", time * 1000'; } # ms
+now() { "$ROOT/build/mak4-stat" ms; } # monotonic ms (src/stat.c)
 # mb BYTES -> "12.3 MB", or "-" when nothing was measured.
 mb() { if (( ${1:-0} > 0 )); then printf '%d.%d MB\n' $(($1 / 1048576)) $(($1 % 1048576 * 10 / 1048576)); else echo -; fi; }
 # peak FILE -> the largest figure in a $MAK4_PEAK file (src/stat.c, src/root.c).
