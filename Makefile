@@ -447,6 +447,13 @@ $(CC_PROBE)/client: research/tools/controlcenter-probe-client.mm src/inject/api.
 	$(CXX) -arch arm64e -std=c++17 -O2 -fobjc-arc -DMAK4_INJECT_LIBRARY $< src/inject/main.cpp src/inject/bootstrap.S -framework AppKit -o $@
 	codesign --force --sign - --entitlements src/inject/entitlements.plist $@
 
+# KWin's dual Kawase blur as Gaussian sigmas (blurSigma), and its edge difference.
+.PHONY: kawase-sigma
+kawase-sigma:
+	@mkdir -p research/local/kawase-sigma
+	$(CXX) $(CXXFLAGS) research/tools/kawase-sigma.cpp -o research/local/kawase-sigma/kawase-sigma
+	research/local/kawase-sigma/kawase-sigma
+
 # Read-only: CoreWLANKit's signal bars against mak4's KDE Wi-Fi levels.
 .PHONY: probe-wifi-scale
 probe-wifi-scale:

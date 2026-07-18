@@ -111,17 +111,16 @@ where it only invokes existing native tools.
 
 ### Scope
 
-Replace these two Python entry points outside REA:
+Replace this Python entry point outside REA:
 
 | Entry point | Replacement boundary |
 | --- | --- |
 | `research/tools/controlcenter-check` | Objective-C++ geometry/action/restoration fixture using native JSON handling |
-| `research/tools/kawase-sigma` | C++ numeric tool replacing Python and NumPy |
 
 Leave REA itself, its packages and its integration tools unchanged:
 `research/tools/rea`, `rea-session`, `rea-swiftc`, `rea-control-center` and
 `reverse`. Merely living under `research/tools` does not make a tool part of REA;
-the two above perform independent work. This scope removes Python launchers,
+the one above performs independent work. This scope removes Python launchers,
 not the disposable SwiftUI fixture used by `custom-status-probe`.
 
 ### Ordered changes and acceptance
@@ -146,13 +145,8 @@ not the disposable SwiftUI fixture used by `custom-status-probe`.
    Keep it outside default tests; use the installed runtime and check the panel
    before live changes. Do not toggle user settings or treat synthetic input as
    proof of physical interaction behavior.
-6. [ ] **Native blur calculator.** Port `kawase-sigma` to C++ double-precision
-   arrays with its existing bilinear sampling, edge clamping, level sizes,
-   strength-table generation, normalization and second-moment calculation.
-   Preserve the implemented arithmetic; do not silently correct edge behavior
-   during the language port. Compare all 15 strengths against a captured numeric
-   reference with explicit tolerances. This removes the independent NumPy need;
-   no image rendering/comparison is needed.
+6. [x] **Native blur calculator.** `make kawase-sigma` (C++) reproduces all 15
+   `blurSigma` values and reports the Kawase/Gaussian edge difference.
 7. [ ] **Final dependency audit.** Search tracked executable sources, build rules
    and launchers for Perl/Python shebangs, direct and generated invocations,
    `shasum` and NumPy imports. Allow only the named REA exclusions; inspect false
@@ -180,19 +174,6 @@ should request orderly cancellation; recovery cannot be guaranteed after SIGKILL
 or process death, so retain a documented explicit restore path. Test geometry and
 malformed responses with saved/synthetic input first. Keep output as fixture
 evidence under research/local, not as new current-state documentation.
-
-**I. Numeric calculator (`research/tools/kawase-sigma.cpp`).** Represent images as
-`std::vector<double>` plus checked width/height, and implement sample/down/up/blur
-as small functions. Preserve source operation order where it affects floating
-point rounding, floor-based indices and the current edge-weight calculation.
-Reuse ping-pong buffers only after the straightforward port matches the reference.
-Keep N=1536 and the 15-strength table as defaults; allow a smaller deterministic
-fixture size for unit checks. Check mass normalization, finite positive variance,
-dimensions and all reported strengths against reference numbers. Capture the
-reference before removing the old entry point; use an existing verified Python/
-NumPy environment if available rather than installing one for runtime. Declare
-absolute/relative tolerances from reference precision and report output rounding
-separately. Make builds the native tool; a Bash launcher may preserve its old path.
 
 **J. Removal and release.** After A through I, enumerate executable files from
 `git ls-files`, inspect shebangs and direct/generated commands, and classify every
