@@ -278,6 +278,36 @@ and upstream sources: [smaller media backend](research/CANDIDATES.md#smaller-med
    and update docs to identify the remaining library dependency. Run required
    runtime/focused checks, install and commit; preserve the user session.
 
+## KDE THEMES
+
+Oxygen is the default, but artwork should come from any Plasma desktop theme,
+icon theme and colour scheme. Today the build reads fixed Oxygen paths
+(`oxygen/desktoptheme/oxygen`, `oxygen-icons`) into `assets/oxygen-*`, and the
+runtime reads those directories. The runtime already consumes generic Plasma
+FrameSvg pieces (`pieces.tsv`), so most work is in the exporters.
+
+1. [ ] **Theme selection.** Make variables name the Plasma theme directory, icon
+   theme and colour scheme, defaulting to Oxygen. Asset directories are named by
+   role (panel, tasks, tray, icons), not by theme; `config/panel.json` keys keep
+   working.
+2. [ ] **Complete FrameSvg.** `src/dock/export.cpp` refuses Breeze
+   (`libplasma/src/desktoptheme/breeze`): it tiles the center (`hint-tile-center`),
+   tiles borders (no `hint-stretch-borders`) and has insets (`hint-*-inset`).
+   Port these from libplasma/KSvg FrameSvg, record each piece's mode in
+   `pieces.tsv`, and draw tiles in `src/dock/frame.hpp`. Check the arithmetic
+   against FrameSvg's source, then export Breeze, Breeze Light and Breeze Dark.
+3. [ ] **Colours.** Use the theme's `colors` file; when it has none (Breeze),
+   use the selected colour scheme, as Plasma does.
+4. [ ] **plasmarc.** Read blur, contrast and opacity settings per theme instead
+   of Oxygen's values.
+5. [ ] **Icon themes.** Look up tray, task and folder icons through the
+   freedesktop icon theme rules (`index.theme`, `Inherits`, sizes, scalable,
+   symbolic) instead of fixed `oxygen-icons` paths. `themes/*.tsv` names icons by
+   standard name.
+6. [ ] **Window buttons.** Oxygen's decoration is C++ that `src/buttons/export.cpp`
+   reproduces; Breeze's is separate code. Aurorae decorations are SVG and are
+   the generic path; other compiled decorations each need a port.
+
 ## SCOPE AND CONSTRAINTS
 
 - Keep WindowServer and the system's non-bar services running. Native Dock service
