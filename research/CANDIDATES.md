@@ -61,25 +61,20 @@ LuaJIT is evaluated here as requested; runtime-language policy is unchanged.
 installed paths, elevation, lifecycle ordering and command status. Bash directly
 expresses the existing command pipelines and environment setup.
 
-**Measured:** `mak4 status` takes 503-518 ms, while its eight feature checks run
-in parallel without it take 123-135 ms; Bash startup is about 10 ms and a single
-feature 30 ms. The difference is `run_all`'s per-feature result collection, which
-runs about ten command substitutions per feature (each forks Bash) plus `ps` and
-`pgrep`, one feature after another.
-
-**C/C++:** A small supervisor built on the suckless template's `arg.h` and `util.c`
-can take the mechanical part: start the jobs, take elapsed time and peak RSS from
-`wait4`, find PIDs and RSS through libproc, and print each row as its job ends.
-Bash keeps the policy (elevation, builds, load order, which jobs run). Preserve
-the menu-bar job running alongside Dock/Finder loading on `on`, teardown before
-legacy builds on `off`, exit codes, `MAK4_REPORT_DIR` and the aggregate tests in
-`tests/runtime-state.sh`.
+**Current:** `run_all` starts the feature jobs and keeps the policy (elevation,
+builds, load order, which jobs run); [mak4-report](../src/report.c), built on the
+suckless template's `arg.h` and `util.c`, prints each job's row and the totals
+and finds processes through the kernel's process table and libproc. Before it,
+per-feature result collection forked Bash about ten times per feature and made
+`mak4 status` take 503-518 ms against 123-135 ms for the bare feature checks; it
+now takes 267-284 ms with the same output. The rest is job start-up and state
+tidying in Bash.
 
 **LuaJIT:** Can express the same policy, with native process/filesystem calls or
 bindings. It replaces one interpreter with another and saves no dependency unless
 enough Bash/helper code is removed. No measured reason currently favors it over
-the existing native executables. **Disposition:** move job supervision and
-reporting into a native helper; keep build-time shell glue.
+the existing native executables. **Disposition:** keep the remaining Bash orchestration until a measured cost
+remains; keep build-time shell glue.
 
 ### zlib
 
