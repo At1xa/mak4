@@ -246,16 +246,17 @@ package replacement. Librarian is incompatible, so is not a direct substitute.
 [build-tray.sh](../assets/build-tray.sh) rasterize recolored/filtered upstream SVG
 artwork into shipped PNGs. This is asset generation, not panel-frame rendering.
 
-**C/C++:** A native asset converter could use an existing SVG library. The project
-already has Qt SVG exporters, making reuse worth checking before introducing
-another renderer. Replacing librsvg entirely requires establishing coverage of
-the actual Oxygen SVG features and intended colors, sizing and transparency.
-Implementing an SVG renderer from scratch is not justified by the current need.
+**C/C++:** QtSvg 6.12, which the Qt exporters already link, was tried as the
+rasterizer with `QSvgRenderer::render` into each target size. Over the shipped
+Oxygen icon set, 110 of the 260 SVG-rendered PNGs differ from librsvg's by more
+than two levels on average and several by 40-110 (kopete, kmail2,
+applications-office, media-optical, including 16 and 22 px media-optical-dvd-video):
+QtSvg drops mesh gradients, caps mask and filter buffers and leaves some references
+unresolved. Implementing an SVG renderer from scratch is not justified.
 
 **LuaJIT:** Would still need a renderer through FFI or a subprocess; changing the
 driver language does not remove SVG parsing/rasterization. **Disposition:**
-investigate consolidating asset generation into existing C++ exporters; no
-renderer parity is claimed until verified on the actual source assets.
+retain librsvg for asset generation; it runs only when assets are rebuilt.
 
 ### rsync
 
