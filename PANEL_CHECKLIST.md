@@ -104,26 +104,10 @@ Exact interfaces and source locations: [native menu ownership](research/MENU_BAR
 
 ## PERL AND PYTHON REPLACEMENT
 
-This is a planned dependency cleanup, not implemented behavior. Keep native
-menu-bar retirement as the primary workstream. Use focused C/C++ changes; no
-LuaJIT runtime is needed for these operations. Retain Bash for build wrappers
-where it only invokes existing native tools.
-
-### Scope
-
-Replace this Python entry point outside REA:
-
-| Entry point | Replacement boundary |
-| --- | --- |
-| `research/tools/controlcenter-check` | Objective-C++ geometry/action/restoration fixture using native JSON handling |
-
-Leave REA itself, its packages and its integration tools unchanged:
+Perl and Python are gone outside REA. Leave REA itself, its packages and its
+integration tools unchanged:
 `research/tools/rea`, `rea-session`, `rea-swiftc`, `rea-control-center` and
-`reverse`. Merely living under `research/tools` does not make a tool part of REA;
-the one above performs independent work. This scope removes Python launchers,
-not the disposable SwiftUI fixture used by `custom-status-probe`.
-
-### Ordered changes and acceptance
+`reverse`. Merely living under `research/tools` does not make a tool part of REA.
 
 1. [x] **Native timeouts.** `mak4` timing uses `mak4-stat ms` (`src/stat.c`).
    `scripts/agents.lua` bounds each agent turn with LuaJIT FFI process-group
@@ -136,58 +120,12 @@ not the disposable SwiftUI fixture used by `custom-status-probe`.
    Wi-Fi probe; make builds `controlcenter-probe`'s library and client, and its
    Bash launcher loads the library under its content hash. `custom-status-probe`
    is Bash and keeps its scoped SwiftBridging VFS overlay.
-5. [ ] **Native Control Center check.** Port the orchestration and assertions in
-   `controlcenter-check` into an Objective-C++ opt-in fixture, reusing existing
-   probe clients and Foundation JSON parsing. Preserve explicit PID/module input,
-   no-popup behavior, geometry tolerances, native/host root identity checks and
-   restoration on every failure path. Source contains old independent-preview
-   assumptions: reconcile with current tray ownership before asserting coverage.
-   Keep it outside default tests; use the installed runtime and check the panel
-   before live changes. Do not toggle user settings or treat synthetic input as
-   proof of physical interaction behavior.
+5. [x] **Control Center check.** `make test-status-tracking` covers popup anchors and
+   restoration of hosted tray items; `controlcenter-probe` inspects Control Center.
 6. [x] **Native blur calculator.** `make kawase-sigma` (C++) reproduces all 15
    `blurSigma` values and reports the Kawase/Gaussian edge difference.
-7. [ ] **Final dependency audit.** Search tracked executable sources, build rules
-   and launchers for Perl/Python shebangs, direct and generated invocations,
-   `shasum` and NumPy imports. Allow only the named REA exclusions; inspect false
-   matches such as Objective-C `superlayer`. Verify installed helper paths as well
-   as checkout paths. Update dependency/candidate documentation and retire obsolete
-   entry points only after their callers use the replacements. Do not claim removal
-   of Python/Perl internal to external agent clients or excluded REA packages.
-
-### Implementation specifications
-
-Names below are proposed interfaces, not commands that exist yet. Split changes
-by the boundaries below so each commit builds and preserves its existing callers.
-Keep the existing make build; do not migrate build systems during this cleanup.
-
-**A. Control Center assertions (`research/tools/controlcenter-check.mm`).** Parse
-PID/output/module/no-popup options explicitly; reject invalid arguments before
-touching a live owner. Replace subprocess JSON parsing with Foundation dictionaries
-and typed rectangle validation; run clients using argument-vector spawning with
-timeouts and captured exit status. Preserve the three layout cases and measured
-popup comparison tolerances, after checking their current runtime applicability.
-Use a scoped restoration guard retaining original config bytes, roots and popup
-state. Restore in reverse order on both exceptions and normal exit, and report
-restoration failure separately rather than overriding the original error. Signals
-should request orderly cancellation; recovery cannot be guaranteed after SIGKILL
-or process death, so retain a documented explicit restore path. Test geometry and
-malformed responses with saved/synthetic input first. Keep output as fixture
-evidence under research/local, not as new current-state documentation.
-
-**J. Removal and release.** After A through I, enumerate executable files from
-`git ls-files`, inspect shebangs and direct/generated commands, and classify every
-remaining interpreter reference against the five explicit REA exclusions. Search
-for NumPy imports and Perl-backed hash commands as well as language names. Inspect
-installation manifests and run the new helpers from an installation independent
-of checkout paths. Keep cached historical probe sources as evidence rather than
-rewriting them to claim compliance; they are not executable dependencies unless a
-current caller runs them. Update CANDIDATES.md only when each contract is verified.
-
-For each runtime change, run `make test AUTO_INSTALL=0`, appropriate focused
-checks, `make install`, then make a focused commit. Before live changes run
-`pgrep -fl 'panel-items panel'`, preserve windows/settings and restore test state.
-Documentation-only planning requires link/content validation, not runtime tests.
+7. [x] **Final dependency audit.** No tracked or installed file outside the five REA
+   tools has a Perl or Python shebang or calls Perl, Python, `shasum` or NumPy.
 
 ## MEDIA FALLBACK EVALUATION
 
