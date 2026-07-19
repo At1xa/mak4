@@ -145,7 +145,9 @@ inline bool kwinFilters(NSVisualEffectView *view,int strength,bool contrast){
     if(!backdrop || !filterClass)return false;
     auto filter=[&](NSString *type){return ((id(*)(Class,SEL,NSString *))objc_msgSend)(filterClass,sel_registerName("filterWithType:"),type);};
     NSMutableArray *filters=[NSMutableArray new];
-    if(sigma){id blur=filter(@"gaussianBlur");[blur setValue:@(sigma) forKey:@"inputRadius"];[filters addObject:blur];}
+    // Without inputNormalizeEdges, blur_surface fails on a layer shorter than 2.8 x radius,
+    // which the 48 pt panel is from strength 6 up (make probe-backdrop-edge).
+    if(sigma){id blur=filter(@"gaussianBlur");[blur setValue:@(sigma) forKey:@"inputRadius"];[blur setValue:@YES forKey:@"inputNormalizeEdges"];[filters addObject:blur];}
     SEL wrap=sel_registerName("valueWithCAColorMatrix:");
     if(contrast && [NSValue respondsToSelector:wrap]){
         id matrix=filter(@"colorMatrix");

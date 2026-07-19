@@ -189,45 +189,42 @@ FrameSvg pieces (`pieces.tsv`), so most work is in the exporters.
 ## KWIN BLUR
 
 KWin blurs behind a panel with dual Kawase (strength 1-15, default 15). mak4 asks
-WindowServer's backdrop for a Gaussian of the same width (`blurSigma`). At the
-default strength the panel currently shows the contrast-adjusted background with
-no blur (below). Required: a KWin-like blur behind the panel, inside the panel's
-one window per Space, at a cost close to today's.
+WindowServer's backdrop for a Gaussian of the same width (`blurSigma`) with
+`inputNormalizeEdges`, inside the panel's one window per Space.
 
 - `make kawase-sigma`: at equal width, KWin's blur and an ideal Gaussian differ by
   at most 5-6 levels of 255 across a black-to-white edge for strengths 3-15 (5.8 at
   15) and 11-12 at strengths 1-2.
-- `make probe-backdrop-edge` measures the live backdrop configured as the panel's.
-  WindowServer limits the blur to the backdrop layer's bounds, clipped to its
-  window; a mask does not count. Through a 48 pt strip, a 240 pt layer reaches
-  sigma 75 for radius 89.54, while a 48-60 pt layer peaks near 22 at radius 30-40
-  and gives no blur from about 80. The 48 pt panel backdrop therefore does not blur
-  at the default strength; strengths 3 and 5 measure 7.0 and 13.5 for 6.97 and
-  14.79.
+- `CA::OGL::Context::blur_surface` grows the destination by `ceil(2.8 x radius)`
+  per side and intersects it with the source surface; the backdrop's source is its
+  capture, clipped to the window. Without `inputNormalizeEdges` (or
+  `inputNormalizeEdgesTransparent`) the blur of a layer shorter than 2.8 x radius
+  fails outright, in WindowServer and in an own-process `CARenderer` alike; on the
+  48 pt panel that is strength 6 and up. `inputHardEdges` only reduces the error.
+- `make probe-backdrop-edge` measures the live backdrop configured as the panel's,
+  through a 48 pt strip: strengths 3, 5, 10 and 15 measure sigma 7.0, 14.0, 44.5
+  and 91.5 for 6.97, 14.79, 43.65 and 89.54, within 6.4 levels of KWin from
+  strength 10.
+- The normalized blur samples only the capture, so content more than the margin
+  outside the window does not reach it, unlike KWin's 150 pt expansion.
 - QuartzCore's backdrop blur (`default.metallib`) downsamples, then runs separable
   `narrow_blur_7` to `narrow_blur_27` kernels; it is not an ideal Gaussian either.
 - `make probe-blur-cost` blurs the same noise to the same smoothness, reading the
   panel plus KWin's 150 pt expansion (3448 x 696 px at 2x) and writing only the
   panel (2848 x 96 px). Its Kawase passes follow KWin's `blur.cpp`, whose shaders,
   offsets and halfpixel are the same in 6.4.6 and 6.8.2. On an M2 per frame:
-  strength 5, Core Animation 0.40-0.47 ms and Kawase 0.70-1.03 ms; strength 15,
+  strength 5, Core Animation 0.40-0.51 ms and Kawase 0.70-1.09 ms; strength 15,
   0.83-0.93 ms and 1.10-1.17 ms. Without KWin's copy of the background, which
   WindowServer's capture would replace, Kawase takes 0.79-0.86 and 0.90-1.00 ms.
-  Kawase is not cheaper. The current panel at the default strength does almost no
-  blur work, so a working blur of either kind costs more than today.
+  Kawase is not cheaper. At strength 15, Core Animation with `inputNormalizeEdges`
+  on the 96 px-tall window capture takes 0.82-0.91 ms.
 
-1. [ ] **Unclipped backdrop in the panel window.** Grow the panel window's fixed
-   envelope downwards until its backdrop layer is tall enough for the requested
-   radius, masked to the panel. A separate backdrop window is excluded. First probe
-   with an own-process window: that presses on its transparent, masked part reach
-   the window below, that coverage and Mission Control ignore it, and what the
-   larger quarter-resolution capture costs. Remeasure with `make probe-backdrop-edge`.
-2. [ ] **KWin's blur in WindowServer.** Locate the QuartzCore routine that encodes
-   the backdrop's `downsample_blur`/`narrow_blur` passes on the admitted build and
-   its texture/encoder contract (exact-build REA). Develop a dual Kawase
-   replacement against the same CA::OGL path in an own-process renderer first,
-   then admit and install it in WindowServer with exact restoration. The edge
-   comparison above is its acceptance measure.
+1. [ ] **Visual check.** Confirm on the installed panel that the blur at strength 15
+   matches KWin's look, including the panel's top and bottom edges.
+2. [ ] **KWin's blur in WindowServer.** Only if the Gaussian's edge difference is
+   visible: replace the backdrop's `downsample_blur`/`narrow_blur` passes with dual
+   Kawase, developed against the same CA::OGL path in an own-process renderer
+   first, then admitted and installed in WindowServer with exact restoration.
 
 ## SCOPE AND CONSTRAINTS
 
