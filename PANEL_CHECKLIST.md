@@ -265,6 +265,12 @@ WindowServer's backdrop for a Gaussian of the same width (`blurSigma`).
   14.79.
 - QuartzCore's backdrop blur (`default.metallib`) downsamples, then runs separable
   `narrow_blur_7` to `narrow_blur_27` kernels; it is not an ideal Gaussian either.
+- `make probe-blur-cost` blurs the same noise to the same smoothness on a 3448 x 696
+  px texture (the panel plus KWin's 150 pt expansion at 2x). On an M2, Core
+  Animation's gaussianBlur takes 0.72-0.82 ms per frame and KWin's eight Kawase
+  passes 0.89-0.98 ms (0.59-0.69 ms GPU), so Kawase is not cheaper. The current
+  panel at the default strength does almost no blur work, so a working blur of
+  either kind costs more than today.
 
 1. [ ] **Unclipped backdrop.** Give the backdrop a layer tall enough for the
    requested radius, masked to the panel, inside a window that holds it. The panel

@@ -461,6 +461,13 @@ probe-backdrop-edge:
 	$(CXX) $(CXXFLAGS) -fobjc-arc research/tools/backdrop-edge-probe.mm -framework AppKit -framework QuartzCore -o research/local/backdrop-edge/probe
 	research/local/backdrop-edge/probe
 
+# GPU cost of Core Animation's gaussianBlur and KWin's dual Kawase at equal width.
+.PHONY: probe-blur-cost
+probe-blur-cost:
+	@mkdir -p research/local/blur-cost
+	$(CXX) $(CXXFLAGS) -fobjc-arc research/tools/blur-cost-probe.mm -framework AppKit -framework Metal -framework QuartzCore -o research/local/blur-cost/probe
+	research/local/blur-cost/probe
+
 # Read-only: CoreWLANKit's signal bars against mak4's KDE Wi-Fi levels.
 .PHONY: probe-wifi-scale
 probe-wifi-scale:
