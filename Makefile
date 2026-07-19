@@ -454,6 +454,13 @@ kawase-sigma:
 	$(CXX) $(CXXFLAGS) research/tools/kawase-sigma.cpp -o research/local/kawase-sigma/kawase-sigma
 	research/local/kawase-sigma/kawase-sigma
 
+# WindowServer's backdrop blur, set up as the panel's, against KWin's on an edge.
+.PHONY: probe-backdrop-edge
+probe-backdrop-edge:
+	@mkdir -p research/local/backdrop-edge
+	$(CXX) $(CXXFLAGS) -fobjc-arc research/tools/backdrop-edge-probe.mm -framework AppKit -framework QuartzCore -o research/local/backdrop-edge/probe
+	research/local/backdrop-edge/probe
+
 # Read-only: CoreWLANKit's signal bars against mak4's KDE Wi-Fi levels.
 .PHONY: probe-wifi-scale
 probe-wifi-scale:

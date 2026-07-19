@@ -248,6 +248,36 @@ FrameSvg pieces (`pieces.tsv`), so most work is in the exporters.
    reproduces; Breeze's is separate code. Aurorae decorations are SVG and are
    the generic path; other compiled decorations each need a port.
 
+## KWIN BLUR
+
+KWin blurs behind a panel with dual Kawase (strength 1-15, default 15). mak4 asks
+WindowServer's backdrop for a Gaussian of the same width (`blurSigma`).
+
+- `make kawase-sigma`: at equal width, KWin's blur and an ideal Gaussian differ by
+  at most 5-6 levels of 255 across a black-to-white edge for strengths 3-15 (5.8 at
+  15) and 11-12 at strengths 1-2.
+- `make probe-backdrop-edge` measures the live backdrop configured as the panel's.
+  WindowServer limits the blur to the backdrop layer's bounds, clipped to its
+  window; a mask does not count. Through a 48 pt strip, a 240 pt layer reaches
+  sigma 75 for radius 89.54, while a 48-60 pt layer peaks near 22 at radius 30-40
+  and gives no blur from about 80. The 48 pt panel backdrop therefore does not blur
+  at the default strength; strengths 3 and 5 measure 7.0 and 13.5 for 6.97 and
+  14.79.
+- QuartzCore's backdrop blur (`default.metallib`) downsamples, then runs separable
+  `narrow_blur_7` to `narrow_blur_27` kernels; it is not an ideal Gaussian either.
+
+1. [ ] **Unclipped backdrop.** Give the backdrop a layer tall enough for the
+   requested radius, masked to the panel, inside a window that holds it. The panel
+   window is 71 pt; growing it, or a separate backdrop window below it, changes the
+   one-window-per-Space composition, input region and coverage, and needs a
+   decision. Remeasure with `make probe-backdrop-edge`.
+2. [ ] **KWin's blur in WindowServer.** Locate the QuartzCore routine that encodes
+   the backdrop's `downsample_blur`/`narrow_blur` passes on the admitted build and
+   its texture/encoder contract (exact-build REA). Develop a dual Kawase
+   replacement against the same CA::OGL path in an own-process renderer first,
+   then admit and install it in WindowServer with exact restoration. The edge
+   comparison above is its acceptance measure.
+
 ## SCOPE AND CONSTRAINTS
 
 - Keep WindowServer and the system's non-bar services running. Native Dock service
