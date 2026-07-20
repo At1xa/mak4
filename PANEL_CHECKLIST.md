@@ -226,11 +226,14 @@ WindowServer's backdrop for a Gaussian of the same width (`blurSigma`) with
   `widgets/panel-background.svg` that mak4 renders. `make probe-backdrop-contrast`:
   the backdrop applies the matrix on sRGB as KWin does (rms 0.9-3.1 per channel at
   strengths 5 and 15; 58-63 if it were linear light, 58-88 without it).
-- Apple's `Menubar` output (WindowServer, layer 24, full width, 48 pt) lies directly
-  under the panel (layer 26), so the panel's backdrop blurs Apple's frosted bar rather
-  than the windows and wallpaper: over white and black windows the panel body differs
-  by 4-5 levels where the frame's alpha (0.07-0.6) gives 15-35. Under KDE nothing
-  lies between the panel and the windows.
+- `make probe-panel-kwin` compares the live top panel with KWin's blur and contrast
+  of the pixels below the panel window, under mak4's Oxygen frame (black at its SVG
+  opacities; the SVG has no colour-scheme classes). Away from text and icons the
+  body matches to about one level, with Apple's `Menubar` output present or retired
+  (`mak4 menubar outputs-retire`). On a dark, unsaturated wallpaper (about
+  40/24/20) the contrast step leaves a tint of 4-5 levels, as KWin would. AppKit
+  moves a window placed there below the published 48 pt bar, so a test window does
+  not reach most of the panel; layer 0 would also count as covering it.
 - QuartzCore's backdrop blur (`default.metallib`) downsamples, then runs separable
   `narrow_blur_7` to `narrow_blur_27` kernels; it is not an ideal Gaussian either.
 - `make probe-blur-cost` blurs the same noise to the same smoothness, reading the
