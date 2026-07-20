@@ -457,6 +457,13 @@ kawase-sigma:
 	$(CXX) $(CXXFLAGS) research/tools/kawase-sigma.cpp -o research/local/kawase-sigma/kawase-sigma
 	research/local/kawase-sigma/kawase-sigma
 
+# The Metal dual-Kawase port (KWin blur shaders) against the kawase.hpp CPU model.
+.PHONY: probe-kawase-metal
+probe-kawase-metal:
+	@mkdir -p research/local/kawase-metal
+	$(CXX) -arch $(ARCH) $(CXXFLAGS) -std=c++20 -fobjc-arc -Iresearch/tools research/tools/kawase-metal-probe.mm -framework Metal -framework Foundation -framework QuartzCore -o research/local/kawase-metal/probe
+	research/local/kawase-metal/probe
+
 # WindowServer's backdrop blur, set up as the panel's, against KWin's on an edge.
 .PHONY: probe-backdrop-edge
 probe-backdrop-edge:
