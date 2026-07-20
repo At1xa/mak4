@@ -13,7 +13,6 @@
 
 static const double blurSigma[16] = {0, 2.01, 2.61, 6.97, 8.23, 14.79, 18.09, 21.51, 24.64, 27.85, 43.65, 52.38, 61.63, 71.02, 80.08, 89.54};
 static const int blurIterations[16] = {0, 1, 1, 2, 2, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4};
-static const double blurExpand[5] = {0, 10, 20, 50, 150};
 
 @interface EdgeView : NSView
 @end
@@ -91,7 +90,7 @@ int main()
 			[CATransaction setDisableActions:YES];
 			backdrop.filters = @[blur];
 			int iterations = blurIterations[strength];
-			[backdrop setValue:@(blurExpand[iterations]) forKey:@"marginWidth"];
+			[backdrop setValue:@0 forKey:@"marginWidth"];
 			[backdrop setValue:@(std::max(0.25, 1.0 / (1 << iterations))) forKey:@"scale"];
 			for (CALayer *sibling in backdrop.superlayer.sublayers)
 				if (sibling != backdrop)

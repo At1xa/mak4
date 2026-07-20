@@ -205,14 +205,26 @@ WindowServer's backdrop for a Gaussian of the same width (`blurSigma`) with
   through a 48 pt strip: strengths 3, 5, 10 and 15 measure sigma 7.0, 14.0, 44.5
   and 91.5 for 6.97, 14.79, 43.65 and 89.54, within 6.4 levels of KWin from
   strength 10.
-- The normalized blur samples only the capture, so content more than the margin
-  outside the window does not reach it, unlike KWin's 150 pt expansion.
+- KWin's `blur.cpp` reads only the blur shape's bounding rect: the screen under it
+  is copied at logical size into clamp-to-edge textures, downsampled and upsampled,
+  the last pass at device size. `expandSize` only enlarges repaints and shrinks
+  opaque regions; nothing outside the rect is sampled. The backdrop likewise reads
+  only its layer's bounds (the panel rect), whatever its `marginWidth`, so mak4
+  sets no margin.
+- `make probe-backdrop-kwin` blurs a structured background through a 48 pt strip
+  inside a larger window and compares it with that KWin model of the same pixels
+  (max/rms, levels of 255, strengths 5/10/15): `inputNormalizeEdges` 22/4.3,
+  13/3.5, 4.8/1.8; `inputNormalizeEdgesTransparent` 20/4.2, 15/3.7, 5.9/2.4;
+  `inputHardEdges` 55/12, 75/29, 138/51; no key 73/14, 87/38, 97/54. Capture scale
+  1, 0.5 or the panel's changes these by about one level. What remains is the
+  Gaussian's shape against Kawase's on hard edges.
 - QuartzCore's backdrop blur (`default.metallib`) downsamples, then runs separable
   `narrow_blur_7` to `narrow_blur_27` kernels; it is not an ideal Gaussian either.
 - `make probe-blur-cost` blurs the same noise to the same smoothness, reading the
-  panel plus KWin's 150 pt expansion (3448 x 696 px at 2x) and writing only the
-  panel (2848 x 96 px). Its Kawase passes follow KWin's `blur.cpp`, whose shaders,
-  offsets and halfpixel are the same in 6.4.6 and 6.8.2. On an M2 per frame:
+  panel plus a 150 pt expansion (3448 x 696 px at 2x; KWin reads only the panel)
+  and writing only the panel (2848 x 96 px), so it overstates both blurs. Its Kawase
+  passes follow KWin's `blur.cpp`, whose shaders, offsets and halfpixel are the
+  same in 6.4.6 and 6.8.2. On an M2 per frame:
   strength 5, Core Animation 0.40-0.51 ms and Kawase 0.70-1.09 ms; strength 15,
   0.83-0.93 ms and 1.10-1.17 ms. Without KWin's copy of the background, which
   WindowServer's capture would replace, Kawase takes 0.79-0.86 and 0.90-1.00 ms.

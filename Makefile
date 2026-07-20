@@ -464,6 +464,13 @@ probe-backdrop-edge:
 	$(CXX) $(CXXFLAGS) -fobjc-arc research/tools/backdrop-edge-probe.mm -framework AppKit -framework QuartzCore -o research/local/backdrop-edge/probe
 	research/local/backdrop-edge/probe
 
+# WindowServer's backdrop in each edge mode against KWin's blur of the same background.
+.PHONY: probe-backdrop-kwin
+probe-backdrop-kwin:
+	@mkdir -p research/local/backdrop-kwin
+	$(CXX) $(CXXFLAGS) -fobjc-arc research/tools/backdrop-kwin-probe.mm -framework AppKit -framework QuartzCore -o research/local/backdrop-kwin/probe
+	research/local/backdrop-kwin/probe
+
 # GPU cost of Core Animation's gaussianBlur and KWin's dual Kawase at equal width.
 .PHONY: probe-blur-cost
 probe-blur-cost:
