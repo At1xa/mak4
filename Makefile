@@ -471,6 +471,13 @@ probe-backdrop-kwin:
 	$(CXX) $(CXXFLAGS) -fobjc-arc research/tools/backdrop-kwin-probe.mm -framework AppKit -framework QuartzCore -o research/local/backdrop-kwin/probe
 	research/local/backdrop-kwin/probe
 
+# The panel's blur + backgroundcontrast colorMatrix against KWin's on coloured bands.
+.PHONY: probe-backdrop-contrast
+probe-backdrop-contrast:
+	@mkdir -p research/local/backdrop-contrast
+	$(CXX) $(CXXFLAGS) -fobjc-arc research/tools/backdrop-contrast-probe.mm -framework AppKit -framework QuartzCore -o research/local/backdrop-contrast/probe
+	research/local/backdrop-contrast/probe
+
 # GPU cost of Core Animation's gaussianBlur and KWin's dual Kawase at equal width.
 .PHONY: probe-blur-cost
 probe-blur-cost:

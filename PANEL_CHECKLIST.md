@@ -213,11 +213,24 @@ WindowServer's backdrop for a Gaussian of the same width (`blurSigma`) with
   sets no margin.
 - `make probe-backdrop-kwin` blurs a structured background through a 48 pt strip
   inside a larger window and compares it with that KWin model of the same pixels
-  (max/rms, levels of 255, strengths 5/10/15): `inputNormalizeEdges` 22/4.3,
-  13/3.5, 4.8/1.8; `inputNormalizeEdgesTransparent` 20/4.2, 15/3.7, 5.9/2.4;
-  `inputHardEdges` 55/12, 75/29, 138/51; no key 73/14, 87/38, 97/54. Capture scale
-  1, 0.5 or the panel's changes these by about one level. What remains is the
-  Gaussian's shape against Kawase's on hard edges.
+  (max/rms, levels of 255, strengths 5/10/15): `inputNormalizeEdges` 13/3.9,
+  26/7.0, 26/8.3; `inputNormalizeEdgesTransparent` 15/3.8, 27/7.1, 28/8.6;
+  `inputHardEdges` 50/11, 78/29, 66/32; no key 50/13, 89/38, 103/54. The error
+  depends on where the strip's ends fall on the bands (a hard edge at an end gives
+  the larger values): normalizing averages what clamp-to-edge repeats. Capture
+  scale 1, 0.5 or the panel's changes these by about one level.
+- KWin's backgroundcontrast (chain position 21, after the blur) multiplies the
+  sRGB-encoded blurred pixels as `tex * (contrast * saturation * intensity)`, the
+  translation weighted by alpha; `contrastMatrix` is the same matrix. With the effect
+  active Plasma uses `translucent/` SVGs; Oxygen's is a link to the 70%-body
+  `widgets/panel-background.svg` that mak4 renders. `make probe-backdrop-contrast`:
+  the backdrop applies the matrix on sRGB as KWin does (rms 0.9-3.1 per channel at
+  strengths 5 and 15; 58-63 if it were linear light, 58-88 without it).
+- Apple's `Menubar` output (WindowServer, layer 24, full width, 48 pt) lies directly
+  under the panel (layer 26), so the panel's backdrop blurs Apple's frosted bar rather
+  than the windows and wallpaper: over white and black windows the panel body differs
+  by 4-5 levels where the frame's alpha (0.07-0.6) gives 15-35. Under KDE nothing
+  lies between the panel and the windows.
 - QuartzCore's backdrop blur (`default.metallib`) downsamples, then runs separable
   `narrow_blur_7` to `narrow_blur_27` kernels; it is not an ideal Gaussian either.
 - `make probe-blur-cost` blurs the same noise to the same smoothness, reading the

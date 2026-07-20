@@ -141,7 +141,7 @@ int main()
 		NSScreen *screen = NSScreen.mainScreen;
 		NSRect s = screen.frame;
 		int scale = (int)screen.backingScaleFactor;
-		NSRect backFrame = NSMakeRect(NSMidX(s) - 500, NSMidY(s) - 200, 1000, 400);
+		NSRect backFrame = NSMakeRect(NSMidX(s) - 440, NSMidY(s) - 64, 880, 128);
 		NSRect stripFrame = NSMakeRect(NSMidX(backFrame) - stripW / 2, NSMidY(backFrame) - stripH / 2, stripW, stripH);
 		NSPanel *back = panel(backFrame, NSStatusWindowLevel + 10);
 		back.contentView = [[PatternView alloc] initWithFrame:NSMakeRect(0, 0, NSWidth(backFrame), NSHeight(backFrame))];
