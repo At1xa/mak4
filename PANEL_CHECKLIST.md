@@ -230,8 +230,10 @@ original instructions.
   4.7/0.60, 2.2/0.54 and 2.2/0.58: saturated colours near black lose precision in
   Core Animation's sRGB-to-display matching and the 10-bit surface. QuartzCore's
   Gaussian with `inputNormalizeEdges` measures 33/3.6, 46/7.9, 30/8.4 and 34/8.8.
-- The hook's passes take 0.66-0.87 ms of GPU time per blur on the 2848 x 96 px
-  panel at strength 15 (M2, stage-boundary timestamps, `kawase-status`).
+- The hook's passes take 0.66-1.07 ms of GPU time per blur on the 2848 x 96 px panel
+  at strength 15, as session means (1.3 ms in the first seconds after start). This is
+  from the first pass's start to the last pass's end, which can include other GPU
+  work (M2, stage-boundary timestamps, `kawase-status`).
 - `make kawase-sigma`: at equal width, KWin's blur and an ideal Gaussian differ by
   at most 5-7 levels of 255 across a black-to-white edge for strengths 3-15 (5.8 at
   15) and 11-12 at strengths 1-2.
