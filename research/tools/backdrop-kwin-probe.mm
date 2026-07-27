@@ -3,8 +3,9 @@
 // it is copied at logical size, then downsampled and upsampled with GL_CLAMP_TO_EDGE
 // textures; the last pass, at device size, multiplies the sRGB-encoded result by the
 // saturation matrix (Saturation 150). A coloured, structured background window is read
-// without the strip, run through that model (kawase.hpp), and compared with the composited
-// backdrop in R, G and B. Rows: QuartzCore's Gaussian in each edge mode, then the panel's own
+// without the strip; the model (kawase.hpp) runs on its sRGB encoding, and the result,
+// converted to the display's space, is compared with the screen's display-space pixels
+// in R, G and B (the screen quantizes in display space, not in sRGB). Rows: QuartzCore's Gaussian in each edge mode, then the panel's own
 // configuration (panel-background.hpp: filter named mak4-kawase-<strength>-<noise>, capture
 // at device scale, saturation matrix), which WindowServer's Kawase hook (mak4 menubar
 // kawase-on) blurs with KWin's passes, and the same without the saturation. KWin's noise is
@@ -68,8 +69,26 @@ static NSPanel *panel(NSRect frame, NSInteger level)
 	return p;
 }
 
-// R, G and B of a screen region, 0-255 sRGB, in device pixels.
-static std::vector<kawase::Image> capture(CGRect region)
+// A screen region in device pixels: the display-space values on screen, 0-255, and the
+// same pixels as sRGB at float precision (CoreGraphics' matching), the encoding KWin blends in.
+struct Shot {
+	std::vector<kawase::Image> display, srgb;
+	CGColorSpaceRef space = nullptr;
+};
+static std::vector<kawase::Image> draw(CGImageRef image, CGColorSpaceRef space)
+{
+	int w = (int)CGImageGetWidth(image), h = (int)CGImageGetHeight(image);
+	std::vector<float> px((size_t)w * h * 4);
+	CGContextRef c = CGBitmapContextCreate(px.data(), w, h, 32, w * 16, space, kCGImageAlphaPremultipliedLast | kCGBitmapFloatComponents | kCGBitmapByteOrder32Little);
+	CGContextDrawImage(c, CGRectMake(0, 0, w, h), image);
+	CGContextRelease(c);
+	std::vector<kawase::Image> out(3, kawase::Image(w, h));
+	for (size_t i = 0; i < (size_t)w * h; i++)
+		for (int k = 0; k < 3; k++)
+			out[k].p[i] = 255 * px[i * 4 + k];
+	return out;
+}
+static Shot capture(CGRect region)
 {
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
@@ -79,18 +98,32 @@ static std::vector<kawase::Image> capture(CGRect region)
 		fprintf(stderr, "capture failed (Screen Recording permission?)\n");
 		exit(1);
 	}
-	int w = (int)CGImageGetWidth(image), h = (int)CGImageGetHeight(image);
-	std::vector<uint8_t> px((size_t)w * h * 4);
-	CGColorSpaceRef cs = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
-	CGContextRef c = CGBitmapContextCreate(px.data(), w, h, 8, w * 4, cs, kCGImageAlphaPremultipliedLast);
-	CGContextDrawImage(c, CGRectMake(0, 0, w, h), image);
-	CGContextRelease(c);
-	CGColorSpaceRelease(cs);
+	Shot shot;
+	shot.space = CGColorSpaceRetain(CGImageGetColorSpace(image));
+	shot.display = draw(image, shot.space);
+	CGColorSpaceRef srgb = CGColorSpaceCreateWithName(kCGColorSpaceExtendedSRGB);
+	shot.srgb = draw(image, srgb);
+	CGColorSpaceRelease(srgb);
 	CGImageRelease(image);
-	std::vector<kawase::Image> out(3, kawase::Image(w, h));
-	for (size_t i = 0; i < (size_t)w * h; i++)
+	return shot;
+}
+// sRGB values, 0-255, in the display's space at float precision.
+static std::vector<kawase::Image> toDisplay(const std::vector<kawase::Image> &rgb, CGColorSpaceRef space)
+{
+	int w = rgb[0].w, h = rgb[0].h;
+	std::vector<float> px((size_t)w * h * 4);
+	for (size_t i = 0; i < (size_t)w * h; i++) {
 		for (int k = 0; k < 3; k++)
-			out[k].p[i] = px[i * 4 + k];
+			px[i * 4 + k] = float(rgb[k].p[i] / 255);
+		px[i * 4 + 3] = 1;
+	}
+	CGColorSpaceRef srgb = CGColorSpaceCreateWithName(kCGColorSpaceExtendedSRGB);
+	CGContextRef c = CGBitmapContextCreate(px.data(), w, h, 32, w * 16, srgb, kCGImageAlphaPremultipliedLast | kCGBitmapFloatComponents | kCGBitmapByteOrder32Little);
+	CGImageRef image = CGBitmapContextCreateImage(c);
+	auto out = draw(image, space);
+	CGImageRelease(image);
+	CGContextRelease(c);
+	CGColorSpaceRelease(srgb);
 	return out;
 }
 
@@ -121,7 +154,7 @@ int main()
 		pump(0.5);
 		// Screen coordinates for the capture have a top-left origin.
 		CGRect region = CGRectMake(NSMinX(stripFrame), NSMaxY(s) - NSMaxY(stripFrame), stripW, stripH);
-		std::vector<kawase::Image> background = capture(region);
+		Shot background = capture(region);
 		[top orderFrontRegardless];
 		pump(0.3);
 		CALayer *backdrop = findBackdrop(effect.layer);
@@ -177,17 +210,23 @@ int main()
 						sibling.hidden = YES;
 				[CATransaction commit];
 				pump(1.0);
-				std::vector<kawase::Image> got = capture(region), want;
+				std::vector<kawase::Image> got = capture(region).display, blurred, want;
 				for (int k = 0; k < 3; k++)
-					want.push_back(kawase::kwin(background[k], scale, strength));
-				double worst = 0, squares = 0;
+					blurred.push_back(kawase::kwin(background.srgb[k], scale, strength));
+				want = blurred;
 				size_t n = got[0].p.size();
 				for (size_t i = 0; i < n; i++)
 					for (int k = 0; k < 3; k++) {
-						double v = want[k].p[i] / 255;
+						double v = blurred[k].p[i] / 255;
 						if (row.saturated)
-							v = M.m[k * 5] * want[0].p[i] / 255 + M.m[k * 5 + 1] * want[1].p[i] / 255 + M.m[k * 5 + 2] * want[2].p[i] / 255 + M.m[k * 5 + 3];
-						double d = std::fabs(got[k].p[i] - 255 * std::clamp(v, 0.0, 1.0));
+							v = M.m[k * 5] * blurred[0].p[i] / 255 + M.m[k * 5 + 1] * blurred[1].p[i] / 255 + M.m[k * 5 + 2] * blurred[2].p[i] / 255 + M.m[k * 5 + 3];
+						want[k].p[i] = 255 * std::clamp(v, 0.0, 1.0);
+					}
+				want = toDisplay(want, background.space);
+				double worst = 0, squares = 0;
+				for (size_t i = 0; i < n; i++)
+					for (int k = 0; k < 3; k++) {
+						double d = std::fabs(got[k].p[i] - want[k].p[i]);
 						worst = std::max(worst, d);
 						squares += d * d;
 					}

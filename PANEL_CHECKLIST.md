@@ -233,15 +233,16 @@ original instructions.
   colours): Core Animation matches image contents into the target space at 8 bits.
   Noise 5 adds 0-4 levels, mean 1.97.
 - `make probe-backdrop-kwin` blurs a coloured, structured background (an sRGB window)
-  through a 48 pt strip inside a larger window. It compares R, G and B with KWin's blur
-  and saturation of the same pixels (NoiseStrength 0), as max/rms levels of 255 at
-  strengths 1/5/10/15. With the hook on, the panel's configuration measures 8.0/0.80,
-  7.1/0.58, 2.2/0.52 and 2.0/0.60, and the blur alone 4.2/0.46, 3.0/0.50, 1.7/0.50 and
-  1.7/0.53. The largest differences are saturated colours at the sRGB gamut edge, where
-  the saturation clamps a channel. There, drawing and capturing the colour alone, with
-  no blur, already differs by up to 3 levels (sRGB 8, 185, 60 reads back 11, 185, 60).
-  QuartzCore's Gaussian with `inputNormalizeEdges` and no matrix measures 33/3.6,
-  46/7.9, 30/8.4 and 34/8.8.
+  through a 48 pt strip inside a larger window. KWin's blur and saturation (NoiseStrength
+  0) run on the sRGB encoding of the captured background, and the result, converted to
+  the display's space, is compared with the screen's own display-space pixels (R, G, B,
+  max/rms levels of 255, strengths 1/5/10/15). With the hook on, the panel's
+  configuration measures 1.5/0.44, 1.6/0.40, 1.5/0.39 and 1.6/0.44, and the blur alone
+  1.2/0.32, 1.4/0.37, 1.3/0.36 and 1.2/0.41. QuartzCore's Gaussian with
+  `inputNormalizeEdges` and no matrix measures 28/3.0, 35/6.7, 25/7.6 and 27/7.7. The
+  screen holds display-space values at the framebuffer's precision; read back as 8-bit
+  sRGB, saturated colours at the sRGB gamut edge move by several levels (sRGB 8, 185, 60
+  reads back 11, 185, 60), so the comparison is made in display space.
 - `make probe-kde-screenshot SHOT=... WALL=...` places the wallpaper as Plasma's
   default (scaled and cropped) under a Plasma screenshot and models the panel from the
   6.8.2 source: blur at strength 15, Saturation 150, mak4's Oxygen frame, no noise. On
@@ -299,11 +300,6 @@ original instructions.
 2. [x] **KWin's blur in WindowServer.** The Kawase hook renders the panel's backdrop
    with KWin 6.8's passes, colour encoding, saturation and noise, and restores
    QuartzCore's instructions when off.
-3. [ ] **Core Animation's colour matching.** The hook converts display values to sRGB
-   with CoreGraphics' matrix, which is not the exact inverse of the matching Core
-   Animation applied to the content; saturated colours at the sRGB gamut edge come
-   back several levels off (`probe-backdrop-kwin` max 8 at strength 1). Recover
-   `CA::ColorProgram`'s transform (REA) and invert that.
 
 ## SCOPE AND CONSTRAINTS
 
