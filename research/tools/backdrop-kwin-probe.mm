@@ -1,14 +1,14 @@
-// How closely WindowServer's backdrop reproduces KWin's blur and backgroundcontrast of the
-// same background. KWin (plugins/blur/blur.cpp) blurs only the blur shape's bounding
-// rect: the screen under it is copied at logical size, then downsampled and upsampled
-// with GL_CLAMP_TO_EDGE textures, the last pass at device size; backgroundcontrast then
-// multiplies the sRGB-encoded result by its matrix. A coloured, structured background
-// window is read without the strip, run through that model (kawase.hpp), and compared
-// with the composited backdrop in R, G and B. Rows: QuartzCore's Gaussian in each edge
-// mode, then the panel's own configuration (panel-background.hpp: filter named
-// mak4-kawase-<strength>, capture at device scale, contrast matrix), which WindowServer's
-// Kawase hook (mak4 menubar kawase-on) blurs with KWin's passes; without the contrast step
-// for comparison. Only the panel row decides the exit status. The strip sits inside a larger
+// How closely WindowServer's backdrop reproduces KWin 6.8's blur of the same background.
+// KWin (plugins/blur/blur.cpp) blurs only the blur shape's bounding rect: the screen under
+// it is copied at logical size, then downsampled and upsampled with GL_CLAMP_TO_EDGE
+// textures; the last pass, at device size, multiplies the sRGB-encoded result by the
+// saturation matrix (Saturation 150). A coloured, structured background window is read
+// without the strip, run through that model (kawase.hpp), and compared with the composited
+// backdrop in R, G and B. Rows: QuartzCore's Gaussian in each edge mode, then the panel's own
+// configuration (panel-background.hpp: filter named mak4-kawase-<strength>-<noise>, capture
+// at device scale, saturation matrix), which WindowServer's Kawase hook (mak4 menubar
+// kawase-on) blurs with KWin's passes, and the same without the saturation. KWin's noise is
+// random, so these rows ask for NoiseStrength 0. Only the panel row decides the exit status. The strip sits inside a larger
 // window, as the panel inside its shadow envelope. Shows two windows briefly; needs
 // Screen Recording.
 #import <AppKit/AppKit.h>
@@ -106,6 +106,9 @@ int main()
 		NSRect stripFrame = NSMakeRect(NSMidX(backFrame) - stripW / 2, NSMidY(backFrame) - stripH / 2, stripW, stripH);
 		NSPanel *back = panel(backFrame, NSStatusWindowLevel + 10);
 		back.contentView = [[PatternView alloc] initWithFrame:NSMakeRect(0, 0, NSWidth(backFrame), NSHeight(backFrame))];
+		// An sRGB backing store: AppKit's default, the screen's space at 8 bits, would quantize the
+		// bands in display space before WindowServer sees them.
+		back.colorSpace = NSColorSpace.sRGBColorSpace;
 		NSPanel *top = panel(NSInsetRect(stripFrame, -30, -30), NSStatusWindowLevel + 11);
 		top.opaque = NO;
 		top.backgroundColor = NSColor.clearColor;
@@ -129,19 +132,19 @@ int main()
 			return 1;
 		}
 		auto filter = [&](NSString *type) { return ((id(*)(Class, SEL, NSString *))objc_msgSend)(filterClass, sel_registerName("filterWithType:"), type); };
-		const kawase::ColorMatrix M = kawase::contrastMatrix();
+		const kawase::ColorMatrix M = kawase::saturationMatrix();
 		const int strengths[] = {1, 5, 10, 15};
 		struct Row {
 			const char *label;
 			NSString *edge;
-			bool panel, contrast;
+			bool panel, saturated;
 		} rows[] = {
 		    {"gaussian, no edge key", @"", false, false},
 		    {"gaussian, inputNormalizeEdges", @"inputNormalizeEdges", false, false},
 		    {"gaussian, ...EdgesTransparent", @"inputNormalizeEdgesTransparent", false, false},
 		    {"gaussian, inputHardEdges", @"inputHardEdges", false, false},
 		    {"panel blur only", @"inputNormalizeEdges", true, false},
-		    {"panel (blur + contrast)", @"inputNormalizeEdges", true, true},
+		    {"panel (blur + saturation)", @"inputNormalizeEdges", true, true},
 		};
 		bool accepted = true;
 		printf("max / rms difference from KWin over R, G, B, levels of 255, %g x %g pt strip at %dx\n", stripW, stripH, scale);
@@ -154,12 +157,12 @@ int main()
 			for (int strength : strengths) {
 				id blur = filter(@"gaussianBlur");
 				if (row.panel)
-					[blur setValue:[NSString stringWithFormat:@"mak4-kawase-%d", strength] forKey:@"name"];
+					[blur setValue:[NSString stringWithFormat:@"mak4-kawase-%d-0", strength] forKey:@"name"];
 				[blur setValue:@(blurSigma[strength]) forKey:@"inputRadius"];
 				if (row.edge.length)
 					[blur setValue:@YES forKey:row.edge];
 				NSMutableArray *filters = [NSMutableArray arrayWithObject:blur];
-				if (row.contrast) {
+				if (row.saturated) {
 					id matrix = filter(@"colorMatrix");
 					[matrix setValue:((NSValue * (*)(Class, SEL, kawase::ColorMatrix)) objc_msgSend)(NSValue.class, wrap, M) forKey:@"inputColorMatrix"];
 					[filters addObject:matrix];
@@ -182,14 +185,14 @@ int main()
 				for (size_t i = 0; i < n; i++)
 					for (int k = 0; k < 3; k++) {
 						double v = want[k].p[i] / 255;
-						if (row.contrast)
+						if (row.saturated)
 							v = M.m[k * 5] * want[0].p[i] / 255 + M.m[k * 5 + 1] * want[1].p[i] / 255 + M.m[k * 5 + 2] * want[2].p[i] / 255 + M.m[k * 5 + 3];
 						double d = std::fabs(got[k].p[i] - 255 * std::clamp(v, 0.0, 1.0));
 						worst = std::max(worst, d);
 						squares += d * d;
 					}
 				double rms = std::sqrt(squares / (3 * n));
-				if (row.panel && row.contrast)
+				if (row.panel && row.saturated)
 					accepted &= worst <= 3 && rms <= 1;
 				printf("  %5.1f/%5.2f", worst, rms);
 			}
