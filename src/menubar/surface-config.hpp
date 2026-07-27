@@ -38,6 +38,16 @@ inline std::string validate(NSDictionary *config){
         if(config[key])return "ERROR: "+std::string(key.UTF8String)+" was replaced by Plasma's panel options (location, thickness, lengthMode, alignment, offset, minLength, maxLength, floating).\n";
     return {};
 }
+// KWin's Effect-blur settings (kwinrc) from the panel configuration: blurStrength (0 is off),
+// saturation and noiseStrength, KWin's defaults where absent.
+struct Blur {int strength=15,saturation=150,noise=5;};
+inline Blur blurSettings(NSDictionary *config){
+    Blur blur;
+    if(config[@"blurStrength"])blur.strength=(int)std::lround([config[@"blurStrength"] doubleValue]);
+    if(config[@"saturation"])blur.saturation=(int)std::lround([config[@"saturation"] doubleValue]);
+    if(config[@"noiseStrength"])blur.noise=(int)std::lround([config[@"noiseStrength"] doubleValue]);
+    return blur;
+}
 inline kdePanel::Config panelConfig(NSDictionary *config){
     kdePanel::Config c;
     c.location=[config[@"location"] isEqual:@"bottom"]?kdePanel::Location::Bottom:kdePanel::Location::Top;

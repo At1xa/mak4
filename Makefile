@@ -485,12 +485,15 @@ probe-backdrop-edge:
 	$(CXX) $(CXXFLAGS) -fobjc-arc research/tools/backdrop-edge-probe.mm -framework AppKit -framework QuartzCore -o research/local/backdrop-edge/probe
 	research/local/backdrop-edge/probe
 
-# WindowServer's backdrop in each edge mode against KWin's blur of the same background.
+# Live: WindowServer's backdrops, with the Kawase hook, against KWin's blur of the same background,
+# at strengths 1, 5, 10 and 15 (NoiseStrength 0); the panel's own settings come back afterwards.
 .PHONY: probe-backdrop-kwin
-probe-backdrop-kwin:
+probe-backdrop-kwin: build/panel-items
 	@mkdir -p research/local/backdrop-kwin
 	$(CXX) $(CXXFLAGS) -fobjc-arc research/tools/backdrop-kwin-probe.mm -framework AppKit -framework QuartzCore -o research/local/backdrop-kwin/probe
-	research/local/backdrop-kwin/probe
+	@status=0; for s in 1 5 10 15; do mak4 menubar "kawase-on $$s 150 0" >/dev/null || exit 1; research/local/backdrop-kwin/probe $$s 150 || status=1; done; \
+	 config="$$HOME/Library/Application Support/mak4/panel.json"; [ -f "$$config" ] || config=config/panel.json; \
+	 mak4 menubar "kawase-on $$(MAK4_MENU_CONFIG="$$config" build/panel-items blur .)" >/dev/null; exit $$status
 
 # Read-only: the live top panel against KWin's blur and contrast of the pixels below it.
 .PHONY: probe-panel-kwin

@@ -109,15 +109,14 @@ inline bool ownsBackground(NSDictionary *config){
 // the Gaussian sigma of KWin's blur at each strength, measured on an impulse with KWin's
 // shaders (make kawase-sigma; radius 2/4/8/16 pt -> sigma 3.6/7.5/15.5/31.4 px at 2x).
 constexpr double blurSigma[16]={0,2.01,2.61,6.97,8.23,14.79,18.09,21.51,24.64,27.85,43.65,52.38,61.63,71.02,80.08,89.54};
-// The blur filter is named mak4-kawase-<strength>-<noise>: WindowServer's Kawase hook
-// (server-kawase.mm), when on, runs KWin's own passes and noise for it instead. The
+// WindowServer's Kawase hook (server-kawase.mm), when on, renders every blurred backdrop,
+// this one included, with KWin's own passes, saturation and noise instead. The
 // backdrop is captured at device resolution, as KWin's render target, which blur.cpp copies to
 // logical size itself. KWin reads only the blur shape's bounding rect, with clamp-to-edge
 // textures (expandSize only enlarges repaints), so the backdrop has no margin.
 // The blur's onscreen pass multiplies its result by colorTransformMatrix(Saturation / 100, 1.0)
 // (blur.cpp): the colorMatrix filter after the blur. Plasma still sends the theme's
 // [ContrastEffect] values, but KWin 6.8 has no backgroundcontrast effect to receive them.
-struct Blur {int strength=15,saturation=150,noise=5;};
 struct ColorMatrix {float m[20];};
 inline ColorMatrix saturationMatrix(double saturation){
     const double l[3]={.2126,.7152,.0722};
@@ -149,7 +148,6 @@ inline bool kwinFilters(NSVisualEffectView *view,Blur blur){
     SEL wrap=sel_registerName("valueWithCAColorMatrix:");
     if(sigma){
         id gaussian=filter(@"gaussianBlur");
-        [gaussian setValue:[NSString stringWithFormat:@"mak4-kawase-%d-%d",blur.strength,blur.noise] forKey:@"name"];
         [gaussian setValue:@(sigma) forKey:@"inputRadius"];[gaussian setValue:@YES forKey:@"inputNormalizeEdges"];[filters addObject:gaussian];
         if(blur.saturation!=100 && [NSValue respondsToSelector:wrap]){
             id matrix=filter(@"colorMatrix");
@@ -271,10 +269,7 @@ struct Background {
         }else if(!spaceTargets.empty()){clear();spaceTargets.clear();}
         while(windows.count>screens.count){[windows.lastObject orderOut:nil];[windows.lastObject close];[windows removeLastObject];}
         NSColor *fallback=color(config[@"background"],[NSColor colorWithSRGBRed:0.16 green:0.18 blue:0.20 alpha:1]);
-        Blur blur;
-        if(config[@"blurStrength"])blur.strength=(int)std::lround([config[@"blurStrength"] doubleValue]);
-        if(config[@"saturation"])blur.saturation=(int)std::lround([config[@"saturation"] doubleValue]);
-        if(config[@"noiseStrength"])blur.noise=(int)std::lround([config[@"noiseStrength"] doubleValue]);
+        Blur blur=blurSettings(config);
         bool shadows=config[@"shadow"]?[config[@"shadow"] boolValue]:true;
         menuPanel::Shadow tiles{};std::string error;
         bool haveShadow=shadows && assets(config) && menuPanel::shadow([assets(config) UTF8String],tiles,error);
