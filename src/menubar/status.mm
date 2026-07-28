@@ -156,6 +156,13 @@ namespace {void hostPointer(NSWindow *host,NSEvent *event);}
     // NSStatusBarContentView confines its hit test to the native bar height.
     // The replacement owns this full slot; route it straight to its native button.
     if(self.slotButton && !self.slotButton.hidden && NSPointInRect(local,self.bounds))return self.slotButton;
+    // A custom item's root follows the original status window, which WindowServer clips to 0x0
+    // without native menu-bar outputs (AppKit keeps a height == 0 constraint on it). Its content
+    // still draws centred, but no hit test enters a 0-high root; the slot goes to the content,
+    // at the point retargetItemEvent: already clamped into it.
+    NSView *content=[self.window isKindOfClass:MAK4_STATUS_PANEL.class]?((MAK4_STATUS_PANEL *)self.window).itemContent:nil;
+    if(!self.slotButton && content.window==self.window && content!=self && NSPointInRect(local,self.bounds))
+        if(NSView *hit=[content hitTest:[content.superview convertPoint:point fromView:self.superview]])return hit;
     return [super hitTest:point];
 }
 @end
