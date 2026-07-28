@@ -209,8 +209,13 @@ original instructions.
   `KeyValueArray::get_float_key`. Both entry points branch to the runtime through a
   private copy of their code page. `render` marks its surface when the filter's name
   carries the prefix; `blur_surface` takes only that surface. It encodes KWin's copy,
-  downsample, upsample and onscreen passes on QuartzCore's command buffer, in place on
-  the source region, and lets QuartzCore compose the result with radius 0. Every other
+  downsample, upsample and onscreen passes on QuartzCore's command buffer into a copy
+  of the source and lets QuartzCore compose that copy with radius 0; `blur_surface` is
+  wrapped, so the capture gets its texture back when it returns. QuartzCore keeps a
+  backdrop's capture across frames and recaptures only damage dilated by Apple's
+  radius, so the capture itself is never written. A region too small for the last
+  level (`qRound(size / 2^i)` empty) stays unblurred, as KWin's allocation failure
+  leaves it. `kawase-trace` lists each backdrop's rects, scale and result. Every other
   blur keeps QuartzCore's Gaussian: in the live session the passive hook counted only
   the panel's filter among those it saw.
 - `textures[0]` is the region at logical size (`BlurParams` radius / `inputRadius`
@@ -231,7 +236,8 @@ original instructions.
   to max 1, rms 0.25-0.56 at strengths 1, 5, 10 and 15 at 1x and 2x. On a Display P3
   target they stay within the colour round trip alone (max 5, rms 0.6 on saturated
   colours): Core Animation matches image contents into the target space at 8 bits.
-  Noise 5 adds 0-4 levels, mean 1.97.
+  Noise 5 adds 0-4 levels, mean 1.97. Moving a layer under the backdrop inside a
+  partial redraw matches a full redraw to max 1; writing into the capture differed by 7.
 - `make probe-backdrop-kwin` blurs a coloured, structured background (an sRGB window)
   through a 48 pt strip inside a larger window. KWin's blur and saturation (NoiseStrength
   0) run on the sRGB encoding of the captured background, and the result, converted to
