@@ -19,12 +19,13 @@
 // buffer (Context+0xba0). Context::array_flush (0x18876b3c0) and
 // MetalContext::stop_encoders (0x18876c168) close QuartzCore's batch and encoders;
 // KWin's passes are then encoded on that buffer, over the source region clipped to
-// the destination surface (Context+0x118), into a copy of the source. The original runs
-// on with radius 0 and no matrix, bounds or edge mode, with the copy as Surface+0x60
-// until it returns, so its compose (shape, opacity) applies to the result. The source is
-// the BackdropBuffer's capture (buffer+0x20, capture_backdrop 0x1887b42a8): it outlives
-// the frame and only the damage dilated by Apple's radius is captured again, so writing
-// the result into it would blur last frame's result next to new pixels.
+// the destination surface (Context+0x118), in place. The original runs on with radius 0
+// and no matrix, bounds or edge mode, so its compose (shape, opacity) applies to the
+// result. The source is the BackdropBuffer's capture (buffer+0x20, capture_backdrop
+// 0x1887b42a8): it outlives the frame and only the damage dilated by Apple's radius is
+// captured again, so it is copied first and copied back once the original has returned
+// and its batch is flushed. QuartzCore's surface objects are never changed: its compose
+// may run after blur_surface returns, and it owns the texture at Surface+0x60.
 //
 // Each hooked function starts with four position-independent instructions, which become
 // "ldr x16,#8; br x16; .quad entry" in a private copy of its code page; the entry saves the
@@ -346,10 +347,9 @@ inline void record(const Call &c){
 
 // blur.cpp on the source region: textures[0] is the region at logical size, each level
 // qRound(size / 2^i), and the last upsample draws at device size. matrix is the colorMatrix
-// QuartzCore fused into the blur (BlurParams+0x10, CAColorMatrix order), or null. The result
-// goes to *out, a copy of the source: QuartzCore keeps the capture across frames and
-// recaptures only its damaged part, so the capture itself must stay as captured.
-inline bool blur(void *context,void *surface,int value,int noiseStrength,double ratio,const float *matrix,id<MTLTexture> __strong *out){
+// QuartzCore fused into the blur (BlurParams+0x10, CAColorMatrix order), or null. *backup
+// receives the capture as it was, for mak4_kawase_blur_done to copy back.
+inline bool blur(void *context,void *surface,int value,int noiseStrength,double ratio,const float *matrix,id<MTLTexture> __strong *backup){
  id<MTLTexture> source=(__bridge id<MTLTexture>)(void *)field(surface,0x60);
  auto dest=(void *)field(context,0x118);
  if(!source||!dest||!(ratio>0)||!std::isfinite(ratio)){refused="no source";return false;}
@@ -386,10 +386,9 @@ inline bool blur(void *context,void *surface,int value,int noiseStrength,double 
  }
  MTLTextureDescriptor *copyDescriptor=[MTLTextureDescriptor texture2DDescriptorWithPixelFormat:source.pixelFormat width:source.width height:source.height mipmapped:NO];
  copyDescriptor.usage=source.usage|MTLTextureUsageShaderRead|MTLTextureUsageRenderTarget;copyDescriptor.storageMode=MTLStorageModePrivate;
- id<MTLTexture> result=[source.device newTextureWithDescriptor:copyDescriptor];if(!result)return false;
- // The texels outside the region keep the capture, as QuartzCore's compose may sample them.
+ id<MTLTexture> saved=[source.device newTextureWithDescriptor:copyDescriptor];if(!saved)return false;
  id<MTLBlitCommandEncoder> blit=[buffer blitCommandEncoder];
- [blit copyFromTexture:source toTexture:result];[blit endEncoding];
+ [blit copyFromTexture:source toTexture:saved];[blit endEncoding];
  auto whole=[](id<MTLTexture> t){return MTLRegionMake2D(0,0,t.width,t.height);};
  MTLRegion region=MTLRegionMake2D(x0-b[0],y0-b[1],w,h);
  Timer *timer=timerFor(source.device);
@@ -398,10 +397,10 @@ inline bool blur(void *context,void *surface,int value,int noiseStrength,double 
  pass(buffer,p->copy,source,region,levels[0],whole(levels[0]),0,&colour,samples,slot);
  for(int i=0;i<iterations;i++)pass(buffer,p->down,levels[i],whole(levels[i]),levels[i+1],whole(levels[i+1]),offset);
  for(int i=iterations;i>1;i--)pass(buffer,p->up,levels[i],whole(levels[i]),levels[i-1],whole(levels[i-1]),offset);
- pass(buffer,p->last,levels[1],whole(levels[1]),result,region,offset,&colour,samples,MTLCounterDontSample,slot+1,noiseFor(source.device,noiseStrength));
+ pass(buffer,p->last,levels[1],whole(levels[1]),source,region,offset,&colour,samples,MTLCounterDontSample,slot+1,noiseFor(source.device,noiseStrength));
  // QuartzCore's buffer may not retain what it reads; the handler keeps every texture.
  [buffer addCompletedHandler:^(id<MTLCommandBuffer>){
-  (void)levels;(void)result;
+  (void)levels;
   if(!samples)return;
   NSData *data=[samples resolveCounterRange:NSMakeRange(slot,2)];
   auto ts=static_cast<const MTLCounterResultTimestamp *>(data.bytes);
@@ -410,7 +409,7 @@ inline bool blur(void *context,void *surface,int value,int noiseStrength,double 
   gpuNanos+=uint64_t(double(ts[1].timestamp-ts[0].timestamp)*double(cpu-timer->cpu)/double(gpu-timer->gpu));++gpuBlurs;
  }];
  last.width=w;last.height=h;last.logicalWidth=lw;last.logicalHeight=lh;last.converted=t.convert;last.matrixed=matrix!=nullptr;last.noise=noiseStrength;
- *out=result;
+ *backup=saved;
  return true;
 }
 
@@ -434,9 +433,9 @@ inline thread_local bool backdropBlur=false;
 struct Mark {void *surface=nullptr;double radius=0;};
 inline thread_local Mark pending;
 inline thread_local unsigned char params[paramsSize];
-// The capture whose texture (Surface+0x60) is the blurred copy while blur_surface runs.
-struct Swap {void *surface=nullptr;uint64_t texture=0;id<MTLTexture> result=nil;};
-inline thread_local Swap swap;
+// The capture blurred in place and its copy, until blur_surface returns.
+struct Restore {void *context=nullptr;id<MTLTexture> capture=nil,saved=nil;};
+inline thread_local Restore restore;
 inline bool gaussian(uint64_t node){
  auto filter=node?field(reinterpret_cast<void *>(node),0x10):0,impl=filter?field(reinterpret_cast<void *>(filter),0x40):0;
  return impl&&uint64_t(ptrauth_strip(reinterpret_cast<void *>(field(reinterpret_cast<void *>(impl),0)),ptrauth_key_asda))==gaussianVtable+slide();
@@ -493,8 +492,8 @@ extern "C" __attribute__((used,visibility("hidden"))) void mak4_kawase_blur(uint
   if(id<MTLTexture> t=(__bridge id<MTLTexture>)(void *)field(dest,0x60)){call.destTexture[0]=int(t.width);call.destTexture[1]=int(t.height);}
  }
  refused=radius[0]!=radius[1]?"anisotropic radius":!(device>0)?"no uniform scale":std::fabs(ratio-device)>1e-3*device?"capture below device scale":nullptr;
- id<MTLTexture> result=nil;
- if(refused||!blur(context,mark.surface,settingStrength,settingNoise,ratio,saturationMatrix(matrix),&result)){
+ id<MTLTexture> saved=nil;
+ if(refused||!blur(context,mark.surface,settingStrength,settingNoise,ratio,saturationMatrix(matrix),&saved)){
   call.result=refused;record(call);
   if(refused==tooSmall)++unblurred;
   else{++fallbacks;remember(int(source.width),int(source.height),ratio,device,false);return;}
@@ -502,21 +501,25 @@ extern "C" __attribute__((used,visibility("hidden"))) void mak4_kawase_blur(uint
   call.result="KWin";record(call);
   remember(int(source.width),int(source.height),ratio,device,true);
   ++blurred;
-  // The original composes the result in the capture's place until it returns (mak4_kawase_blur_done).
-  swap={mark.surface,field(mark.surface,0x60),result};
-  uint64_t texture=uint64_t((__bridge void *)result);memcpy(static_cast<char *>(mark.surface)+0x60,&texture,sizeof texture);
+  restore={context,source,saved};
  }
  memcpy(params,reinterpret_cast<const void *>(regs[2]),paramsSize);
  float zero[2]={0,0};memcpy(params,zero,sizeof zero);
  memset(params+0x10,0,16);memset(params+0x28,0,4);
  regs[2]=uint64_t(params);
 }
-// After the original blur_surface: the capture gets its own texture back.
+// After the original blur_surface: its compose is flushed, then the capture is copied back.
 extern "C" __attribute__((used,visibility("hidden"))) void mak4_kawase_blur_done() noexcept {
  using namespace serverKawase;
- if(!swap.surface)return;
- memcpy(static_cast<char *>(swap.surface)+0x60,&swap.texture,sizeof swap.texture);
- swap={};
+ if(!restore.context)return;
+ Restore r=restore;restore={};
+ flush(r.context);stop(r.context);
+ id<MTLCommandBuffer> buffer=(__bridge id<MTLCommandBuffer>)(void *)field(r.context,0xba0);
+ if(!buffer)return;
+ id<MTLBlitCommandEncoder> blit=[buffer blitCommandEncoder];
+ [blit copyFromTexture:r.saved toTexture:r.capture];[blit endEncoding];
+ id<MTLTexture> saved=r.saved;
+ [buffer addCompletedHandler:^(id<MTLCommandBuffer>){(void)saved;}];
 }
 // regs: x0-x8 at [0..8], the caller's x25 at [9], the caller's sp at [10], q0 at [12], q1 at
 // [14], the caller's lr at [29]. Returns non-zero to skip the original. In a backdrop whose
