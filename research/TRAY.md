@@ -95,6 +95,9 @@ outputs WindowServer clips that window to 0x0 and AppKit holds the root at heigh
 no hit test enters a 0-high view. The source container hit-tests the item content
 directly, at the point retargetItemEvent: clamped into it. Resizing the root instead
 conflicts with AppKit's constraint.
+-[NSStatusItem popUpStatusItemMenu:], which custom views call for their own menus,
+anchors to that clipped window at the display's edge; for a hosted item the menu is
+presented from its panel slot instead, as an item's menu property is.
 Hosted sources are offscreen, so AppKit tracking areas never see the real
 pointer; forwarded pointer movement sends owned Oxygen views mouseEntered: and
 mouseExited:, which drive their Icon.active hover.
