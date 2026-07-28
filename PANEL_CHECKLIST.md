@@ -306,6 +306,12 @@ original instructions.
 2. [x] **KWin's blur in WindowServer.** The Kawase hook renders the panel's backdrop
    with KWin 6.8's passes, colour encoding, saturation and noise, and restores
    QuartzCore's instructions when off.
+3. [ ] **Mission Control blur.** Mission Control visibly blurs with Apple's blur, not
+   KWin's, while the hook is on. `kawase-trace` lists only backdrops that reach
+   `blur_surface` marked by `GaussianBlurFilter::render` after `emit_filter`'s backdrop
+   callers; Mission Control's blur takes another path (unidentified: a content blur,
+   another filter type or another caller). Identify that producer and how KDE's
+   overview blurs its background before replacing it.
 
 ## SCOPE AND CONSTRAINTS
 
