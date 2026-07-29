@@ -480,7 +480,7 @@ void announce(bool retiring=false){
     if(!integrated)return;
     publishMenus(retiring);
     NSString *object=[NSString stringWithFormat:@"%d %.2f %.3f %llu",getpid(),retiring?-1.0:(double)menuEnd(),currentReveal(),(unsigned long long)nativePresentation::space()];
-    [NSDistributedNotificationCenter.defaultCenter postNotificationName:@"org.mak4.panel.menu" object:object userInfo:nil deliverImmediately:YES];
+    remoteSurface::announce(object);
 }
 // Fullscreen menu-bar reveal (HANDOFF item 7). Admission re-checks the
 // analyzed encodings of +[NSCGSSpace addMenuBarRevealChangedNotificationHandler:]

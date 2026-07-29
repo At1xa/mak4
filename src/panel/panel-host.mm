@@ -794,10 +794,10 @@ static NSString *const menuNotification=@"org.mak4.panel.menu";
   // Never reuse the reveal left by a previous visit to a fullscreen Space.
   // Seed directly from AppKit, then let the foreground owner's native callback
   // supply fractional reveal updates. Native window events cover other owners.
+  // Owners observe the Space change themselves and republish what changed.
   owner->_spaceTopology=nativePresentation::managedDisplays();owner->_nativeReveals.clear();owner->_ownerReveals.clear();owner->_coverageDirty=YES;[owner recordFront];[owner measure];
   [owner scheduleFrameRefresh];
   for(NSPanel *window in owner->_windows)[[owner fallbackIn:window] cancelMenu];
-  [NSDistributedNotificationCenter.defaultCenter postNotificationName:@"org.mak4.panel.menu-request" object:nil userInfo:nil deliverImmediately:YES];
  }]];
  [_workspaceObservers addObject:[workspace addObserverForName:NSWorkspaceDidLaunchApplicationNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note){
   MAK4PanelHost *owner=weak;if(owner){owner->_overview.refresh();owner->_moves.watch(note.userInfo[NSWorkspaceApplicationKey]);}
@@ -885,6 +885,7 @@ static CFDataRef hostStatusReply(CFMessagePortRef,SInt32 message,CFDataRef reque
   NSDictionary *data=remoteSurface::decode([[NSString alloc] initWithData:(__bridge NSData *)request encoding:NSUTF8StringEncoding]);
   if([data isKindOfClass:NSDictionary.class])text=[host placement:data];
  }
+ if(message==6 && request){[host menuChanged:[[NSString alloc] initWithData:(__bridge NSData *)request encoding:NSUTF8StringEncoding]];return nullptr;}
  if(message==4 && request){
   NSDictionary *data=remoteSurface::decode([[NSString alloc] initWithData:(__bridge NSData *)request encoding:NSUTF8StringEncoding]);
   if([data isKindOfClass:NSDictionary.class])[host remoteChanged:data[@"message"] kind:data[@"kind"]];

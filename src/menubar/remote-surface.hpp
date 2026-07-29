@@ -60,6 +60,17 @@ inline void publish(NSString *kind,NSString *message) {
     NSString *name=[kind isEqual:@"tray"]?@"org.mak4.panel.tray-surfaces":@"org.mak4.panel.menu-surfaces";
     [NSDistributedNotificationCenter.defaultCenter postNotificationName:name object:message userInfo:nil deliverImmediately:YES];
 }
+// A Global Menu owner's end and reveal ("PID END REVEAL SPACE") to the host's port; the
+// distributed notification only for an owner whose sandbox cannot reach that port.
+inline void announce(NSString *object) {
+    CFMessagePortRef host=CFMessagePortCreateRemote(nullptr,CFSTR("org.mak4.panel.host"));
+    if(host){
+        auto result=CFMessagePortSendRequest(host,6,(__bridge CFDataRef)[object dataUsingEncoding:NSUTF8StringEncoding],.01,0,nullptr,nullptr);
+        CFRelease(host);
+        if(result==kCFMessagePortSuccess)return;
+    }
+    [NSDistributedNotificationCenter.defaultCenter postNotificationName:@"org.mak4.panel.menu" object:object userInfo:nil deliverImmediately:YES];
+}
 inline uint32_t context(NSWindow *window) {
     window.contentView.wantsLayer=YES;
     if(!window.visible)[window orderFrontRegardless];
