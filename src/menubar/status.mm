@@ -225,7 +225,7 @@ bool hostCustom; // bar.json customViews: also rehost item.view owners (SwiftUI 
 bool panelMode;
 NSString *publishedSurfaces;
 CGFloat panelRight=-1,panelY=0,panelHeight=0,announcedWidth=-1;
-bool announcedApplets=false;
+bool announcedTrayGrid=false;
 bool panelVisible=false,panelOverview=false;
 uint64_t panelSpace=0;
 NSMutableArray *panelObservers;
@@ -1162,10 +1162,10 @@ void nativeFrames(const std::vector<MAK4_STATUS_ENTRY *> &shown){
     }
     if(list)CFRelease(list);
 }
-void announceWidth(CGFloat width,bool applets){
-    if(width==announcedWidth && applets==announcedApplets)return;
-    announcedWidth=width;announcedApplets=applets;
-    [NSDistributedNotificationCenter.defaultCenter postNotificationName:@"org.mak4.panel.status" object:[NSString stringWithFormat:@"%d %.2f %d",getpid(),(double)width,applets?1:0] userInfo:nil deliverImmediately:YES];
+void announceWidth(CGFloat width,bool trayGrid){
+    if(width==announcedWidth && trayGrid==announcedTrayGrid)return;
+    announcedWidth=width;announcedTrayGrid=trayGrid;
+    [NSDistributedNotificationCenter.defaultCenter postNotificationName:@"org.mak4.panel.status" object:[NSString stringWithFormat:@"%d %.2f %d",getpid(),(double)width,trayGrid?1:0] userInfo:nil deliverImmediately:YES];
 }
 void panelLayout(std::vector<MAK4_STATUS_ENTRY *> &shown){
     NSMutableArray *surfaces=[NSMutableArray new];
