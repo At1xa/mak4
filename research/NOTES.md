@@ -71,7 +71,7 @@ one live context per item instead of creating per-Space tray windows. The host
 packs application applets to the left of system tray grids, using the grid flag
 in each owner's width announcement rather than its application identity. The host
 pushes source frames through the owner's existing control port on layout changes.
-Sources sit over the current Space's slots at system alpha zero, with client
+Tray and Global Menu sources sit over the current Space's slots at system alpha zero, with client
 alpha one and tag bit 61. WindowServer delivers native input while the panel
 shows only their hosted contexts. WindowServer's tag writer enforces zero
 system alpha through its internal setter; ordinary clients cannot set it.

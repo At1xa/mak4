@@ -12,19 +12,21 @@ mak4-hosted-input - WindowServer input and composition contracts for hosted sour
 
 # DESCRIPTION
 
-Production tray sources sit over their visible slots at system alpha zero and
-client alpha one. The panel hosts their layer contexts; WindowServer delivers
-their native pointer events. Menu sources remain offscreen and use the pointer
-relay. `panel on` enables the WindowServer hit-test hook with `input-on`;
+Production tray and Global Menu sources sit over their visible slots at system
+alpha zero and client alpha one. The panel hosts their layer contexts; WindowServer
+delivers their native pointer events. On each Space only the front application's
+menu source is placed; the others stay offscreen. A placed menu source sets its
+window event shape to the titles, so its leading padding passes clicks to the panel
+(`SLSSetWindowEventShape`; `research/tools/hidden-shape-input-probe.mm`). `panel on` enables the WindowServer hit-test hook with `input-on`;
 `panel off` disables it after source restoration with `input-off`.
 
-The host pushes changed tray frames through each owner's existing control port
+The host pushes changed tray and menu frames through each owner's existing control port
 without requesting a reply. Unchanged layouts send nothing. Owners move sources
 to these frames. Hidden slots and Mission Control disable source input while
 keeping the window mapped and its hosted context intact.
 Source frames follow the current Space and the panel's quantized floating poses.
-Tray popup and global-monitor paths use these local frames without synchronous
-placement queries. A source is suppressed before it moves onto the screen.
+Tray popup, global-monitor, menu tracking and accessibility paths use these frames
+without synchronous placement queries. A source is suppressed before it moves onto the screen.
 
 The admitted SkyLight UUID is `995bcbdd-5656-3d16-bfa1-0ab357c2a13e`.
 `WSWindowHitTest` at `0x185dde828` rejects system alpha below 0.05 with result 9,
