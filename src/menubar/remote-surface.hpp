@@ -8,13 +8,11 @@
 namespace remoteSurface {
 inline bool suppress(NSWindow *window) {
     using Connection=int (*)();using Tags=int (*)(int,int,uint64_t *,int);
-    using Alpha=int (*)(int,const int *,const float *,int);
     static auto connection=(Connection)dlsym(RTLD_DEFAULT,"SLSMainConnectionID");
     static auto tags=(Tags)dlsym(RTLD_DEFAULT,"SLSSetWindowTags");
-    static auto alpha=(Alpha)dlsym(RTLD_DEFAULT,"SLSSetWindowListSystemAlpha");
-    if(!connection || !tags || !alpha)return false;
-    int number=(int)window.windowNumber;float zero=0;uint64_t bits[2]={1ull<<61,0};
-    return !alpha(connection(),&number,&zero,1) && !tags(connection(),number,bits,64);
+    if(!connection || !tags)return false;
+    uint64_t bits[2]={1ull<<61,0};
+    return !tags(connection(),(int)window.windowNumber,bits,64);
 }
 inline NSString *encode(id value) {
     NSData *data=[NSJSONSerialization dataWithJSONObject:value options:0 error:nil];

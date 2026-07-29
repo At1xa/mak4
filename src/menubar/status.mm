@@ -42,6 +42,9 @@ static void traceStatusEvent(NSString *event) {
     if(recentEvents.count>24)[recentEvents removeObjectAtIndex:0];
 }
 namespace {void hostPointer(NSWindow *host,NSEvent *event);}
+@interface NSWindow (MAK4HostedSource)
+- (void)_setOcclusionStateIsVisible:(BOOL)visible;
+@end
 @interface MAK4_STATUS_PANEL : NSPanel
 // A custom item's content view: the native window's -itemContentView (an ivar getter).
 @property(nonatomic,weak) NSView *itemContent;
@@ -49,9 +52,13 @@ namespace {void hostPointer(NSWindow *host,NSEvent *event);}
 @property(nonatomic,strong) id pressMonitor;
 // The item's frame in the panel host's composition; empty outside the panel.
 @property(nonatomic) NSRect composedFrame;
+@property(nonatomic) BOOL hostedInput;
 - (NSEvent *)retargetItemEvent:(NSEvent *)event;
 @end
 @implementation MAK4_STATUS_PANEL
+- (void)_setOcclusionStateIsVisible:(BOOL)visible {
+    [super _setOcclusionStateIsVisible:self.hostedInput?YES:visible];
+}
 - (NSRect)constrainFrameRect:(NSRect)frame toScreen:(NSScreen *)screen {(void)screen;return frame;}
 // Owners anchor popups to the item through this conversion: Control Center places a
 // module at CGRectInset(NSAccessibilityFrameInView(item view), -2 or -10, 0)
@@ -790,7 +797,7 @@ bool ownsGlobalPress(NSEvent *event){
     for(NSScreen *candidate in NSScreen.screens)if(NSPointInRect(point,candidate.frame)){screen=candidate;break;}
     // The panel holds the top edge; nothing below it can be an item.
     if(!screen || point.y<NSMaxY(screen.frame)-panelHeight-2*kdePanel::floatingGap-1)return false;
-    for(MAK4_STATUS_ENTRY *entry in entries)if(entry->host.visible && NSPointInRect(point,entry->panelSlot))return true;
+    for(MAK4_STATUS_ENTRY *entry in entries)if(entry->host.visible && !entry->host.ignoresMouseEvents && NSPointInRect(point,entry->panelSlot))return true;
     return false;
 }
 id addGlobalMonitor(id self,SEL selector,NSEventMask mask,id handler){
@@ -1216,12 +1223,12 @@ void panelLayout(std::vector<MAK4_STATUS_ENTRY *> &shown){
         entry->host.alphaValue=1;
         // The live context keeps updating; only a new or hidden source needs one.
         uint32_t live=[[[entry->host.contentView.layer valueForKey:@"context"] valueForKey:@"contextId"] unsignedIntValue];
-        if(!entry->context || live!=entry->context || !entry->host.visible || !(entry->host.occlusionState&NSWindowOcclusionStateVisible)){
+        if(!entry->context || live!=entry->context || (!entry->nativeInput && (!entry->host.visible || !(entry->host.occlusionState&NSWindowOcclusionStateVisible)))){
             ++sourceContexts;
             entry->context=remoteSurface::context(entry->host);
         }
         uint32_t context=entry->context;
-        if(entry->nativeInput && !entry->slotVisible)[entry->host orderOut:nil];
+        if(entry->nativeInput)entry->host.ignoresMouseEvents=!entry->slotVisible;
         if(context)[surfaces addObject:@{@"window":@(entry->host.windowNumber),@"context":@(context),@"port":remoteSurface::ownPort(),
             @"x":@(x-panelRight),@"y":@(y-panelY),@"width":@(size.width),@"height":@(height),@"nativeInput":@YES}];
     }
@@ -1385,7 +1392,7 @@ std::string status(){
     NSUInteger nativeInputs=0,visibleInputs=0;
     NSMutableString *sourceFrames=[NSMutableString new];
     for(MAK4_STATUS_ENTRY *entry in entries)if(entry->nativeInput){
-        ++nativeInputs;if(entry->host.visible)++visibleInputs;
+        ++nativeInputs;if(entry->slotVisible && !entry->host.ignoresMouseEvents)++visibleInputs;
         [sourceFrames appendFormat:@" %ld=%@",(long)entry->host.windowNumber,NSStringFromRect(entry->host.frame)];
     }
     for(NSDictionary *clock in inertClocks)if([clock[@"window"] ignoresMouseEvents] && [clock[@"root"] isAccessibilityHidden])++inert;
@@ -1409,6 +1416,8 @@ extern "C" const char *mak4_menubar_status_call(const char *command,const char *
             if(installed && panelMode)for(MAK4_STATUS_ENTRY *entry in entries){
                 if(!entry->nativeInput && !remoteSurface::suppress(entry->host)){*response="ERROR: source suppression unavailable.\n";return;}
                 entry->nativeInput=YES;
+                ((MAK4_STATUS_PANEL *)entry->host).hostedInput=YES;
+                [entry->host _setOcclusionStateIsVisible:YES];
                 NSDictionary *placement=nil;
                 for(NSDictionary *frame in frames)if([frame[@"window"] integerValue]==entry->host.windowNumber){placement=frame;break;}
                 entry->slotVisible=placement && [placement[@"visible"] boolValue];
@@ -1417,8 +1426,8 @@ extern "C" const char *mak4_menubar_status_call(const char *command,const char *
                     if(entry->nativeInput && !NSEqualRects(entry->host.frame,entry->panelSlot))[entry->host setFrame:entry->panelSlot display:NO];
                 }
                 if(entry->nativeInput){
-                    if(entry->slotVisible){if(!entry->host.visible)[entry->host orderFrontRegardless];}
-                    else if(entry->host.visible)[entry->host orderOut:nil];
+                    entry->host.ignoresMouseEvents=!entry->slotVisible;
+                    if(!entry->host.visible)[entry->host orderFrontRegardless];
                 }
             }
             *response="PASS: source layout applied.\n";return;
