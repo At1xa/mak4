@@ -1,10 +1,13 @@
-// Does WindowServer route a click to a window whose alpha is 0? A source window placed at
-// its panel slot could then take input natively while the panel shows it through its
+// Does WindowServer route a click to a window whose alpha is 0, untagged and with the
+// hosted tag (bit 61, server-input.hpp, mak4 menubar input-on)? A source window placed at its
+// panel slot then takes input natively while the panel shows it through its
 // hosted context. An opaque catcher window of this process sits under the probe window,
 // so the click lands on one of the two whatever the answer. Posts one click (needs
 // Accessibility) and puts the cursor back. Usage: hidden-input-probe
 #import <AppKit/AppKit.h>
 #include <initializer_list>
+extern "C" int SLSMainConnectionID(void);
+extern "C" int SLSSetWindowTags(int, int, uint64_t *, int);
 
 @interface Counter : NSView
 @property int downs;
@@ -61,15 +64,24 @@ int main()
 		CGPoint cursor = CGEventGetLocation(now);
 		CFRelease(now);
 		int status = 0;
-		for (double alpha : {1.0, 0.0}) {
+		struct Case { double alpha; bool tagged; int want; } cases[] = {{1, false, 1}, {0, false, 0}, {0, true, 1}};
+		for (Case k : cases) {
 			Counter *catcher, *probe;
 			NSWindow *c = window(r, NSStatusWindowLevel + 1, &catcher), *w = window(r, NSStatusWindowLevel + 2, &probe);
-			w.alphaValue = alpha;
+			w.alphaValue = k.alpha;
+			if (k.tagged) {
+				uint64_t tags[2] = {1ull << 61, 0};
+				SLSSetWindowTags(SLSMainConnectionID(), (int)w.windowNumber, tags, 64);
+			}
 			pump(0.3);
+			__block NSInteger target = 0;
+			id monitor = [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskLeftMouseDown handler:^NSEvent *(NSEvent *e) { target = e.windowNumber; return e; }];
 			click(p);
 			pump(0.4);
-			printf("alpha %.0f: probe window %d click(s), catcher %d\n", alpha, probe.downs, catcher.downs);
-			if (probe.downs + catcher.downs != 1)
+			[NSEvent removeMonitor:monitor];
+			printf("     event window %ld (probe %ld, catcher %ld)\n", (long)target, (long)w.windowNumber, (long)c.windowNumber);
+			printf("%-4s alpha %.0f%s: probe window %d click(s), catcher %d\n", probe.downs == k.want ? "ok" : "FAIL", k.alpha, k.tagged ? " tagged" : "", probe.downs, catcher.downs);
+			if (probe.downs + catcher.downs != 1 || probe.downs != k.want)
 				status = 1;
 			[w close];
 			[c close];
