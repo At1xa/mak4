@@ -67,6 +67,8 @@ status.mm moves native status roots into offscreen source panels. Standard butto
 retain actions; custom views retain their native class. Distributed layout
 messages carry destination Space and overview state. Integrated mode publishes
 one live context per item instead of creating per-Space tray windows. The host
+packs applet-grid owners to the left of ordinary tray owners, using the grid flag
+in each owner's width announcement rather than its application identity. The host
 forwards down, up and drag events through the owner's existing control port;
 the owner queues them as AppKit events so nested tracking sees releases.
 Restore returns roots, geometry, actions and child windows. Menu and module

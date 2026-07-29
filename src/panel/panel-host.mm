@@ -212,10 +212,10 @@ static NSString *const menuNotification=@"org.mak4.panel.menu";
  unsigned long _dockings;
  NSUInteger _generation;
  pid_t _fallbackPid;
- // Status owners (status.mm in Control Centre and third-party apps): packed widths
- // in tray order, right to left. Control Centre stays rightmost, as on macOS.
+ // Packed right to left: ordinary tray items, then applet grids.
  std::vector<pid_t> _statusOrder;
  std::map<pid_t,double> _statusWidths;
+ std::map<pid_t,bool> _statusApplets;
  std::map<pid_t,std::string> _statusSent;
  id _statusObserver;
  id _trayObserver;
@@ -671,15 +671,14 @@ static NSString *const menuNotification=@"org.mak4.panel.menu";
  }
 }
 - (void)statusChanged:(NSString *)object {
- NSArray<NSString *> *parts=[object componentsSeparatedByString:@" "];if(parts.count!=2)return;
+ NSArray<NSString *> *parts=[object componentsSeparatedByString:@" "];if(parts.count!=2 && parts.count!=3)return;
  pid_t pid=(pid_t)parts[0].intValue;double width=parts[1].doubleValue;if(pid<=0 || !std::isfinite(width))return;
  auto known=std::find(_statusOrder.begin(),_statusOrder.end(),pid);
- if(width<0){if(known!=_statusOrder.end())_statusOrder.erase(known);_statusWidths.erase(pid);_statusSent.erase(pid);[_traySurfaces removeObjectForKey:@(pid)];}
+ if(width<0){if(known!=_statusOrder.end())_statusOrder.erase(known);_statusWidths.erase(pid);_statusApplets.erase(pid);_statusSent.erase(pid);[_traySurfaces removeObjectForKey:@(pid)];}
  else {
-  if(known==_statusOrder.end()){
-   bool controlCentre=[[NSRunningApplication runningApplicationWithProcessIdentifier:pid].bundleIdentifier isEqual:@"com.apple.controlcenter"];
-   if(controlCentre)_statusOrder.insert(_statusOrder.begin(),pid);else _statusOrder.push_back(pid);
-  }
+  if(known==_statusOrder.end())_statusOrder.push_back(pid);
+  _statusApplets[pid]=parts.count==3 && parts[2].boolValue;
+  std::stable_partition(_statusOrder.begin(),_statusOrder.end(),[&](pid_t owner){return !_statusApplets[owner];});
   _statusWidths[pid]=width;_statusSent.erase(pid);
  }
  [self scheduleRevealMeasure];

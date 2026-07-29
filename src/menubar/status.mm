@@ -225,6 +225,7 @@ bool hostCustom; // bar.json customViews: also rehost item.view owners (SwiftUI 
 bool panelMode;
 NSString *publishedSurfaces;
 CGFloat panelRight=-1,panelY=0,panelHeight=0,announcedWidth=-1;
+bool announcedApplets=false;
 bool panelVisible=false,panelOverview=false;
 uint64_t panelSpace=0;
 NSMutableArray *panelObservers;
@@ -1161,9 +1162,10 @@ void nativeFrames(const std::vector<MAK4_STATUS_ENTRY *> &shown){
     }
     if(list)CFRelease(list);
 }
-void announceWidth(CGFloat width){
-    if(width==announcedWidth)return;announcedWidth=width;
-    [NSDistributedNotificationCenter.defaultCenter postNotificationName:@"org.mak4.panel.status" object:[NSString stringWithFormat:@"%d %.2f",getpid(),(double)width] userInfo:nil deliverImmediately:YES];
+void announceWidth(CGFloat width,bool applets){
+    if(width==announcedWidth && applets==announcedApplets)return;
+    announcedWidth=width;announcedApplets=applets;
+    [NSDistributedNotificationCenter.defaultCenter postNotificationName:@"org.mak4.panel.status" object:[NSString stringWithFormat:@"%d %.2f %d",getpid(),(double)width,applets?1:0] userInfo:nil deliverImmediately:YES];
 }
 void panelLayout(std::vector<MAK4_STATUS_ENTRY *> &shown){
     NSMutableArray *surfaces=[NSMutableArray new];
@@ -1174,7 +1176,7 @@ void panelLayout(std::vector<MAK4_STATUS_ENTRY *> &shown){
     auto grid=kdeTray::grid((int)std::lround(panelHeight),(int)shown.size());
     CGFloat total=ownGrid?grid.width():0;
     if(!ownGrid)for(MAK4_STATUS_ENTRY *entry:shown)total+=flag(getter(entry->item,"view"),"mak4OwnTrayView").value_or(false)?grid.cellWidth:entry->root.frame.size.width;
-    announceWidth(total);
+    announceWidth(total,ownGrid);
     CGFloat x=panelRight;
     NSArray *topology=nativePresentation::managedDisplays();
     auto targets=menuSpaces::targets(topology);
