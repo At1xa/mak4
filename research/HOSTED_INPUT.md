@@ -41,6 +41,16 @@ bit 61. Original alpha and owner/window identity are retained for tag removal or
 `input-status` reports both the system field and native effective-alpha getter
 for live suppressed sources. Both must be zero.
 
+The setter itself is wrapped as well. Space and full-screen transitions
+(`PKGTransactionSetWindowSystemAlpha`), `update_menu_bar_alpha_on_space` and the
+status-item list code set system alpha on the windows they manage. After the
+original returns, a tagged window left above zero is set back to zero on the same
+call, before WindowServer composes again; `input-status` counts these as held
+sets. `input-on` also walks `WSFindWindow`'s window list (`*sessionControlRef`
+`0x1e7090338`, +0x20, +0x90; windows at +0x38, count at +0x40) and suppresses
+windows already tagged, as a replaced runtime image's `input-off` restores their
+alpha before the new image installs.
+
 `WSWindowGetEffectiveAlpha` at `0x185de68f0` multiplies client alpha at window
 offset `0x190`, system alpha at `0x194`, and Space alpha at `0x198`, clamping the
 product to zero through one. The instruction sequence, including its clamp,
