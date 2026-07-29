@@ -1163,12 +1163,9 @@ void panelLayout(std::vector<MAK4_STATUS_ENTRY *> &shown){
     // Apple's right-to-left order: the native windows keep their (off-screen) slots.
     std::stable_sort(shown.begin(),shown.end(),[](MAK4_STATUS_ENTRY *a,MAK4_STATUS_ENTRY *b){return NSMaxX(a->original.frame)>NSMaxX(b->original.frame);});
     bool ownGrid=!shown.empty();
-    MAK4_STATUS_ENTRY *expander=nil;
     for(MAK4_STATUS_ENTRY *entry:shown)ownGrid &= flag(getter(entry->item,"view"),"mak4OwnTrayView").value_or(false);
-    if(ownGrid)for(MAK4_STATUS_ENTRY *entry:shown)if(flag(getter(entry->item,"view"),"mak4TrayExpander").value_or(false))expander=entry;
-    auto tray=kdeTray::layout((int)std::lround(panelHeight),(int)shown.size()-(expander?1:0),expander!=nil);
-    auto grid=tray.items;
-    CGFloat total=ownGrid?tray.width:0;
+    auto grid=kdeTray::grid((int)std::lround(panelHeight),(int)shown.size());
+    CGFloat total=ownGrid?grid.width():0;
     if(!ownGrid)for(MAK4_STATUS_ENTRY *entry:shown)total+=flag(getter(entry->item,"view"),"mak4OwnTrayView").value_or(false)?grid.cellWidth:entry->root.frame.size.width;
     announceWidth(total,ownGrid);
     CGFloat x=panelRight;
@@ -1183,18 +1180,17 @@ void panelLayout(std::vector<MAK4_STATUS_ENTRY *> &shown){
     // and recreate every tray layer on each desktop switch.
     if(panelRight<0){for(MAK4_STATUS_ENTRY *entry:shown){[entry->host orderOut:nil];entry->context=0;}}
     if(panelRight<0 || !active.space || (panelSpace && panelSpace!=active.parent))return;
-    NSUInteger gridIndex=0,sourceIndex=0;
+    NSUInteger gridIndex=0;
     for(MAK4_STATUS_ENTRY *entry:shown){
         entry->spaceCopies.clear();
         NSSize size=entry->root.frame.size;
         if(flag(getter(entry->item,"view"),"mak4OwnTrayView").value_or(false))size.width=grid.cellWidth;
-        CGFloat height=ownGrid && entry!=expander?grid.cellHeight:panelHeight;
-        if(ownGrid && entry==expander){size.width=tray.expanderWidth;x=panelRight-total+tray.expanderX;}
-        else if(ownGrid){size.width=grid.cellWidth;x=panelRight-total+tray.gridOffset+(grid.columns-1-gridIndex/grid.rows)*grid.cellWidth;}
+        CGFloat height=ownGrid?grid.cellHeight:panelHeight;
+        if(ownGrid){size.width=grid.cellWidth;x=panelRight-(gridIndex/grid.rows+1)*grid.cellWidth;}
         else x-=size.width;
-        CGFloat y=ownGrid && entry!=expander?panelY+panelHeight-(gridIndex%grid.rows+1)*height:panelY;
-        if(entry!=expander)++gridIndex;
-        NSRect sourceFrame=entry->nativeInput && !NSIsEmptyRect(entry->panelSlot)?entry->panelSlot:NSMakeRect(-20000-(CGFloat)++sourceIndex*1000,-20000,size.width,height);
+        CGFloat y=ownGrid?panelY+panelHeight-(gridIndex%grid.rows+1)*height:panelY;
+        ++gridIndex;
+        NSRect sourceFrame=entry->nativeInput && !NSIsEmptyRect(entry->panelSlot)?entry->panelSlot:NSMakeRect(-20000-(CGFloat)gridIndex*1000,-20000,size.width,height);
         sourceFrame.size=NSMakeSize(size.width,height);
         if(!NSEqualRects(entry->host.frame,sourceFrame))[entry->host setFrame:sourceFrame display:NO];
         // Standard status buttons own their whole KDE slot, including the top

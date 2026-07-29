@@ -16,7 +16,6 @@
 #include "../menubar/reveal-state.hpp"
 #include "window-moves.hpp"
 #include "remote-view.hpp"
-#include "task-geometry.hpp"
 #include "../dock/frame.hpp"
 #include <map>
 #include <string>
@@ -601,7 +600,7 @@ static NSString *const menuNotification=@"org.mak4.panel.menu";
  _frontsSent=message;
  [NSDistributedNotificationCenter.defaultCenter postNotificationName:@"org.mak4.panel.fronts" object:message userInfo:nil deliverImmediately:YES];
 }
-- (double)statusTotal{double total=0;for(auto &entry:_statusWidths)if(entry.second>0){if(total>0)total+=kdeTask::appletSpacing;total+=entry.second;}return total;}
+- (double)statusTotal{double total=0;for(auto &entry:_statusWidths)total+=entry.second;return total;}
 - (void)remoteChanged:(NSString *)message kind:(NSString *)kind {
  NSDictionary *data=remoteSurface::decode(message);
  if(![data isKindOfClass:NSDictionary.class] || ![data[@"pid"] isKindOfClass:NSNumber.class] ||
@@ -638,13 +637,9 @@ static NSString *const menuNotification=@"org.mak4.panel.menu";
  MAK4PanelPreview *view=[self viewIn:window];
  double right=view.trayRight;
  double bottom=0;
- bool previous=false;
  auto target=menuSpaces::target(window);
  if(!_spaceTargets.empty() && target.display==_spaceTargets.front().display && view.contentFits)
  for(pid_t pid:_statusOrder){
-  if(_statusWidths[pid]<=0)continue;
-  if(previous)right-=kdeTask::appletSpacing;
-  previous=true;
   for(NSDictionary *item in _traySurfaces[@(pid)]){
    NSString *key=[NSString stringWithFormat:@"tray/%d/%@",pid,item[@"window"]];[wanted addObject:key];
    MAK4RemoteSurfaceView *remote=nil;
