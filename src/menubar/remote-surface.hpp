@@ -101,16 +101,17 @@ inline bool send(NSString *name,NSDictionary *event) {
     auto result=CFMessagePortSendRequest(port,0,(__bridge CFDataRef)bytes,0.01,0,nullptr,nullptr);
     CFRelease(port);return result==kCFMessagePortSuccess;
 }
-inline bool layout(NSString *name,NSArray *frames) {
+// One command to a runtime's control port, without waiting for a reply.
+inline bool command(NSString *name,const char *verb,NSString *argument) {
     if(!name.length)return false;
     CFMessagePortRef port=CFMessagePortCreateRemote(nullptr,(__bridge CFStringRef)name);
     if(!port)return false;
-    NSData *argument=[encode(frames) dataUsingEncoding:NSUTF8StringEncoding];
-    NSMutableData *bytes=[NSMutableData dataWithBytes:"remote-layout\0" length:14];
-    [bytes appendData:argument];[bytes appendBytes:"\0" length:1];
+    NSMutableData *bytes=[NSMutableData dataWithBytes:verb length:strlen(verb)+1];
+    [bytes appendData:[argument dataUsingEncoding:NSUTF8StringEncoding]];[bytes appendBytes:"\0" length:1];
     auto result=CFMessagePortSendRequest(port,0,(__bridge CFDataRef)bytes,0,0,nullptr,nullptr);
     CFRelease(port);return result==kCFMessagePortSuccess;
 }
+inline bool layout(NSString *name,NSArray *frames) {return command(name,"remote-layout",encode(frames));}
 inline bool press(NSDictionary *data) {
     NSEventType type=(NSEventType)[data[@"type"] unsignedIntegerValue];
     return type==NSEventTypeLeftMouseDown || type==NSEventTypeRightMouseDown;

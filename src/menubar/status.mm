@@ -1404,12 +1404,22 @@ std::string status(){
         ", moduleHook="+moduleState+", bounded="+std::to_string(bounded)+", sourceContexts="+std::to_string(sourceContexts)+", trayPublishes="+std::to_string(trayPublishes)+", deferrals="+std::to_string(deferrals)+", observers="+std::to_string(observing)+", backgrounds="+std::to_string(panelBackground.windows.count)+", opacity="+std::to_string((int)std::lround(panelBackground.panelOpacity()*100))+"%, recentEvents="+std::string(recentEvents?[recentEvents componentsJoinedByString:@","].UTF8String:"")+".\n";
 }
 }
+// The host's "PID RIGHT Y THICKNESS VISIBLE [SPACE OVERVIEW]" for this owner: through its
+// control port once the host knows it, by distributed notification before.
+void applyPanelLayout(id object){
+    NSArray<NSString *> *parts=[object isKindOfClass:NSString.class]?[object componentsSeparatedByString:@" "]:nil;
+    if(!installed || (parts.count!=5 && parts.count!=7) || parts[0].intValue!=getpid())return;
+    panelRight=parts[1].doubleValue;panelY=parts[2].doubleValue;panelHeight=parts[3].doubleValue;panelVisible=parts[4].boolValue;
+    panelSpace=parts.count==7?parts[5].longLongValue:0;panelOverview=parts.count==7?parts[6].boolValue:false;
+    scheduleLayout();
+}
 extern "C" const char *mak4_menubar_status_call(const char *command,const char *directory){
     static thread_local std::string threadReply;
     // Each native injector worker copies its own response after main-queue delivery.
     // Another caller must not invalidate that pointer while its worker is copying.
     std::string *response=&threadReply;
     auto action=^{
+        if(!strcmp(command,"remote-status-layout")){applyPanelLayout(@(directory));*response="PASS: panel layout applied.\n";return;}
         if(!strcmp(command,"remote-layout")){
             NSArray *frames=remoteSurface::decode(@(directory));
             if(![frames isKindOfClass:NSArray.class]){*response="ERROR: malformed source layout.\n";return;}
@@ -1485,13 +1495,7 @@ extern "C" const char *mak4_menubar_status_call(const char *command,const char *
             panelObservers=[NSMutableArray new];
             if(panelMode){
                 NSDistributedNotificationCenter *center=NSDistributedNotificationCenter.defaultCenter;
-                [panelObservers addObject:[center addObserverForName:@"org.mak4.panel.status-layout" object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note){
-                    NSArray<NSString *> *parts=[note.object isKindOfClass:NSString.class]?[note.object componentsSeparatedByString:@" "]:nil;
-                    if(!installed || (parts.count!=5 && parts.count!=7) || parts[0].intValue!=getpid())return;
-                    panelRight=parts[1].doubleValue;panelY=parts[2].doubleValue;panelHeight=parts[3].doubleValue;panelVisible=parts[4].boolValue;
-                    panelSpace=parts.count==7?parts[5].longLongValue:0;panelOverview=parts.count==7?parts[6].boolValue:false;
-                    scheduleLayout();
-                }]];
+                [panelObservers addObject:[center addObserverForName:@"org.mak4.panel.status-layout" object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note){applyPanelLayout(note.object);}]];
                 // A (re)started panel host asks every owner for its width again.
                 [panelObservers addObject:[center addObserverForName:@"org.mak4.panel.status-request" object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *){
                     if(installed){announcedWidth=-1;publishedSurfaces=nil;scheduleLayout();}

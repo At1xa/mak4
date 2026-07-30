@@ -692,7 +692,10 @@ static NSString *const menuNotification=@"org.mak4.panel.menu";
  for(pid_t pid:_statusOrder){
   char message[160];snprintf(message,sizeof message,"%d %.2f %.2f %.2f %d %llu %d",pid,right,bodyY,(double)surface.thickness,visible?1:0,(unsigned long long)target.parent,_overview.active()?1:0);
   if(_statusSent[pid]==message)continue;_statusSent[pid]=message;
-  [NSDistributedNotificationCenter.defaultCenter postNotificationName:@"org.mak4.panel.status-layout" object:@(message) userInfo:nil deliverImmediately:YES];
+  // To the owner alone once its surfaces name its port; a broadcast reaches every owner.
+  NSString *port=[_traySurfaces[@(pid)].firstObject[@"port"] isKindOfClass:NSString.class]?_traySurfaces[@(pid)].firstObject[@"port"]:nil;
+  if(!remoteSurface::command(port,"remote-status-layout",@(message)))
+   [NSDistributedNotificationCenter.defaultCenter postNotificationName:@"org.mak4.panel.status-layout" object:@(message) userInfo:nil deliverImmediately:YES];
  }
 }
 - (void)statusChanged:(NSString *)object {
