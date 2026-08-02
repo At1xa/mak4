@@ -4,6 +4,7 @@ Keep development and validation independent of GitHub. Do not add or run GitHub
 Actions workflows. Use local build and test commands; preserve compatibility
 with a future self-hosted Git remote. Use the user's confirmed commit identity.
 Do not add AI co-author trailers to commits.
+Agent runners and repository snapshot managers are outside this project's scope.
 
 Always use the installed `suckless` and `antislop` skills when working on this
 project. Read their `SKILL.md` files and the task-relevant references before
@@ -25,8 +26,13 @@ The priority is native menu-bar retirement. Replace native production/lifecycle;
 transparency, hidden views, native placeholders and covering the native bar do
 not establish retirement. Keep general WindowServer/system services running.
 
-Use Bash/C/C++/Objective-C++ for runtime work. Use exact-build REA and the smallest
-own-process/live probe to validate private contracts before implementation.
+Use LuaJIT for runtime scripting; Bash is not allowed for runtime work. Bash may
+be used for build, installation and test glue. Use C by default for native work,
+and Objective-C for native Cocoa integration. C++ and Objective-C++ are allowed
+only when they offer a significant, concrete advantage over C or Objective-C in
+that use case; state the advantage before choosing them.
+Use exact-build REA and the smallest own-process/live probe to validate private
+contracts before implementation.
 Never call CG/SLS client display APIs from WindowServer. No app-specific rules.
 
 Before live state changes, check `pgrep -fl 'panel-items panel'`. Preserve

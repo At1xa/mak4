@@ -16,7 +16,7 @@ mak4-research - exact-build native analysis and project-owned REA wrappers
 
 `research/tools/reverse setup|extract|ui`
 
-`research/tools/reverse analyze|decompile|symbols|label|ask TARGET [ARGUMENT ...]`
+`research/tools/reverse analyze|decompile|symbols|label TARGET [ARGUMENT ...]`
 
 ## DESCRIPTION
 

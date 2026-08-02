@@ -114,8 +114,6 @@ remain upstream code under ignored `research/local/rea`. The project-written
 `reverse` are LuaJIT wrappers, not upstream REA files.
 
 1. [x] **Native timeouts.** `mak4` timing uses `mak4-stat ms` (`src/stat.c`).
-   `scripts/agents.lua` bounds each agent turn with LuaJIT FFI process-group
-   supervision.
 2. [x] **Native hashing.** `build/mak4-hash` (`src/hash.c`, CommonCrypto)
    replaces every non-REA `shasum` call with byte-identical output.
 3. [x] **Single admin path.** `mak4-root` (`src/root.c`) is the only elevation
@@ -131,6 +129,15 @@ remain upstream code under ignored `research/local/rea`. The project-written
 7. [x] **Final dependency audit.** Project scripts, including the REA wrappers,
    have no Perl or Python interpreter dependency. `make test-research-tools` checks
    UUID validation, JSON, process supervision and the read-only MCP session contract.
+
+## RUNTIME LANGUAGE MIGRATION
+
+1. [ ] Replace the installed `mak4` Bash entry point, component orchestration and
+   service lifecycle scripts with LuaJIT. Preserve arguments, status output,
+   elevation, load order, PID birth-time checks and reversible restoration.
+   Bash remains limited to build, installation and test glue.
+2. [ ] Review native changes against C or Objective-C first. C++ and Objective-C++
+   require a significant, concrete advantage for the specific use case.
 
 ## MEDIA FALLBACK EVALUATION
 

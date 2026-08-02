@@ -136,6 +136,8 @@ else os.exit(1) end
 	check(status ~= 0 and R.read(path('reverse.err')):find('explicit --pid', 1, true), 'Live Control Center labeling requires an explicit PID before probing')
 	_, status = R.capture({tools .. '/reverse', 'analyze', 'SkyLight', '--analysis-seconds', '0'}, {check = false, err = path('reverse.err'), timeout = 3})
 	check(status ~= 0 and R.read(path('reverse.err')):find('must be positive', 1, true), 'Nonpositive analysis timeouts are rejected before starting Ghidra')
+	_, status = R.capture({tools .. '/reverse', 'ask', 'SkyLight', 'question'}, {check = false, err = path('reverse.err'), timeout = 3})
+	check(status ~= 0 and R.read(path('reverse.err')):find('usage:', 1, true), 'The research CLI cannot launch an external coding agent')
 	for _, name in ipairs({'rea', 'rea-session', 'rea-swiftc', 'rea-control-center', 'reverse', 'research.lua'}) do check(loadfile(R.root .. '/research/tools/' .. name) ~= nil, name .. ' parses as Lua') end
 end
 local ok, err = pcall(test)
