@@ -45,6 +45,8 @@ panel host chooses the menu for each Space locally from its front-app map.
 
 Each desktop keeps its own docked state and window pose; only the current desktop
 animates, and a switch makes the destination's state current without animation.
+Fullscreen clears the active desktop owner, preserves its saved docked pose and
+invalidates pending coverage callbacks. Returning adopts that pose directly.
 Coverage counts only windows on the evaluated desktop (SLSCopySpacesForWindows),
 because WindowServer shows both desktops' windows during a switch.
 Adaptive opacity uses the same per-Space coverage contract, updates only current
