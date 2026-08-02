@@ -351,8 +351,8 @@ original instructions.
 2. [ ] **Blur leaving fullscreen.** Switching from a fullscreen Space to a desktop shows
    the panel blur in a darker variant before the correct lighter one. Appearance
    coverage is filtered by each panel's Space; inactive panels retain their opacity,
-   and a Space change settles opacity without a fade. Remaining: confirm the first
-   displayed frame live and check the backdrop the Kawase hook
+   and a Space change settles opacity without a fade. The dark-to-light transition
+   still reproduces with these changes installed. Check the backdrop the Kawase hook
    (src/menubar/server-kawase.mm) reads during the transition and the panel's
    per-Space background state.
 3. [ ] **Fullscreen title bar under the panel.** A revealed fullscreen title bar
@@ -369,6 +369,10 @@ original instructions.
    reversible install and restore of the twelve SystemAppearance catalogs (needs
    Authenticated Root disabled from Recovery), Small, Mini and HUD frame sizes, and
    retiring the window-buttons runtime when the catalogs are installed.
+5. [ ] **Docked pose after fullscreen.** Returning from fullscreen to a desktop
+   whose window touches the panel briefly shows a floating panel before it docks.
+   Restore the desktop's docked pose before its first displayed frame; do not
+   animate from the fullscreen Space's pose or debounce the restored state.
 
 ## SCOPE AND CONSTRAINTS
 
