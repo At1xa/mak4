@@ -199,6 +199,7 @@ static NSString *const menuNotification=@"org.mak4.panel.menu";
  std::string _dockedSpace;
  kdePanel::FloatingAnimation _floatingAnimation;
  BOOL _floatingFramePending;
+ BOOL _sourcesStale; // source frames held while the panel moves
  std::map<std::string,pid_t> _panelOwners;
  std::vector<double> _panelReveals;
  unsigned long _animationFrames;
@@ -440,7 +441,7 @@ static NSString *const menuNotification=@"org.mak4.panel.menu";
  }
  menuSurface::floatingness=current;
  double commitStart=CACurrentMediaTime();[CATransaction commit];
- [self postSourceLayouts];
+ [self postSettledSources];
  if(getenv("MAK4_PROFILE_PANEL"))fprintf(stderr,"panel geometry: background %.3f content %.3f remote %.3f display %.3f commit %.3f total %.3f ms\n",(backgroundEnd-started)*1000,contentTime*1000,remoteTime*1000,displayTime*1000,(CACurrentMediaTime()-commitStart)*1000,(CACurrentMediaTime()-started)*1000);
 }
 - (void)animatePanel {
@@ -454,6 +455,7 @@ static NSString *const menuNotification=@"org.mak4.panel.menu";
   [self layoutPanels];++_animationFrames;
   _animationMax=std::max(_animationMax,CACurrentMediaTime()-started);
  }
+ if(_sourcesStale)[self postSettledSources];
 }
 - (void)measure {
  _measurePending=NO;
@@ -640,6 +642,13 @@ static NSString *const menuNotification=@"org.mak4.panel.menu";
  }
  for(NSView *candidate in [[self compositionIn:window].subviews copy])
   if([candidate.identifier hasPrefix:@"tray/"] && ![wanted containsObject:candidate.identifier])[candidate removeFromSuperview];
+}
+// Sources follow only a settled panel: one push when the motion ends, not one per frame.
+- (void)postSettledSources {
+ bool moving=_floatingAnimation.active(CACurrentMediaTime());
+ for(double reveal:_panelReveals)moving=moving || (reveal>0 && reveal<1);
+ _sourcesStale=moving;
+ if(!moving)[self postSourceLayouts];
 }
 - (void)postSourceLayouts {
  NSMutableDictionary<NSString *,NSMutableArray *> *layouts=[NSMutableDictionary new];
