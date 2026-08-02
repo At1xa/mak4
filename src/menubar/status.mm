@@ -251,7 +251,6 @@ NSMapTable<NSWindow *,MAK4_STATUS_ENTRY *> *modules; // weak popup window -> wea
 // these lets restore undo our vertical placement without guessing a Swift ABI.
 NSMapTable<NSWindow *,NSValue *> *moduleAnchors;
 unsigned long bounded;
-unsigned long deferredEvents,deferrals;
 unsigned long sourceContexts,trayPublishes; // panel layout work, flat across Space changes
 unsigned long modulePlacements;
 const char *moduleState="off";
@@ -266,10 +265,6 @@ struct Tracking {
     __strong NSMutableArray<NSWindow *> *closing;
     int depth=0;
     bool woken=false;
-    // The press on an open item's icon dismisses its popup in the tracking loop;
-    // the host's forwarded copy of that press must not reopen it.
-    __weak MAK4_STATUS_ENTRY *closed;
-    NSTimeInterval closedAt=-1;
 } tracking;
 // Wakes the popup loop so it sees a cancel. Tagged so it can be found and removed later.
 const short wakeSubtype=0x4d34;
@@ -461,7 +456,6 @@ bool present(MAK4_STATUS_ENTRY *entry,NSMenu *popped=nil){
         entry->hovered=NSPointInRect(NSEvent.mouseLocation,entry->panelSlot);
         setActive(entry,entry->hovered);
         tracking.popups.pop_back();
-        tracking.closed=entry;tracking.closedAt=NSProcessInfo.processInfo.systemUptime;
         if(tracking.depth==1){
             // Draining wake events services the main queue, so restore/set can run here; the
             // depth still counts this popup, which keeps their closes deferred.
@@ -1230,7 +1224,7 @@ void panelLayout(std::vector<MAK4_STATUS_ENTRY *> &shown){
         uint32_t context=entry->context;
         if(entry->nativeInput)entry->host.ignoresMouseEvents=!entry->slotVisible;
         if(context)[surfaces addObject:@{@"window":@(entry->host.windowNumber),@"context":@(context),@"port":remoteSurface::ownPort(),
-            @"x":@(x-panelRight),@"y":@(y-panelY),@"width":@(size.width),@"height":@(height),@"nativeInput":@YES}];
+            @"x":@(x-panelRight),@"y":@(y-panelY),@"width":@(size.width),@"height":@(height)}];
     }
     NSString *message=remoteSurface::encode(@{@"pid":@(getpid()),@"surfaces":surfaces});
     if(![publishedSurfaces isEqual:message]){
@@ -1401,7 +1395,7 @@ std::string status(){
         ", inertClocks="+std::to_string(inert)+", trayRight="+std::to_string((long long)llround(panelRight))+", panelSpace="+std::to_string(panelSpace)+
         ", skipped="+std::to_string(skipped)+", adopted="+std::to_string(autoAdopted)+", layouts="+std::to_string(layouts)+", packedGroups="+std::to_string(packedGroups)+", presses="+std::to_string(hostPresses)+", modulePlacements="+std::to_string(modulePlacements)+", recentPresses="+std::string(recentPresses?[recentPresses componentsJoinedByString:@","].UTF8String:"")+", presents="+std::to_string(presents)+
         ", unsupported="+std::to_string(unsupported)+", drags="+std::to_string(drags)+", keptClasses="+std::to_string(keptClasses)+
-        ", moduleHook="+moduleState+", bounded="+std::to_string(bounded)+", sourceContexts="+std::to_string(sourceContexts)+", trayPublishes="+std::to_string(trayPublishes)+", deferrals="+std::to_string(deferrals)+", observers="+std::to_string(observing)+", backgrounds="+std::to_string(panelBackground.windows.count)+", opacity="+std::to_string((int)std::lround(panelBackground.panelOpacity()*100))+"%, recentEvents="+std::string(recentEvents?[recentEvents componentsJoinedByString:@","].UTF8String:"")+".\n";
+        ", moduleHook="+moduleState+", bounded="+std::to_string(bounded)+", sourceContexts="+std::to_string(sourceContexts)+", trayPublishes="+std::to_string(trayPublishes)+", observers="+std::to_string(observing)+", backgrounds="+std::to_string(panelBackground.windows.count)+", opacity="+std::to_string((int)std::lround(panelBackground.panelOpacity()*100))+"%, recentEvents="+std::string(recentEvents?[recentEvents componentsJoinedByString:@","].UTF8String:"")+".\n";
 }
 }
 // The host's "PID RIGHT Y THICKNESS VISIBLE [SPACE OVERVIEW]" for this owner: through its
@@ -1441,26 +1435,6 @@ extern "C" const char *mak4_menubar_status_call(const char *command,const char *
                 }
             }
             *response="PASS: source layout applied.\n";return;
-        }
-        if(!strcmp(command,"remote-event")){
-            NSDictionary *data=remoteSurface::decode(@(directory));
-            if(![data isKindOfClass:NSDictionary.class]){*response="ERROR: malformed remote event.\n";return;}
-            auto deliver=^{
-                if(!installed || !panelMode)return;
-                for(MAK4_STATUS_ENTRY *entry in entries)if(entry->host.windowNumber==[data[@"window"] integerValue]){
-                    if(remoteSurface::press(data) && entry==tracking.closed && [data[@"time"] doubleValue]<=tracking.closedAt)break;
-                    setSlot(entry,NSRectFromString(data[@"frame"]));
-                    remoteSurface::postEvent(entry->host,data);break;
-                }
-            };
-            // Control Center decides on the press and measures the release against it
-            // (0x10036a7f0: a release 0.5 s after the stored press closes the module).
-            // Once a press waits for a tracking loop, later events wait behind it in order.
-            if(deferredEvents || (remoteSurface::press(data) && remoteSurface::tracking())){
-                ++deferredEvents;++deferrals;
-                remoteSurface::afterTracking(^{--deferredEvents;deliver();});
-            }else deliver();
-            *response="PASS: event queued.\n";return;
         }
         if(!strcmp(command,"inspect")){*response=inventory();return;}
         if(!strcmp(command,"restore")){restore();*response="PASS: status preview removed; native status items restored.\n";return;}
