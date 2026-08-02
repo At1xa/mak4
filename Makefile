@@ -624,6 +624,12 @@ test-panel-state: build/panel-host-test
 
 test: test-panel-state
 
+.PHONY: test-research-tools
+test-research-tools: build/mak4-hash
+	luajit tests/research-tools.lua
+
+test: test-research-tools
+
 build/panel-fallback-test: tests/panel-fallback.mm src/panel/panel-host.mm src/panel/preview.mm src/panel/preview.hpp src/menubar/surface-config.hpp src/panel/dock-items.mm $(TASK_APPLET_DEPS) $(MENU_PANEL_DEPS)
 	$(CXX) -arch $(ARCH) $(CXXFLAGS) -fobjc-arc tests/panel-fallback.mm src/panel/preview.mm src/panel/dock-items.mm src/panel/task-applet.mm build/menu-panel.o -framework AppKit -framework ApplicationServices -framework QuartzCore -framework UniformTypeIdentifiers $(filter-out -lobjc,$(CACHE_LIBS)) -o $@
 .PHONY: test-panel-fallback

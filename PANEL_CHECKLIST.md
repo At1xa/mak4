@@ -108,10 +108,10 @@ Exact interfaces and source locations: [native menu ownership](research/MENU_BAR
 
 ## PERL AND PYTHON REPLACEMENT
 
-Perl and Python are gone outside REA. Leave REA itself, its packages and its
-integration tools unchanged:
+Project-owned tools use LuaJIT, Bash or native code. REA itself and its packages
+remain upstream code under ignored `research/local/rea`. The project-written
 `research/tools/rea`, `rea-session`, `rea-swiftc`, `rea-control-center` and
-`reverse`. Merely living under `research/tools` does not make a tool part of REA.
+`reverse` are LuaJIT wrappers, not upstream REA files.
 
 1. [x] **Native timeouts.** `mak4` timing uses `mak4-stat ms` (`src/stat.c`).
    `scripts/agents.lua` bounds each agent turn with LuaJIT FFI process-group
@@ -128,8 +128,9 @@ integration tools unchanged:
    restoration of hosted tray items; `controlcenter-probe` inspects Control Center.
 6. [x] **Native blur calculator.** `make kawase-sigma` (C++) reproduces all 15
    `blurSigma` values and reports the Kawase/Gaussian edge difference.
-7. [x] **Final dependency audit.** No tracked or installed file outside the five REA
-   tools has a Perl or Python shebang or calls Perl, Python, `shasum` or NumPy.
+7. [x] **Final dependency audit.** Project scripts, including the REA wrappers,
+   have no Perl or Python interpreter dependency. `make test-research-tools` checks
+   UUID validation, JSON, process supervision and the read-only MCP session contract.
 
 ## MEDIA FALLBACK EVALUATION
 
