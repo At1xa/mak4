@@ -423,6 +423,7 @@ static NSString *const menuNotification=@"org.mak4.panel.menu";
   MAK4PanelPreview *view=[self viewIn:window];
   if(!NSEqualRects(view.frame,composition.bounds))view.frame=composition.bounds;
   pid_t owner=_panelOwners[target.key()];auto end=_menuEnds.find(owner);
+  view.taskApplet.activePID=@(owner);
   view.menuEnd=end!=_menuEnds.end()?end->second:[self fallbackIn:window].menuEnd;
   view.statusWidth=target.display==_spaceTargets.front().display?[self statusTotal]:0;
   [view layoutSubtreeIfNeeded];
@@ -484,7 +485,7 @@ static NSString *const menuNotification=@"org.mak4.panel.menu";
   }
   _panelReveals.push_back(reveal);
   auto saved=_fronts.find(target.key());
-  pid_t owner=active?front:(saved!=_fronts.end()?saved->second:0);
+  pid_t owner=saved!=_fronts.end()?saved->second:(active?front:0);
   _panelOwners[target.key()]=owner;
  }
  [self layoutPanels];
@@ -791,7 +792,7 @@ static NSString *const menuNotification=@"org.mak4.panel.menu";
   // Seed directly from AppKit, then let the foreground owner's native callback
   // supply fractional reveal updates. Native window events cover other owners.
   // Owners observe the Space change themselves and republish what changed.
-  owner->_spaceTopology=nativePresentation::managedDisplays();owner->_nativeReveals.clear();owner->_ownerReveals.clear();owner->_coverageDirty=YES;[owner recordFront];[owner measure];
+  owner->_spaceTopology=nativePresentation::managedDisplays();owner->_nativeReveals.clear();owner->_ownerReveals.clear();owner->_coverageDirty=YES;[owner measure];
   [owner scheduleFrameRefresh];
   for(NSPanel *window in owner->_windows)[[owner fallbackIn:window] cancelMenu];
  }]];

@@ -344,10 +344,10 @@ original instructions.
 ## OPEN ISSUES
 
 1. [ ] **Active task on Space switch.** The Task Manager's highlight over the front
-   app appears about a second after a desktop switch, while the Global Menu shows the
-   destination's menu at once. The task model (src/panel/dock-items.mm) takes the active
-   app from NSWorkspace activation notifications; take it from the host's per-Space
-   front record (_fronts, src/panel/panel-host.mm recordFront) at the switch instead.
+   app uses the host's per-Space front record, including grouped process IDs, without
+   waiting for Workspace activation. Space changes preserve the destination record
+   until an application activation updates it. Remaining: confirm immediate highlight
+   on live desktop switches and run the full suite successfully.
 2. [ ] **Blur leaving fullscreen.** Switching from a fullscreen Space to a desktop shows
    the panel blur in a darker variant before the correct lighter one. It must be
    correct from the first frame; check the backdrop the Kawase hook
