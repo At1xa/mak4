@@ -349,15 +349,20 @@ original instructions.
    until an application activation updates it. Remaining: confirm immediate highlight
    on live desktop switches and run the full suite successfully.
 2. [ ] **Blur leaving fullscreen.** Switching from a fullscreen Space to a desktop shows
-   the panel blur in a darker variant before the correct lighter one. It must be
-   correct from the first frame; check the backdrop the Kawase hook
+   the panel blur in a darker variant before the correct lighter one. Appearance
+   coverage is filtered by each panel's Space; inactive panels retain their opacity,
+   and a Space change settles opacity without a fade. Remaining: confirm the first
+   displayed frame live and check the backdrop the Kawase hook
    (src/menubar/server-kawase.mm) reads during the transition and the panel's
    per-Space background state.
 3. [ ] **Fullscreen title bar under the panel.** A revealed fullscreen title bar
    (close, minimize, zoom) clears the panel only for windows already fullscreen when
    the panel started; a window made fullscreen afterwards keeps Apple's offset. Apply
    the companion placement (src/menubar/server-companions.hpp) to fullscreen Spaces
-   created later.
+   created later. The native maximum offset is the maximum of tile-entry offsets
+   supplied by the client companion registration, not an output-creation field.
+   Trace the new window's registration and effective autohide height before changing
+   that limit; preserve legitimate client offsets.
 4. [ ] **Window buttons from the system catalogs.** make preview-button-catalog
    shows 14 pt Oxygen buttons drawn from patched catalog copies (title bars take the
    opposite colour set, unfocused windows the dark one). Remaining: a reproducible,

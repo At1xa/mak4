@@ -47,6 +47,8 @@ Each desktop keeps its own docked state and window pose; only the current deskto
 animates, and a switch makes the destination's state current without animation.
 Coverage counts only windows on the evaluated desktop (SLSCopySpacesForWindows),
 because WindowServer shows both desktops' windows during a switch.
+Adaptive opacity uses the same per-Space coverage contract, updates only current
+panels and settles immediately on Space changes. Ordinary coverage changes animate.
 The host is the sole geometry and animation owner. Every output has a fixed
 native envelope and one body-local composition containing tasks, clock, menu
 and tray. One disabled-actions transaction updates artwork and the body; the
