@@ -66,7 +66,7 @@ panel() { echo "$1" >>"$MAK4_TEST_TRACE"; echo 'PASS: fixture replacement'; }
 case $1 in
   on|off|status) run_all "$1" ;;
   panel) panel "$2" ;;
-  *) echo 'PASS: fixture legacy runtime' ;;
+  *) echo "$1 ${2:-}" >>"$MAK4_TEST_TRACE.features"; echo 'PASS: fixture legacy runtime' ;;
 esac
 SH
 chmod +x "$tmp/aggregate"
@@ -78,6 +78,9 @@ done
 [[ $(grep -c 'build/panel-items' "$tmp/aggregate.trace.builds") == 3 ]]
 [[ $(grep -c 'build/menubar-bar.dylib' "$tmp/aggregate.trace.builds") == 3 ]]
 echo 'PASS: global on, status and off each dispatch and report the replacement exactly once.'
+# The panel replaces Apple's bar and Dock: only off touches their theming.
+[[ $(sort "$tmp/aggregate.trace.features" | tr '\n' ' ') == 'dock-background off dock-icon off dock-trash off folderpreview off folderpreview on folderpreview status menubar off menubar-icons off windowbuttons off windowbuttons on windowbuttons status ' ]]
+echo 'PASS: global on and status leave menu-bar and Dock theming off; off restores it.'
 
 # Aggregate off must stop the replacement even if its later legacy build fails.
 if env MAK4_TEST_FAIL=1 MAK4_TEST_ROOT="$ROOT" MAK4_TEST_FUNCTIONS="$tmp/functions" MAK4_TEST_STATE="$tmp/failing-state" MAK4_TEST_TRACE="$tmp/failing.trace" "$tmp/aggregate" off >/dev/null; then exit 1; fi

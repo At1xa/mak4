@@ -223,7 +223,6 @@ panel() { # on|off|status
       # follow it. A bottom panel reserves nothing.
       local reserve; reserve=$(env "MAK4_MENU_CONFIG=$panel_config" "$ROOT/build/panel-items" reserve "$ROOT")
       (
-        if [[ -n ${MAK4_MENUBAR_RC:-} ]]; then local i; for ((i = 0; i < 500; i++)); do [[ -s $MAK4_MENUBAR_RC ]] && break; sleep 0.01; done; fi
         if [[ $reserve == 0 ]]; then menubar height-restore >/dev/null || true
         else menubar "height $reserve $("$ROOT/build/panel-items" displays)" >/dev/null || echo 'WARNING: WindowServer menu-bar height unchanged; windows and notifications still clear only Apple'\''s bar.' >&2
         fi
@@ -237,14 +236,10 @@ panel() { # on|off|status
         elif [[ -n $blur ]]; then menubar "kawase-on $blur" >/dev/null || echo 'WARNING: backdrops keep QuartzCore'\''s Gaussian blur, not KWin'\''s.' >&2
         fi
       ) & local height_job=$!
-      # The tray: the theme's icons (already applied by `mak4 on`'s menubar-icons step, which
-      # sets MAK4_ICONS_APPLIED), then each status owner's views packed into the panel, all
-      # owners at once.
+      # The tray: the theme's icons, then each status owner's views packed into the panel,
+      # all owners at once.
       (
-        if [[ -n ${MAK4_ICONS_RC:-} ]]; then
-          local i; for ((i = 0; i < 500; i++)); do [[ -s $MAK4_ICONS_RC ]] && break; sleep 0.01; done
-          [[ $(cat "$MAK4_ICONS_RC" 2>/dev/null) == 0 ]] || menubar_icons on "${MENUBAR_ICONS[@]}" >/dev/null || exit 2
-        elif [[ -z ${MAK4_ICONS_APPLIED:-} ]]; then menubar_icons on "${MENUBAR_ICONS[@]}" >/dev/null || exit 2; fi
+        [[ -n ${MAK4_ICONS_APPLIED:-} ]] || menubar_icons on "${MENUBAR_ICONS[@]}" >/dev/null || exit 2
         local owner jobs=()
         for owner in $(panel_status_owners); do
           ( if "${status_items[@]}" on --pid "$owner" >>"$PANEL_STATE/status.log" 2>&1; then echo "$owner" >>"$PANEL_STATE/status.pids"
@@ -517,8 +512,10 @@ folder_preview_watch() {
 # RSS of the processes it ran (root commands included) and the RSS of the mak4 processes it
 # leaves running. Exits 0 only if every feature passes. Everything is built first, so the
 # parallel jobs never rebuild (or hash) a dylib another job is writing. On "on" the runtimes
-# are loaded before any feature runs: the Finder one (relaunching Finder if this one lacks
-# it) alongside the Dock ones; the menu bar (WindowServer) runs alongside all of it.
+# are loaded before any feature runs: the Finder one, relaunching Finder if this one lacks it.
+# The panel replaces Apple's bar and the Dock, so theming them (menubar, menubar-icons,
+# dock-*) is only switched off here; each still turns on by hand. The panel applies its
+# own tray icons.
 # MAK4_VERBOSE (mak4 -v) adds step times, the panel's own steps, and the PID and COMMAND
 # of the processes each feature runs in.
 now() { "$ROOT/build/mak4-stat" ms; } # monotonic ms (src/stat.c)
@@ -537,7 +534,7 @@ spec() {
   esac
 }
 run_all() {
-  local verb=$1 tmp f i a b failed=0 finder='' names=() pids=() measure=() SPEC=()
+  local verb=$1 tmp f i a b failed=0 names=() pids=() measure=() SPEC=()
   local doing done_ run_start step_at
   case $verb in on) doing=Starting done_=Started ;; off) doing=Stopping done_=Stopped ;; *) doing=Checking done_=Checked ;; esac
   run_start=$(now)
@@ -594,32 +591,24 @@ run_all() {
   fi
   export MAK4_BUILT=1
   tidy_state
-  # Apple's bar is being replaced, not themed: "on" takes any old Oxygen skin back off
-  # Apple's bar (the KDE panel draws its own). `mak4 menubar on` still applies it by hand.
-  job menubar "$0" menubar "$([[ $verb == on ]] && echo off || echo "$verb")" & names+=(menubar); pids+=($!)
+  if [[ $verb == off ]]; then job menubar "$0" menubar off & names+=(menubar); pids+=($!); fi
   if [[ $verb == on ]]; then
-    begin 'Loading Dock and Finder runtimes'
-    (s=$(now); MAK4_RELAUNCH=1 dock_load "${FINDER_RUNTIMES[@]}" >"$tmp/finder-load" 2>&1; echo "$s $(now)" >"$tmp/finder-load.time") & finder=$!
-    local dock_start; dock_start=$(now)
-    dock_load dock-background dock-tile >/dev/null 2>&1 || true # failures show in the features
-    echo "$dock_start $(now)" >"$tmp/dock-load.time"
-    wait "$finder" || true
+    begin 'Loading Finder runtimes'
+    (s=$(now); MAK4_RELAUNCH=1 dock_load "${FINDER_RUNTIMES[@]}" >"$tmp/finder-load" 2>&1; echo "$s $(now)" >"$tmp/finder-load.time")
     export MAK4_NO_RELAUNCH=1
     end
     if [[ -n ${MAK4_VERBOSE:-} ]]; then
-      for f in finder dock; do read -r a b <"$tmp/$f-load.time"; row '' "  $f" "$((b - a)) ms"; done
+      read -r a b <"$tmp/finder-load.time"; row '' '  finder' "$((b - a)) ms"
     fi
     # Why Finder was relaunched, if it was (dock_load reports it on stderr).
     grep -h '^relaunch ' "$tmp/finder-load" 2>/dev/null | sed -E 's/^relaunch ([^:]*): (.*)$/Relaunched \1 (\2)./; s/ \(org\.mak4[^)]*\)//' || true
   fi
-  for f in dock-background dock-icon dock-trash folderpreview windowbuttons menubar-icons; do
+  local features=(folderpreview windowbuttons)
+  [[ $verb != off ]] || features=(dock-background dock-icon dock-trash folderpreview windowbuttons menubar-icons)
+  for f in "${features[@]}"; do
     job "$f" "$0" "$f" "$verb" & names+=("$f"); pids+=($!)
   done
   if [[ $verb != off ]]; then
-    # The panel starts alongside the features. Only two of its parts depend on them, and they
-    # wait for those results: the tray for the icons step, the WindowServer height for the
-    # menu-bar step (one WindowServer request at a time).
-    [[ $verb != on ]] || export MAK4_ICONS_RC="$tmp/menubar-icons.rc" MAK4_MENUBAR_RC="$tmp/menubar.rc"
     job panel "$0" panel "$verb" & names+=(panel); pids+=($!)
   fi
   for i in "${!names[@]}"; do
