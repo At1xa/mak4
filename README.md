@@ -47,7 +47,7 @@ restoration. See the [retirement checklist](PANEL_CHECKLIST.md) and
 
 ## INSTALLATION
 
-Requirements: Xcode Command Line Tools, supported macOS private interfaces, and
+Requirements: Xcode Command Line Tools, LuaJIT on PATH, supported macOS private interfaces, and
 injection permissions for the selected components. Dock/WindowServer loading
 requires SIP and library-validation settings compatible with the loader. Keep
 AMFI enabled. Run commands as the login user; elevation is requested as needed.

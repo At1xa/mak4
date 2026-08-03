@@ -16,6 +16,12 @@ stay loaded, so menubar.dylib exports only menubar_run: weak header definitions
 would otherwise be coalesced with an older image's state. Runtime records
 include process birth time. scripts/install.sh installs binaries and assets by replacement.
 
+`src/panel-process` exposes `alive FILE`, `stop FILE` and `write FILE PID`.
+Its LuaJIT module queries libproc directly and waits through libc without
+launching a process for each shutdown poll. Records retain the reporting tool's
+PID/start-time format. Inspection failures retain records and prevent signalling;
+TERM precedes KILL, with identity rechecked before either signal.
+
 ## Panel
 
 src/panel/panel-host.mm coordinates per-Space output windows, task allocation,

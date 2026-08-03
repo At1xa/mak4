@@ -92,6 +92,34 @@ Panel blur is visually accepted. The implementation and regression probes are in
 2. [ ] Prefer C or Objective-C for native work. C++/Objective-C++ require a
    significant advantage for the specific use case.
 
+## OPTIMIZATION
+
+Source inspection identifies these candidates; speedups require measurement.
+
+1. [ ] **Production install manifest.** Replace the build-directory scan with an
+   explicit production file list. Exclude probes, benchmarks and test dylibs;
+   make installed contents independent of earlier development builds.
+2. [ ] **Runtime orchestration.** Move Bash lifecycle and command logic to LuaJIT;
+   use native process APIs for identity checks, readiness and termination.
+   Panel PID-record checks and termination use `src/panel-process.lua` through
+   LuaJIT FFI to libproc/libc. Startup readiness, spawning, other services and
+   the main dispatcher still need migration. Preserve birth-time validation,
+   elevation, status output and restoration; measure on/off latency.
+3. [ ] **Cache filename validation.** Replace the per-call C++ regex in
+   `iconcache.hpp` with fixed-format UUID validation and remove its regex header.
+4. [ ] **Thumbnail subprocesses.** Profile video fallback frequency and the cost
+   of ffprobe, ffmpeg and PNG encode/decode. Evaluate a C interface returning
+   pixels while preserving codec coverage and negative-cache behaviour.
+5. [ ] **Finder cache eviction.** Measure full-map victim scans and queued-job
+   scans at the 4,096-entry limit; use indexed eviction/work tracking if material.
+6. [ ] **Icon workers.** Cap workers at the job count and use a serial path for
+   small batches. Consider pool reuse only after measuring repeated workloads.
+7. [ ] **Asset installation.** Audit required icon sizes and build-only inputs;
+   evaluate smaller installation profiles without losing runtime artwork.
+8. [ ] **Shared C++ utilities.** Measure binary size and compile time before
+   extracting filesystem, cache and image helpers into narrow C modules.
+   Keep Cocoa integration in Objective-C and GPU rendering native.
+
 ## KDE THEMES
 
 1. [ ] Select Plasma theme, icon theme and colour scheme through build variables;
