@@ -76,11 +76,12 @@ running until a replacement owns them. Contracts are in
    (`SLSSetDockRectWithOrientation`) and reservations, `com.apple.dock.server`
    routines, Spaces, Mission Control, wallpaper and Launchpad. Record which the
    panel replaces and which stay native.
-2. [ ] **App Dock menus.** Recover, with exact-build REA, the request the Dock
-   sends a running app for its `applicationDockMenu:` items and the reply format.
-   The panel's task context menu requests the same items from the app and
-   invokes their actions in the owner, with submenus, states and separators,
-   so the Dock is no longer needed for them.
+2. [ ] **App Dock menus.** The Dock client contract is recovered: CopyAppMenu
+   (0x17aed) and DoMenuCommandWithDisplay (0x17af6) on each app's callback port
+   (`make probe-dock-menu`). Remaining: obtain the callback ports from client
+   registration (the native Dock's table while it runs, the replacement service
+   after), request the items for the panel's task context menu, and send the
+   chosen command, with submenus, states and separators.
 3. [ ] Retire the Dock's tile and window production and its geometry
    publication while keeping the services above; prevent recreation on app
    launch, Space, display and preference changes; restore exactly on `mak4 off`.
