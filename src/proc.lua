@@ -34,7 +34,7 @@ int posix_spawnp(int *, const char *, void **, void *, char **, char **);
 local M = {}
 local libproc = ffi.load('proc')
 local uid = ffi.C.getuid()
-M.uid, M.self = uid, ffi.C.getpid()
+M.uid, M.self, M.lib = uid, ffi.C.getpid(), libproc
 
 function M.info(pid)
 	local info = ffi.new('struct proc_bsdinfo')
