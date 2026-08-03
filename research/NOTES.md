@@ -66,7 +66,9 @@ tasks and clock share that window with CALayerHosts for menus and tray items.
 Task selection uses each panel's front-app record and matches grouped process IDs;
 Workspace activation updates the record without replacing it on Space-change events.
 remote-surface.hpp publishes source-window layer contexts; remote-view.hpp
-embeds them. Tray sources receive native pointer events; menu sources still use
+embeds them. `MAK4_PANEL_CHANNEL`, when set in an owner, suffixes the host port
+and the status/surface notification names that owner uses, so a disposable test
+owner is not adopted by the session's panel host. Tray sources receive native pointer events; menu sources still use
 the owner's event port without waiting for a reply.
 WindowServer's tagged hosted-input hook and the source-alpha probes are described
 in [HOSTED_INPUT.md](HOSTED_INPUT.md). Source suppression and native event delivery
