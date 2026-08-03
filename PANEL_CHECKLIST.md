@@ -102,8 +102,8 @@ Source inspection identifies these candidates; speedups require measurement.
    not change installed contents.
 2. [ ] **Runtime orchestration.** Move Bash lifecycle and command logic to LuaJIT;
    use native process APIs for identity checks, readiness and termination.
-   Panel spawning, readiness, PID-record checks and termination use
-   `src/panel-process.lua` through LuaJIT FFI to libproc/libc.
+   Panel spawning, readiness, PID-record checks, termination and legacy
+   preview cleanup use `src/panel-process.lua` through LuaJIT FFI to libproc/libc.
    Status-owner discovery uses `src/status-owners.lua`: top-windows output,
    libproc executable paths and no `ps`/`awk`/`sort` pipeline.
    Other services and the main dispatcher still need migration.

@@ -127,13 +127,7 @@ panel_stop() { # NAME
 }
 # Retire task-only strips left by the previous public preview command, too.
 panel_stop_legacy_previews() {
-  local pid command
-  while read -r pid command; do
-    case $command in
-      "$ROOT/build/panel-items preview $ROOT"|"$ROOT/build/panel-items preview $ROOT "*)
-        kill -TERM "$pid" 2>/dev/null || true ;;
-    esac
-  done < <(ps -U "$UID" -o pid=,command=)
+  luajit "$ROOT/src/panel-process" legacy "$ROOT"
 }
 # Processes that own native status-item windows (layer 25), any Space: Control
 # Centre, third-party items, input/Spotlight agents; exclude our host and the server.
