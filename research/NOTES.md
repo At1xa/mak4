@@ -30,6 +30,12 @@ Records retain the reporting tool's PID/start-time format. Inspection failures
 retain records and prevent signalling; TERM precedes KILL, with identity
 rechecked before either signal.
 
+`src/status-owners` lists the processes that own native status-item windows at
+layer 25. It runs `build/top-windows --all` through posix_spawn with no shell,
+drops duplicate PIDs, resolves each executable path with `proc_pidpath`, and
+excludes the panel host and WindowServer before printing the remaining PIDs.
+Missing paths mean the process exited.
+
 ## Panel
 
 src/panel/panel-host.mm coordinates per-Space output windows, task allocation,

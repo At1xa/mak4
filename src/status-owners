@@ -1,0 +1,8 @@
+#!/usr/bin/env luajit
+local owners = dofile((arg[0]:match('^(.*)/') or '.') .. '/status-owners.lua')
+local ok, result = pcall(owners.list, assert(arg[1], 'usage: status-owners TOOL'))
+if not ok then
+	io.stderr:write('status-owners: ', tostring(result), '\n')
+	os.exit(1)
+end
+for _, pid in ipairs(result) do io.write(pid, '\n') end

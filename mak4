@@ -138,11 +138,7 @@ panel_stop_legacy_previews() {
 # Processes that own native status-item windows (layer 25), any Space: Control
 # Centre, third-party items, input/Spotlight agents; exclude our host and the server.
 panel_status_owners() {
-  "$ROOT/build/top-windows" --all | awk '$1==25 {for(i=1;i<=NF;i++) if($i ~ /^pid=/){sub("pid=","",$i); print $i}}' | sort -u |
-    while read -r pid; do
-      case $(ps -o comm= -p "$pid") in */panel-items|*WindowServer*|'') continue ;; esac
-      echo "$pid"
-    done
+  luajit "$ROOT/src/status-owners" "$ROOT/build/top-windows"
 }
 panel() { # on|off|status
   local panel_config; panel_config=$(panel_config)
