@@ -41,6 +41,20 @@ the succeeding PIDs to RECORD, and reports each failure. `restore RECORD LOG
 COMMAND...` runs `COMMAND off --pid PID` at once for each unique recorded PID
 that still runs. Either exits nonzero if any owner fails.
 
+`src/runtime ROOT STATE` loads and calls the Dock, Finder and status-icon
+runtimes (`src/runtime.lua`). `finder-*` runtimes go into Finder,
+`menubar-icons-cc` into ControlCenter, `menubar-icons-input` into
+TextInputMenuAgent and the rest into the Dock. `load NAME...` copies each
+library to `STATE/NAME-MD5.dylib`, whose stem names its port
+`org.mak4.NAME-MD5`, releases the previous port and loads all missing copies
+with one `mak4-inject` call; a port that answers `ping` is not loaded again.
+`MAK4_RELAUNCH=1` relaunches the app when a runtime is missing, `force` always
+relaunches and `wait` waits for the next launch; LLDB stops the new process at
+NSApplicationMain and loads there. `run NAME 0|1 ARG...` sends ARG to the
+recorded port through `build/dock-call`. `tidy` drops records whose process,
+runtime name or port no longer answers, releases removed runtimes and deletes
+unrecorded copies. `src/proc.lua` holds the shared libproc and posix_spawn helpers.
+
 ## Panel
 
 src/panel/panel-host.mm coordinates per-Space output windows, task allocation,

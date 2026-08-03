@@ -636,6 +636,12 @@ test-status-owners: build/top-windows
 
 test: test-status-owners
 
+.PHONY: test-runtime
+test-runtime:
+	luajit tests/runtime.lua
+
+test: test-runtime
+
 build/panel-process-fixture: tests/panel-process-child.c src/panel/ready.h
 	@mkdir -p build
 	$(CC) -std=c99 -O2 -Wall -Wextra $< -o $@
