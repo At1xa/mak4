@@ -104,8 +104,9 @@ Source inspection identifies these candidates; speedups require measurement.
    use native process APIs for identity checks, readiness and termination.
    Panel spawning, readiness, PID-record checks, termination and legacy
    preview cleanup use `src/panel-process.lua` through LuaJIT FFI to libproc/libc.
-   Status-owner discovery uses `src/status-owners.lua`: top-windows output,
-   libproc executable paths and no `ps`/`awk`/`sort` pipeline.
+   Status-owner discovery, hosting and restoration use `src/status-owners.lua`:
+   top-windows output, libproc executable paths and concurrent posix_spawn
+   children, with no `ps`/`awk`/`sort` pipeline or Bash job fan-out.
    Other services and the main dispatcher still need migration.
    Preserve birth-time validation,
    elevation, status output and restoration; measure on/off latency.

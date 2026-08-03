@@ -35,7 +35,11 @@ whose `KERN_PROCARGS2` argv is `ROOT/build/panel-items preview ROOT`.
 layer 25. It runs `build/top-windows --all` through posix_spawn with no shell,
 drops duplicate PIDs, resolves each executable path with `proc_pidpath`, and
 excludes the panel host and WindowServer before printing the remaining PIDs.
-Missing paths mean the process exited.
+Missing paths mean the process exited. `apply TOOL RECORD LOG COMMAND...` runs
+`COMMAND on --pid PID` for every listed owner at once, appends output to LOG and
+the succeeding PIDs to RECORD, and reports each failure. `restore RECORD LOG
+COMMAND...` runs `COMMAND off --pid PID` at once for each unique recorded PID
+that still runs. Either exits nonzero if any owner fails.
 
 ## Panel
 

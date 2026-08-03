@@ -135,7 +135,7 @@ SH
   build() { :; }
   panel_stop() { :; }
   panel_stop_legacy_previews() { :; }
-  panel_status_owners() { :; }
+  panel_status() { :; }
   panel_spawn() { :; }
   dock_run() { :; }
   windowserver() { printf '%s\n' "$*" >>"$trace"; }
