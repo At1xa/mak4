@@ -69,15 +69,19 @@ action.
 
 The panel sends both messages itself (`src/dock/app-menu.hpp`).
 `CoreDockRegisterClientWithRunLoop` stores the client port in a global written
-right after `MSHGetMachPortFromSource` (`bl; adrp; str w0`); the Global Menu
-runtime decodes that store, checks the name is a receive right and sends a send
-right to the panel host's `org.mak4.panel.dock-clients` service when it starts
-and on `org.mak4.panel.menu-request`. The host records it under the sender's
-audited pid. The client's MIG source takes requests from any sender. A right
-click asks the app (300 ms timeout) and builds the task context menu from the
-reply; choosing an item sends its command and tag back. Apps without the
-runtime, or whose sandbox cannot look up the service, keep the accessibility
-window list.
+right after `MSHGetMachPortFromSource` (`bl; adrp; str w0`). The global sits at
+the same shared-cache address in every process, so the panel host, signed with
+the debugger entitlement, reads it through the app's task port, checks that the
+name is a receive right there and extracts a send right; sandboxed apps work the
+same way. The client's MIG source takes requests from any sender. A right click
+asks the app (300 ms timeout) and builds the task context menu from the reply;
+choosing an item sends its command and tag back.
+
+Replies seen on the admitted build: window items carry command 1, mark 2 for
+the key window or 3 for a diamond, and `system-icon` `gwin`; app items carry
+command 2 and may carry Carbon `modifiers`. An app without a Dock menu or
+windows answers with no items; the documents the Dock lists for such apps are
+the Dock's own.
 
 ## Geometry and ownership
 

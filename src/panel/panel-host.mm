@@ -870,8 +870,6 @@ static NSString *const menuNotification=@"org.mak4.panel.menu";
   }
   if(changed)[owner measure];
  });
- // App Dock menus: injected owners hand over their Dock client ports when asked below.
- if(!appMenu::registry().start())fputs("Panel: app Dock menu service unavailable\n",stderr);
  // Owners that started before this host announce their widths again.
  if(self.coordinatesStatus)[NSDistributedNotificationCenter.defaultCenter postNotificationName:@"org.mak4.panel.status-request" object:nil userInfo:nil deliverImmediately:YES];
  [NSDistributedNotificationCenter.defaultCenter postNotificationName:@"org.mak4.panel.menu-request" object:nil userInfo:nil deliverImmediately:YES];
