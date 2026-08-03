@@ -109,22 +109,11 @@ Source inspection identifies these candidates; speedups require measurement.
    elevation, status output and restoration; measure on/off latency.
 3. [x] **Cache filename validation.** `iconcache.hpp` checks the fixed UUID
    length, dashes and uppercase hex directly; `<regex>` is no longer included.
-4. [x] **Thumbnail subprocesses.** A disposable 10 s 1280x720 H.264 fixture
-   measured ffprobe at 30 ms, ffmpeg frame extraction with PNG output at 70-80 ms
-   and an FFmpeg process start at 30-50 ms; PNG encoding added no measurable time
-   over raw RGBA. Quick Look handles the fixture, so only uncached containers
-   native preview cannot open pay this cost. A C decoder is not warranted.
-5. [x] **Finder cache eviction.** Full-map victim scans at the 4,096-entry limit
-   measured 18 us per call and queued-job scans 2 us; both are far below render
-   time. Indexed eviction and work tracking are not material.
-6. [x] **Icon workers.** Workers start one per queued job up to four, so an empty
+4. [x] **Icon workers.** Workers start one per queued job up to four, so an empty
    or single-job batch stays serial. The pool never exceeds four.
-7. [x] **Asset installation.** Runtime artwork totals 54 MiB. Installation removes
+5. [x] **Asset installation.** Runtime artwork totals 54 MiB. Installation removes
    `assets/sources` (4.2 MiB) and the asset build scripts, which stay in the
    checkout. All runtime icon sizes are retained.
-8. [x] **Shared C++ utilities.** Current dylibs are 50-330 KiB and representative
-   rebuilds take 3-10 s. Extracting filesystem, cache and image helpers into C
-   modules would add build structure without a measured gain.
 
 ## KDE THEMES
 
