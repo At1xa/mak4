@@ -62,6 +62,37 @@ Contracts and implementation boundaries:
 7. [ ] Verify hosted source placement through Space switches, fullscreen reveal,
    Mission Control, popup anchoring and restoration.
 
+## DOCK RETIREMENT
+
+The panel replaces the Dock's tasks, so the Dock is retired the way the menu bar
+is: its production stops, not its visibility. Hiding, autohide, transparency or
+covering Dock windows do not establish retirement. Services the Dock hosts for
+the system (Spaces, Mission Control, wallpaper, Launchpad, app switching) keep
+running until a replacement owns them. Contracts are in
+[Dock compatibility](research/DOCK_COMPATIBILITY.md).
+
+1. [ ] Inventory the Dock's producers and services against the panel: tile
+   production and rendering, Dock windows, animation, geometry publication
+   (`SLSSetDockRectWithOrientation`) and reservations, `com.apple.dock.server`
+   routines, Spaces, Mission Control, wallpaper and Launchpad. Record which the
+   panel replaces and which stay native.
+2. [ ] **App Dock menus.** Recover, with exact-build REA, the request the Dock
+   sends a running app for its `applicationDockMenu:` items and the reply format.
+   The panel's task context menu requests the same items from the app and
+   invokes their actions in the owner, with submenus, states and separators,
+   so the Dock is no longer needed for them.
+3. [ ] Retire the Dock's tile and window production and its geometry
+   publication while keeping the services above; prevent recreation on app
+   launch, Space, display and preference changes; restore exactly on `mak4 off`.
+4. [ ] Serve the remaining client-facing `com.apple.dock.server` routines
+   (badges, registration, getters) from the replacement so apps keep their Dock
+   APIs once native production stops.
+5. [ ] Stopping the Dock process requires transferring WindowServer universal
+   ownership (wallpaper, Spaces, Mission Control). It needs the
+   `com.apple.private.skylight.universal-owner` entitlement, which AMFI rejects
+   for mak4-signed binaries unless the `amfi_get_out_of_my_way=1` boot argument is
+   set.
+
 ## PANEL BUGS
 
 1. [ ] **New fullscreen title bars.** Windows made fullscreen after panel startup
@@ -148,8 +179,7 @@ Source inspection identifies these candidates; speedups require measurement.
 - Never call CG/SLS client display APIs inside WindowServer.
 - Preserve existing windows/settings and restore test state.
 - No app-specific exceptions or transparency-based producer shutdown.
-- Dock service ownership, wallpaper ownership and global menus in window
-  decorations are separate workstreams.
+- Global menus in window decorations are a separate workstream.
 - Apple-logo menus, hot corners, widgets and clock actions are excluded.
 
 ## SEE ALSO
