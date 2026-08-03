@@ -64,6 +64,7 @@ elevate_once() { [[ -z ${MAK4_TEST_FAIL:-} ]]; } # never a password dialog in te
 panel() { echo "$1" >>"$MAK4_TEST_TRACE"; echo 'PASS: fixture replacement'; }
 case $1 in
   on|off|status) run_all "$1" ;;
+  only) run_all "$2" panel ;;
   panel) panel "$2" ;;
   *) echo "$*" >>"$MAK4_TEST_TRACE.modules"; [[ ${@: -1} == off ]] && echo 'OFF: fixture off' || echo 'PASS: fixture on' ;;
 esac
@@ -90,6 +91,16 @@ expected() {
 }
 [[ $(sort "$tmp/aggregate.trace.modules") == "$(expected)" ]]
 echo 'PASS: global on turns menu-bar and Dock theming off and the rest on; status and off reach every module.'
+
+# mak4 panel VERB reports like mak4 VERB, with only the panel's job and rows.
+for panel_test_verb in on status off; do
+  env MAK4_TEST_ROOT="$ROOT" MAK4_TEST_FUNCTIONS="$tmp/functions" MAK4_TEST_STATE="$tmp/only-state" MAK4_TEST_TRACE="$tmp/only.trace" "$tmp/aggregate" only "$panel_test_verb" >"$tmp/only-$panel_test_verb"
+  grep -qE '^\[ +(OK|STOP) +\] Panel ' "$tmp/only-$panel_test_verb"
+  grep -qE '^\[ +[A-Z]+ +\] ├ Global Menu' "$tmp/only-$panel_test_verb"
+  if grep -qE '\] (Menu bar|Dock|Finder|Window buttons|Icon theme) ' "$tmp/only-$panel_test_verb"; then exit 1; fi
+done
+[[ $(cat "$tmp/only.trace") == $'on\nstatus\noff' && ! -e $tmp/only.trace.modules && ! -e $tmp/only.trace.builds ]]
+echo 'PASS: panel on, status and off run only the panel and report its rows.'
 
 # Aggregate off must stop the replacement even if its later legacy build fails.
 if env MAK4_TEST_FAIL=1 MAK4_TEST_ROOT="$ROOT" MAK4_TEST_FUNCTIONS="$tmp/functions" MAK4_TEST_STATE="$tmp/failing-state" MAK4_TEST_TRACE="$tmp/failing.trace" "$tmp/aggregate" off >/dev/null; then exit 1; fi
