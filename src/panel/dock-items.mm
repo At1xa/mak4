@@ -267,6 +267,7 @@ NSArray<NSDictionary *> *applications(){
         mach_port_t port=appMenu::registry().port(pid.intValue);
         if(NSArray *own=port?appMenu::copy(port,300):nil)[self addAppItems:own to:menu pid:pid];
     }
+    if(!running)for(NSMenuItem *entry in dockOptions::pluginItems(app))[menu addItem:entry];
     NSArray<NSURL *> *recents=dockOptions::recentDocuments(bundle,10);
     if(recents.count)separate(menu);
     for(NSURL *document in recents){

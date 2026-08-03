@@ -114,6 +114,26 @@ inline void setKept(NSURL *app,NSString *bundle,NSString *label,bool keep){
     [NSDistributedNotificationCenter.defaultCenter postNotificationName:@"com.apple.dock.prefchanged" object:nil userInfo:nil deliverImmediately:YES];
 }
 
+// A closed app's menu comes from its dock tile plug-in (the app's NSDockTilePlugIn bundle), as
+// the Dock's dock-extra service loads it. A plug-in reads its menu once it has a dock tile.
+inline NSArray<NSMenuItem *> *pluginItems(NSURL *app){
+    static NSMutableDictionary<NSString *,id<NSDockTilePlugIn>> *plugins;
+    NSBundle *bundle=app?[NSBundle bundleWithURL:app]:nil;
+    NSString *name=[bundle.infoDictionary[@"NSDockTilePlugIn"] isKindOfClass:NSString.class]?bundle.infoDictionary[@"NSDockTilePlugIn"]:nil;
+    if(!name.length)return @[];
+    if(!plugins)plugins=[NSMutableDictionary new];
+    id<NSDockTilePlugIn> plugin=plugins[app.path];
+    if(!plugin){
+        NSBundle *code=[NSBundle bundleWithURL:[bundle.builtInPlugInsURL URLByAppendingPathComponent:name]];
+        Class type=[code load]?code.principalClass:Nil;
+        if(![type conformsToProtocol:@protocol(NSDockTilePlugIn)])return @[];
+        plugin=[type new];[plugin setDockTile:NSApp.dockTile];plugins[app.path]=plugin;
+    }
+    NSMenu *menu=[plugin respondsToSelector:@selector(dockMenu)]?[plugin dockMenu]:nil;
+    NSMutableArray<NSMenuItem *> *items=[NSMutableArray new];
+    for(NSMenuItem *item in menu.itemArray)[items addObject:[item copy]];
+    return items;
+}
 // Show All Windows: the app's windows in Mission Control, which the Dock starts for the front app.
 inline void showAllWindows(NSRunningApplication *app){
     using Send=void (*)(CFStringRef,int);

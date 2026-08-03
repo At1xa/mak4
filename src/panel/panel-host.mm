@@ -14,6 +14,7 @@
 #include "../menubar/native-visibility.hpp"
 #include "../menubar/native-status-items.hpp"
 #include <libproc.h>
+#include <sys/sysctl.h>
 #include "applet-hover.hpp"
 #include "../menubar/native-menu-frames.hpp"
 #include "../menubar/reveal-state.hpp"
@@ -795,6 +796,16 @@ static NSString *const menuNotification=@"org.mak4.panel.menu";
  const char *temporary=getenv("TMPDIR");
  return [@(temporary && *temporary?temporary:"/tmp") stringByAppendingPathComponent:@"mak4/panel"];
 }
+// A disposable owner started with MAK4_PANEL_CHANNEL (remote-surface.hpp) stays apart from
+// this host; its exec-time environment follows argv in KERN_PROCARGS2.
+static bool disposableOwner(pid_t pid){
+ int mib[3]={CTL_KERN,KERN_PROCARGS2,pid};size_t size=0;
+ if(sysctl(mib,3,nullptr,&size,nullptr,0) || size<sizeof(int))return false;
+ std::string arguments(size,'\0');
+ if(sysctl(mib,3,arguments.data(),&size,nullptr,0))return false;
+ arguments.resize(size);
+ return arguments.find(std::string("\0MAK4_PANEL_CHANNEL=",20))!=std::string::npos;
+}
 // An owner that registers a status item after panel on gets the status runtime, as the
 // owners present then did: the same command, log and record.
 - (void)statusItemsChanged {
@@ -810,7 +821,7 @@ static NSString *const menuNotification=@"org.mak4.panel.menu";
  for(NSNumber *pid in owners){
   if([hosted containsObject:pid] || [_statusPending containsObject:pid] || pid.intValue==getpid())continue;
   char path[PROC_PIDPATHINFO_MAXSIZE]={0};
-  if(proc_pidpath(pid.intValue,path,sizeof path)<=0 || strstr(path,"WindowServer"))continue;
+  if(proc_pidpath(pid.intValue,path,sizeof path)<=0 || strstr(path,"WindowServer") || disposableOwner(pid.intValue))continue;
   NSFileHandle *log=[NSFileHandle fileHandleForWritingAtPath:[state stringByAppendingPathComponent:@"status.log"]];[log seekToEndOfFile];
   NSTask *task=[NSTask new];
   task.executableURL=[NSURL fileURLWithPath:[_root stringByAppendingPathComponent:@"build/menubar-status"]];

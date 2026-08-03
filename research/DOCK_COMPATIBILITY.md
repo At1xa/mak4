@@ -83,6 +83,15 @@ command 2 and may carry Carbon `modifiers`. An app without a Dock menu or
 windows answers with no items; the documents the Dock lists for such apps are
 the Dock's own.
 
+A closed app's menu comes from its dock tile plug-in, the bundle named by the
+app's `NSDockTilePlugIn` key in `Contents/PlugIns`; the Dock loads these in its
+`com.apple.dock.extra` service. The plug-in reads its menu once
+`setDockTile:` gives it a tile (System Settings reads
+`~/Library/Caches/com.apple.systemsettings.menucache`); the first `dockMenu`
+call then answers. The panel host loads a plug-in on the first right click of
+its closed app, keeps it and adds copies of its items, whose actions target the
+plug-in.
+
 ## Geometry and ownership
 
 DOCKProcessTile::render updates one tile. The geometry publisher at 0x10003572c

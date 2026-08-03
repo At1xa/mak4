@@ -25,7 +25,9 @@ native outputs retired). The panel host registers for 0x335
 main-queue turn and compares the owners of layer-25 windows with
 `status.pids`. An owner not yet hosted gets the same `menubar-status on --pid`
 command `mak4 panel on` runs, with its output in `status.log` and the pid added
-to `status.pids` on success, so `panel off` restores it as well.
+to `status.pids` on success, so `panel off` restores it as well. An owner started
+with `MAK4_PANEL_CHANNEL` in its environment is a disposable owner (tests) and is
+left alone.
 
 ## KDE geometry
 

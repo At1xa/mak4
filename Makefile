@@ -309,8 +309,8 @@ test: build/dock-import-page-test build/reveal-state-test build/native-titles-te
 
 .PHONY: test-status-tracking
 test-status-tracking: build/menubar-status-test build/menubar-status-test.dylib build/menubar-status-second.dylib
-	./build/menubar-status-test "$(CURDIR)/build/menubar-status-test.dylib" "$(CURDIR)/build/menubar-status-second.dylib" --tracking-only
-	./build/menubar-status-test "$(CURDIR)/build/menubar-status-test.dylib" "$(CURDIR)/build/menubar-status-second.dylib" --owned-tray-only
+	MAK4_PANEL_CHANNEL=test ./build/menubar-status-test "$(CURDIR)/build/menubar-status-test.dylib" "$(CURDIR)/build/menubar-status-second.dylib" --tracking-only
+	MAK4_PANEL_CHANNEL=test ./build/menubar-status-test "$(CURDIR)/build/menubar-status-test.dylib" "$(CURDIR)/build/menubar-status-second.dylib" --owned-tray-only
 
 test: test-status-tracking
 
