@@ -150,3 +150,20 @@ SH
   grep -qx 'input-off' "$trace"
 )
 echo 'PASS: panel on retires native outputs every time and off restores them.'
+
+# Apple's bar styling and the panel exclude each other; neither reaches WindowServer.
+(
+  DOCK_STATE="$tmp/exclusive"; SETTINGS="$DOCK_STATE/settings"; PANEL_STATE="$DOCK_STATE/panel"
+  mkdir -p "$DOCK_STATE/on" "$SETTINGS/on" "$PANEL_STATE"
+  build() { :; }
+  windowserver() { echo "$*" >>"$tmp/exclusive.trace"; }
+  panel_stop() { :; }; panel_stop_legacy_previews() { :; }; panel_status() { :; }
+  panel_spawn() { :; }; dock_run() { :; }; menubar_icons() { :; }; ROOT="$tmp/no-root"
+  : >"$(mark menu-bar/background)"
+  if (panel on) >/dev/null 2>&1; then exit 1; fi
+  rm -f "$(mark menu-bar/background)"
+  panel_alive() { [[ $1 == host ]]; }
+  if do_module menu-bar/background on >/dev/null; then exit 1; fi
+  [[ ! -e $tmp/exclusive.trace ]]
+)
+echo 'PASS: menu-bar styling and the panel refuse to start over each other.'

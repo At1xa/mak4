@@ -50,7 +50,9 @@ Contracts and implementation boundaries:
    drag/hold semantics, accessibility and owner restart behaviour.
 3. [ ] Retire remaining app-side bar publication and the WindowServer producer;
    prevent recreation on new desktop, fullscreen, display and appearance events.
-4. [ ] Isolate native styling/suppression commands from the replacement path.
+4. [x] Isolate native styling/suppression commands from the replacement path.
+   WindowServer refuses styling while outputs are retired and retirement while
+   styling is applied; `mak4` refuses either start over the other.
 5. [ ] Validate retirement and restoration together: no native outputs or slots,
    no producer recreation, preserved settings/order, owner restart recovery and
    exact `mak4 off` restoration.

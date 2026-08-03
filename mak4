@@ -168,6 +168,7 @@ panel() { # on|off|status
         echo "PASS: panel size $2 points (saved in $PANEL_CONFIG)."
       fi ;;
     on)
+      ! is_on menu-bar/background || die 'menu-bar background styles Apple'\''s bar; turn it off before the panel replaces it'
       build "${PANEL_TARGETS[@]}"
       # A rebuilt executable does not change an existing process or injected image.
       local old_menus old_host
@@ -543,7 +544,11 @@ do_module() { # NAME VERB [ARGS]
   local name=$1 verb=$2; shift 2
   case $name in
     panel) panel "$verb" ;;
-    menu-bar/background) windowserver "$verb" ;;
+    menu-bar/background)
+      if [[ $verb == on ]] && is_on panel; then
+        echo "ERROR: the panel replaces Apple's bar; turn the panel off before styling it."; return 1
+      fi
+      windowserver "$verb" ;;
     menu-bar/extras) menubar_icons "$verb" "$@" ;;
     dock/background) dock_background "$verb" "$@" ;;
     dock/finder-icon) dock_tile finder "$verb" "$@" ;;
