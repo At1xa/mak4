@@ -10,11 +10,18 @@ local standalone = {
 	ControlCenter = '/System/Library/CoreServices/ControlCenter.app/Contents/MacOS/ControlCenter',
 	WindowServer = '/System/Library/PrivateFrameworks/SkyLight.framework/Versions/A/Resources/WindowServer',
 }
-local ghidra = '/opt/homebrew/opt/mak4-ghidra/libexec'
-local java = '/opt/homebrew/opt/mak4-java/libexec/Contents/Home/bin/java'
+local ghidra, java
+local function toolchain()
+	if not ghidra then
+		local prefix = R.brewprefix() .. '/opt/'
+		ghidra = prefix .. 'mak4-ghidra/libexec'
+		java = prefix .. 'mak4-java/libexec/Contents/Home/bin/java'
+	end
+end
 local project = localdir .. '/projects'
 local function keys(t) local out = {}; for key in pairs(t) do out[#out + 1] = key end; table.sort(out); return out end
 local function headless(argv, log, memory)
+	toolchain()
 	assert(R.exists(java), 'Homebrew Java installation is missing')
 	local command = R.args(java, '-Djava.system.class.loader=ghidra.GhidraClassLoader',
 		'-Djava.awt.headless=true', '-Dfile.encoding=UTF8', '--enable-native-access=ALL-UNNAMED',
@@ -140,6 +147,7 @@ local function label(target, needles, pid, classes)
 	print('Runtime method encodings and labeled decompilation saved under research/local.')
 end
 local function ui()
+	toolchain()
 	assert(R.exists(java), 'Homebrew Java installation is missing')
 	local flags = {}
 	for line in R.read(ghidra .. '/support/launch.properties'):gmatch('[^\n]+') do

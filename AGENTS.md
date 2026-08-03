@@ -11,12 +11,8 @@ project. Read their `SKILL.md` files and the task-relevant references before
 editing. Apply antislop while working; use `antislop-code` for code comments and
 `antislop-ui` for interface changes. Explicit user instructions take precedence.
 
-Installed skill locations in this workspace:
-
-- `/Users/a1/.codex/skills/suckless/SKILL.md`
-- `/Users/a1/.codex/skills/antislop/SKILL.md`
-- `/Users/a1/.codex/skills/antislop-code/SKILL.md`
-- `/Users/a1/.codex/skills/antislop-ui/SKILL.md`
+Resolve skill locations from the active session's installed-skill catalog;
+do not assume a particular username, home directory or checkout location.
 
 Keep documentation about the current codebase, in man-page form. Keep history,
 removed approaches and chronological work logs out of reference documentation.

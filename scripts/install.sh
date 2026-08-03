@@ -2,7 +2,7 @@
 # Install prebuilt runtimes; leave user settings and restore backups intact.
 set -euo pipefail
 root=$(cd -- "$(dirname -- "$0")/.." && pwd)
-prefix=${1:-/opt/homebrew}
+prefix=${1:-/usr/local}
 destdir=${2:-}
 [[ $prefix == /* && $prefix != / && $prefix != *$'\n'* ]] || { echo 'install: PREFIX must be an absolute directory' >&2; exit 1; }
 destination="$destdir$prefix/libexec/mak4"

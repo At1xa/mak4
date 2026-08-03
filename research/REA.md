@@ -30,6 +30,8 @@ REA. REA's pinned upstream checkout and packages remain under ignored
 `research/local/rea`. The shared `research/tools/research.lua` module provides
 JSON, argument-vector process execution, bounded child cleanup, SHA-256 and
 Mach-O UUID validation without third-party Lua modules.
+Research toolchain paths follow `HOMEBREW_PREFIX` or `brew --prefix`; the
+checkout location is derived from the wrapper's path.
 
 - `research/tools/reverse` manages extraction and saved Ghidra projects.
 - `research/tools/rea` runs the pinned checkout-local REA CLI/MCP.

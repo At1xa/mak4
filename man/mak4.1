@@ -155,7 +155,8 @@ Print the installed build ID.
 .SH INSTALLATION
 From a source checkout, run
 .BR "make install" .
-The default prefix is /opt/homebrew; override it with
+The prefix follows HOMEBREW_PREFIX, an existing installation prefix, or
+/usr/local, in that order. Override it with
 .BR "make install PREFIX=/absolute/path" .
 The prefix must be writable by the installing user.
 .PP

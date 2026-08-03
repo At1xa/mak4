@@ -52,7 +52,9 @@ injection permissions for the selected components. Dock/WindowServer loading
 requires SIP and library-validation settings compatible with the loader. Keep
 AMFI enabled. Run commands as the login user; elevation is requested as needed.
 
-`make install` installs under `/opt/homebrew` by default. After installation,
+`make install` uses `HOMEBREW_PREFIX`, an existing installation prefix, or
+`/usr/local`, in that order. Override it with `make install PREFIX=...`.
+After installation,
 `mak4 build` rebuilds and updates that installation from any directory. Default
 `make` updates a registered installation; `AUTO_INSTALL=0` keeps the build local.
 Use installed `mak4`; run `mak4 panel on` to reload changed panel runtimes.
