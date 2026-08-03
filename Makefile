@@ -623,8 +623,15 @@ test-research-tools: build/mak4-hash
 test: test-research-tools
 
 .PHONY: test-panel-process
-test-panel-process:
+test-panel-process: build/panel-session build/panel-process-fixture
 	luajit tests/panel-process.lua
+
+build/panel-process-fixture: tests/panel-process-child.c src/panel/ready.h
+	@mkdir -p build
+	$(CC) -std=c99 -O2 -Wall -Wextra $< -o $@
+
+build/menubar-bar build/menubar-status: src/panel/ready.h
+build/panel-items build/panel-host-test build/panel-fallback-test build/panel-fallback-model-test: src/panel/ready.h
 
 test: test-panel-process
 

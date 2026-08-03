@@ -16,11 +16,18 @@ stay loaded, so menubar.dylib exports only menubar_run: weak header definitions
 would otherwise be coalesced with an older image's state. Runtime records
 include process birth time. scripts/install.sh installs binaries and assets by replacement.
 
-`src/panel-process` exposes `alive FILE`, `stop FILE` and `write FILE PID`.
-Its LuaJIT module queries libproc directly and waits through libc without
-launching a process for each shutdown poll. Records retain the reporting tool's
-PID/start-time format. Inspection failures retain records and prevent signalling;
-TERM precedes KILL, with identity rechecked before either signal.
+`src/panel-process` exposes `alive FILE`, `stop FILE` and
+`spawn FILE LOG COMMAND [ARG...]`. Its LuaJIT module uses posix_spawn and
+libproc/libc without a shell or a subprocess per shutdown poll. A startup pipe
+passes descriptor 3 to the child; the host and menu watcher acknowledge from
+their event loops after installing windows/observers. Startup waits at most ten
+seconds and records the PID only after acknowledgement. Failed startup kills
+and reaps its child; stdout/stderr go to LOG and stdin is /dev/null.
+Other descriptors are excluded from inheritance. `panel-session` creates a
+separate session and ignores terminal hangup before executing the service.
+Records retain the reporting tool's PID/start-time format. Inspection failures
+retain records and prevent signalling; TERM precedes KILL, with identity
+rechecked before either signal.
 
 ## Panel
 

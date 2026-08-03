@@ -101,9 +101,10 @@ Source inspection identifies these candidates; speedups require measurement.
    make installed contents independent of earlier development builds.
 2. [ ] **Runtime orchestration.** Move Bash lifecycle and command logic to LuaJIT;
    use native process APIs for identity checks, readiness and termination.
-   Panel PID-record checks and termination use `src/panel-process.lua` through
-   LuaJIT FFI to libproc/libc. Startup readiness, spawning, other services and
-   the main dispatcher still need migration. Preserve birth-time validation,
+   Panel spawning, readiness, PID-record checks and termination use
+   `src/panel-process.lua` through LuaJIT FFI to libproc/libc. Other services,
+   status-owner discovery and the main dispatcher still need migration.
+   Preserve birth-time validation,
    elevation, status output and restoration; measure on/off latency.
 3. [ ] **Cache filename validation.** Replace the per-call C++ regex in
    `iconcache.hpp` with fixed-format UUID validation and remove its regex header.
