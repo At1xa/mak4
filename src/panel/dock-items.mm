@@ -261,7 +261,8 @@ NSArray<NSDictionary *> *applications(){
     for(NSNumber *pid in item[@"pids"]){
         // The app's own Dock menu (its windows and custom items), asked on its Dock client port.
         mach_port_t port=appMenu::registry().port(pid.intValue);
-        if(NSArray *own=port?appMenu::copy(port,300):nil){[self addAppItems:own to:menu pid:pid];continue;}
+        NSArray *own=port?appMenu::copy(port,300):nil;
+        if(own.count){[self addAppItems:own to:menu pid:pid];continue;}
         AXUIElementRef app=AXUIElementCreateApplication(pid.intValue);AXUIElementSetMessagingTimeout(app,.15);
         CFTypeRef windows=nullptr;
         if(AXUIElementCopyAttributeValue(app,kAXWindowsAttribute,&windows)==kAXErrorSuccess && windows && CFGetTypeID(windows)==CFArrayGetTypeID()){

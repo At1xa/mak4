@@ -20,18 +20,20 @@ struct MenuCommand {mach_msg_header_t header;NDR_record_t ndr;uint32_t command;u
 #pragma pack(pop)
 static_assert(sizeof(MenuCommand)==56,"DoMenuCommandWithDisplay request");
 
+// Signed for calling on arm64e; strip it before reading the code.
 inline void *hiServices(const char *name){
     static void *image=dlopen("/System/Library/Frameworks/ApplicationServices.framework/Frameworks/HIServices.framework/HIServices",RTLD_NOW|RTLD_NOLOAD);
-    return image?ptrauth_strip(dlsym(image,name),ptrauth_key_function_pointer):nullptr;
+    return image?dlsym(image,name):nullptr;
 }
+inline const void *hiServicesCode(const char *name){return ptrauth_strip(hiServices(name),ptrauth_key_function_pointer);}
 // CoreDockRegisterClientWithRunLoop stores the client port right after
 // MSHGetMachPortFromSource: bl; adrp xN; str w0,[xN,#offset]. Null if the code differs.
 inline const mach_port_t *clientPortSlot(){
-    auto code=(const uint32_t *)hiServices("CoreDockRegisterClientWithRunLoop");
-    void *getter=hiServices("MSHGetMachPortFromSource");
+    auto code=(const uint32_t *)hiServicesCode("CoreDockRegisterClientWithRunLoop");
+    const void *getter=hiServicesCode("MSHGetMachPortFromSource");
     for(int i=0;code && getter && i<80;i++){
         int64_t jump=code[i]&0x3FFFFFF;if(jump&0x2000000)jump-=0x4000000;
-        if((code[i]&0xFC000000)!=0x94000000 || (void *)(code+i+jump)!=getter)continue;
+        if((code[i]&0xFC000000)!=0x94000000 || (const void *)(code+i+jump)!=getter)continue;
         uint32_t adrp=code[i+1],store=code[i+2];
         if((adrp&0x9F000000)!=0x90000000 || (store&0xFFC0001F)!=0xB9000000 || ((store>>5)&31)!=(adrp&31))return nullptr;
         int64_t pages=((adrp>>29)&3)|(((adrp>>5)&0x7FFFF)<<2);if(pages&0x100000)pages-=0x200000;
@@ -103,6 +105,7 @@ public:
         return found->second;
     }
     size_t count() const {return ports.size();}
+
 };
 inline Registry &registry(){static Registry shared;return shared;}
 
