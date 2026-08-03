@@ -18,6 +18,7 @@
 #include "window-moves.hpp"
 #include "remote-view.hpp"
 #include "../dock/frame.hpp"
+#include "../dock/app-menu.hpp"
 #include <map>
 #include <string>
 #include <vector>
@@ -268,7 +269,7 @@ static NSString *const menuNotification=@"org.mak4.panel.menu";
 - (NSString *)status {
  NSMutableString *report=[NSMutableString stringWithFormat:@"PASS: panel host replies; pid=%d space=%llu front=%d overview=%d nativeRevealEvents=%lu\n",getpid(),(unsigned long long)nativePresentation::space(),NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier,_overview.active(),_nativeRevealEvents];
  NSArray<NSRunningApplication *> *nativeDocks=[NSRunningApplication runningApplicationsWithBundleIdentifier:@"com.apple.dock"];
- [report appendFormat:@"  nativeDock=%@ pid=%d replacement=pending\n",nativeDocks.count?@"running":@"stopped",nativeDocks.firstObject.processIdentifier];
+ [report appendFormat:@"  nativeDock=%@ pid=%d replacement=pending appDockMenus=%zu\n",nativeDocks.count?@"running":@"stopped",nativeDocks.firstObject.processIdentifier,appMenu::registry().count()];
  [report appendFormat:@"  animationFrames=%lu animationMaxMs=%.3f\n",_animationFrames,_animationMax*1000];
  auto poses=[self poses];
  [report appendFormat:@"  nativeFrameEvents=%lu fractionalReveals=%lu\n",_nativeFrameEvents,_nativeFractionalReveals];
@@ -869,6 +870,8 @@ static NSString *const menuNotification=@"org.mak4.panel.menu";
   }
   if(changed)[owner measure];
  });
+ // App Dock menus: injected owners hand over their Dock client ports when asked below.
+ if(!appMenu::registry().start())fputs("Panel: app Dock menu service unavailable\n",stderr);
  // Owners that started before this host announce their widths again.
  if(self.coordinatesStatus)[NSDistributedNotificationCenter.defaultCenter postNotificationName:@"org.mak4.panel.status-request" object:nil userInfo:nil deliverImmediately:YES];
  [NSDistributedNotificationCenter.defaultCenter postNotificationName:@"org.mak4.panel.menu-request" object:nil userInfo:nil deliverImmediately:YES];
