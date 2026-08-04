@@ -55,9 +55,10 @@ static int do_module(const char *name, const char *verb, int argc,
 static void part_time(const char *part, uint64_t start);
 static int panel_cmd(int argc, char **argv);
 static void silence_stdout(void);
+static void silence_stderr(void);
 static int menubar_icons(const char *verb, int argc, char **argv);
 static int window_buttons(const char *verb, int argc, char **argv);
-static void restart_dock_finder(void);
+static int restart_dock_finder(void);
 
 static pid_t
 fork_checked(void)
@@ -640,15 +641,21 @@ tidy_state(void)
 }
 
 static int
-dock_load(int argc, char **argv)
+dock_load(const char *mode, int argc, char **argv)
 {
 	struct vec a = {0};
 	int i, rc;
 
+	vpush(&a, "env");
+	vpush_owned(&a, pathf("MAK4_RELAUNCH=%s", mode));
+	vpush(&a, "luajit");
+	vpush_owned(&a, pathf("%s/src/runtime", root));
+	vpush(&a, root);
+	vpush(&a, dock_state);
 	vpush(&a, "load");
 	for (i = 0; i < argc; i++)
 		vpush(&a, argv[i]);
-	rc = runtime_run((int)a.n, a.v);
+	rc = run_inherit(vargv(&a));
 	vfree(&a);
 	return rc;
 }
@@ -980,6 +987,12 @@ windowserver(const char *verb)
 					break;
 			}
 			free(text);
+		} else {
+			fprintf(
+			    stderr,
+			    "ERROR: cannot read WindowServer report for %s\n",
+			    cmd);
+			status = 1;
 		}
 	} else {
 		fputs("No report from WindowServer.\n", stderr);
@@ -987,6 +1000,8 @@ windowserver(const char *verb)
 	}
 	free(report);
 	remove_tree(tmp);
+	if (status)
+		fprintf(stderr, "ERROR: WindowServer %s failed\n", cmd);
 	return status;
 }
 
@@ -1238,6 +1253,7 @@ panel_on(const char *cfg, struct vec *menus, struct vec *status_items)
 		if (build_targets(t, LEN(t)))
 			return 1;
 	}
+	touch(pathf("%s/restore.pending", panel_state));
 	old_menus = panel_stop_start("menus");
 	old_host = panel_stop_start("host");
 	if (wait_status(old_menus))
@@ -1448,6 +1464,7 @@ panel_off(struct vec *menus, struct vec *status_items)
 	pid_t pid, menu_stop, host_stop;
 	int result = 0;
 
+	touch(pathf("%s/restore.pending", panel_state));
 	menu_stop = panel_stop_start("menus");
 	host_stop = panel_stop_start("host");
 	if (wait_status(menu_stop))
@@ -1471,23 +1488,20 @@ panel_off(struct vec *menus, struct vec *status_items)
 	pid = fork_checked();
 	if (pid == 0) {
 		struct vec a = {0};
-		int restore = 0, rc, null;
+		int restore = 0, rc;
 		size_t i;
 
 		silence_stdout();
-		null = open("/dev/null", O_WRONLY);
-
-		if (null >= 0) {
-			dup2(null, STDERR_FILENO);
-			close(null);
-		}
 		for (i = 0; i < menus->n; i++)
 			vpush(&a, menus->v[i]);
 		vpush(&a, "off");
 		rc = run_inherit(vargv(&a));
 		vfree(&a);
-		if (rc)
+		if (rc) {
+			fputs("ERROR: native app menu restoration failed\n",
+			      stderr);
 			restore = 1;
+		}
 		if (windowserver("kawase-off"))
 			restore = 1;
 		if (windowserver("outputs-restore"))
@@ -1504,6 +1518,8 @@ panel_off(struct vec *menus, struct vec *status_items)
 		              (char *)"fade-off",
 		              pathf("%s/assets/oxygen-panel", root)};
 
+		silence_stdout();
+		silence_stderr();
 		dock_run(4, bg);
 		free(bg[3]);
 		_exit(0);
@@ -1534,6 +1550,7 @@ panel_off(struct vec *menus, struct vec *status_items)
 	fputs(
 	    "PASS: KDE panel off; Global Menu and status runtimes retired.\n",
 	    stdout);
+	unlink(pathf("%s/restore.pending", panel_state));
 	jfree(&jobs);
 	return 0;
 }
@@ -1841,6 +1858,7 @@ menubar_icons(const char *verb, int argc, char **argv)
 			char *out = NULL;
 			int rc;
 
+			vpush(&a, "run");
 			vpush(&a, runtimes[j]);
 			if (!strcmp(cmd, "set"))
 				vpush(&a, "1");
@@ -1859,7 +1877,7 @@ menubar_icons(const char *verb, int argc, char **argv)
 			rc = runtime_capture((int)a.n, a.v, &out, 1);
 			vfree(&a);
 			if (out)
-				fputs(out, stdout);
+				fputs(out, rc ? stderr : stdout);
 			free(out);
 			if (rc && strcmp(cmd, "list"))
 				status = 1;
@@ -1906,7 +1924,7 @@ menubar_icons(const char *verb, int argc, char **argv)
 
 static int finder_relaunch(void);
 static char *finder_features_on(void);
-static void finder_relaunched(const char *features);
+static int finder_relaunched(const char *features);
 
 static void
 silence_stderr(void)
@@ -1971,7 +1989,9 @@ finder_tweaks(const char *verb)
 			if (run_inherit(argv))
 				rc = 1;
 		}
-		finder_relaunch();
+		if (rc || finder_relaunch())
+			die("Finder preferences could not be applied; backup "
+			    "retained");
 		fputs("PASS: Finder tweaks on (Finder relaunched): no "
 		      "animations, searches the current folder, no .DS_Store "
 		      "on network/USB volumes.\n",
@@ -2003,32 +2023,52 @@ finder_tweaks(const char *verb)
 			}
 			if (n == 4) {
 				char *argv[7];
+				const char *value = fields[3];
 
 				if (!strcmp(fields[3], "<unset>")) {
+					char *read[] = {"defaults", "read",
+					                fields[0], fields[1],
+					                NULL};
+
+					if (run_null(read))
+						continue;
 					argv[0] = "defaults";
 					argv[1] = "delete";
 					argv[2] = fields[0];
 					argv[3] = fields[1];
 					argv[4] = NULL;
 				} else {
+					if (!strcmp(fields[2], "-bool")) {
+						if (!strcmp(value, "1"))
+							value = "true";
+						else if (!strcmp(value, "0"))
+							value = "false";
+					}
 					argv[0] = "defaults";
 					argv[1] = "write";
 					argv[2] = fields[0];
 					argv[3] = fields[1];
 					argv[4] = fields[2];
-					argv[5] = fields[3];
+					argv[5] = (char *)value;
 					argv[6] = NULL;
 				}
-				if (run_null(argv))
+				if (run_inherit(argv)) {
+					fprintf(stderr,
+					        "ERROR: restoring Finder "
+					        "preference %s %s failed\n",
+					        fields[0], fields[1]);
 					rc = 1;
+				}
 			}
 		}
 		free(text);
 		if (rc)
 			die("Finder settings restoration failed; backup "
 			    "retained");
+		if (finder_relaunch())
+			die("Finder relaunch failed; preferences backup "
+			    "retained");
 		unlink(previous);
-		finder_relaunch();
 		fputs("PASS: Finder tweaks off; previous settings restored "
 		      "(Finder relaunched).\n",
 		      stdout);
@@ -2080,10 +2120,9 @@ finders_preview(const char *verb)
 		}
 		chomp(before);
 		was = finder_features_on();
-		setenv("MAK4_RELAUNCH", "1", 1);
 		{
 			char *runtimes[] = {(char *)"finder-preview"};
-			int rc = dock_load(1, runtimes);
+			int rc = dock_load("1", 1, runtimes);
 
 			if (rc) {
 				free(was);
@@ -2093,8 +2132,12 @@ finders_preview(const char *verb)
 		}
 		if (runtime_capture(2, pidargs, &after, 0) == 0) {
 			chomp(after);
-			if (strcmp(before, after))
-				finder_relaunched(was);
+			if (strcmp(before, after) && finder_relaunched(was)) {
+				free(before);
+				free(after);
+				free(was);
+				return 1;
+			}
 		}
 		free(before);
 		free(after);
@@ -2115,6 +2158,7 @@ finder_features_on(void)
 	struct vec outv = {0};
 	char *out = NULL, *result;
 
+	vpush(&a, "run");
 	vpush(&a, "finder-preview");
 	vpush(&a, "0");
 	vpush(&a, "verify");
@@ -2155,49 +2199,48 @@ static int
 finder_relaunch(void)
 {
 	char *was = finder_features_on();
-	char *uid, *pgrep_argv[] = {"pgrep", "-u", NULL, "-x", "Finder", NULL};
-	char *pids, *line;
-	int old = 0, i;
+	char *pidargs[] = {"pid", "Finder"};
+	char *pids;
+	int old = 0, i, rc = 0;
 
 	if (has_word(was, "folderpreview")) {
 		char *runtimes[] = {(char *)"finder-preview"};
 
-		setenv("MAK4_RELAUNCH", "force", 1);
-		if (dock_load(1, runtimes)) {
+		if (dock_load("force", 1, runtimes)) {
 			free(was);
-			return 0;
+			return 1;
 		}
 	} else {
-		uid = pathf("%d", (int)getuid());
-		pgrep_argv[2] = uid;
-		pids = capture_trim(pgrep_argv);
-		free(uid);
-		if (pids && *pids) {
-			line = pids;
-			old = atoi(line);
-		}
+		if (runtime_capture(2, pidargs, &pids, 0) == 0)
+			old = atoi(pids);
 
-		if (old)
-			kill(old, SIGTERM);
+		if (old > 0 && kill(old, SIGTERM) < 0 && errno != ESRCH) {
+			free(pids);
+			free(was);
+			return 1;
+		}
 		for (i = 0; i < 100; i++) {
 			if (!old || kill(old, 0))
 				break;
 			usleep(50000);
 		}
 		free(pids);
-		if (launched_pid("Finder"))
+		if (i == 100 || launched_pid("Finder")) {
+			rc = 1;
 			goto done;
+		}
 	}
-	finder_relaunched(was);
+	rc = finder_relaunched(was);
 done:
 	free(was);
-	return 0;
+	return rc;
 }
 
-static void
+static int
 finder_relaunched(const char *features)
 {
 	char *copy = copy_string(features), *p, *save = NULL;
+	int rc = 0;
 
 	for (p = strtok_r(copy, " \n", &save); p;
 	     p = strtok_r(NULL, " \n", &save)) {
@@ -2205,7 +2248,6 @@ finder_relaunched(const char *features)
 
 		if (pid == 0) {
 			silence_stdout();
-			silence_stderr();
 			if (!strcmp(p, "folderpreview")) {
 				char *argv[] = {(char *)"finder-preview",
 				                (char *)"0", (char *)"set"};
@@ -2218,9 +2260,11 @@ finder_relaunched(const char *features)
 			}
 			_exit(0);
 		}
-		wait_status(pid);
+		if (wait_status(pid))
+			rc = 1;
 	}
 	free(copy);
+	return rc;
 }
 
 static char *
@@ -2603,7 +2647,8 @@ is_on(const char *name)
 	int rc;
 
 	if (!strcmp(name, "panel"))
-		return panel_alive("host") == 0 || panel_alive("menus") == 0;
+		return file_exists(pathf("%s/restore.pending", panel_state)) ||
+		       panel_alive("host") == 0 || panel_alive("menus") == 0;
 	if (!strcmp(name, "finder/preferences"))
 		return file_exists(
 		    pathf("%s/backups/finder-tweaks/previous", root));
@@ -2679,78 +2724,63 @@ do_module(const char *name, const char *verb, int argc, char **argv)
 		if (rc)
 			return rc;
 		if (strcmp(mapped, "verify"))
-			restart_dock_finder();
+			return restart_dock_finder();
 		return 0;
 	}
 	return 0;
 }
 
-static void
+static int
 restart_dock_finder(void)
 {
-	struct vec old = {0};
-	char *captures[2], *uid;
-	char *pgrep_dock[] = {"pgrep", "-u", NULL, "-x", "Dock", NULL};
-	char *pgrep_finder[] = {"pgrep", "-u", NULL, "-x", "Finder", NULL};
+	const char *apps[] = {"Dock", "Finder"};
 	const char *reapply[] = {"dock/background", "dock/finder-icon",
 	                         "dock/trash-icon", "finder/folder-previews"};
+	pid_t old[LEN(apps)] = {0};
+	char *out;
 	size_t i;
-	int n;
+	int n, alive, result = 0;
 
-	uid = pathf("%d", (int)getuid());
-	pgrep_dock[2] = uid;
-	pgrep_finder[2] = uid;
-	captures[0] = capture_trim(pgrep_dock);
-	captures[1] = capture_trim(pgrep_finder);
-	for (i = 0; i < LEN(captures); i++) {
-		char *save = NULL, *p;
+	for (i = 0; i < LEN(apps); i++) {
+		char *args[] = {"pid", (char *)apps[i]};
 
-		if (!captures[i])
-			continue;
-		for (p = strtok_r(captures[i], "\n ", &save); p;
-		     p = strtok_r(NULL, "\n ", &save))
-			vpush(&old, p);
-	}
-	for (i = 0; i < LEN(captures); i++)
-		free(captures[i]);
-	{
-		char *user = capture_trim((char *[]){"id", "-un", NULL});
-		char *killall[] = {"/usr/bin/killall", "-u",
-		                   user ? user : "",   "Dock",
-		                   "Finder",           NULL};
-
-		run_null(killall);
-		free(user);
-	}
-	free(uid);
-	if (getenv("MAK4_RUN") && *getenv("MAK4_RUN")) {
-		vfree(&old);
-		return;
+		if (runtime_capture(2, args, &out, 0) == 0)
+			old[i] = (pid_t)strtol(out, NULL, 10);
+		free(out);
+		if (old[i] > 0 && kill(old[i], SIGTERM) < 0 && errno != ESRCH)
+			return 1;
 	}
 	for (n = 0; n < 100; n++) {
-		int alive = 0;
-
-		for (i = 0; i < old.n; i++)
-			if (kill(atoi(old.v[i]), 0) == 0)
+		alive = 0;
+		for (i = 0; i < LEN(old); i++)
+			if (old[i] > 0 && kill(old[i], 0) == 0)
 				alive = 1;
 		if (!alive)
 			break;
 		usleep(50000);
 	}
-	vfree(&old);
+	if (alive) {
+		fputs("ERROR: Dock or Finder did not exit before runtime "
+		      "reload\n",
+		      stderr);
+		return 1;
+	}
 	if (launched_pid("Dock") || launched_pid("Finder"))
-		return;
+		return 1;
+	if (getenv("MAK4_RUN") && *getenv("MAK4_RUN"))
+		return 0;
 	if (panel_alive("host") == 0) {
-		char *bg[] = {(char *)"dock-background", (char *)"1",
-		              (char *)"fade-on",
+		char *bg[] = {"dock-background", "1", "fade-on",
 		              pathf("%s/assets/oxygen-panel", root)};
 
-		dock_run(4, bg);
+		if (dock_run(4, bg))
+			result = 1;
 		free(bg[3]);
 	}
 	for (i = 0; i < LEN(reapply); i++)
-		if (is_on(reapply[i]))
-			do_module(reapply[i], "on", 0, NULL);
+		if (is_on(reapply[i]) && do_module(reapply[i], "on", 0, NULL))
+			result = 1;
+	return result;
 }
 
 static void
@@ -3206,20 +3236,34 @@ run_all(const char *verb, const char *only)
 		}
 		jwait(&jobs, NULL);
 		begin("Loading Finder runtime");
-		setenv("MAK4_RELAUNCH", "1", 1);
 		{
 			struct vec a = {0};
+			int load_rc;
 
+			vpush(&a, "env");
+			vpush(&a, "MAK4_RELAUNCH=1");
 			vpush(&a, "luajit");
 			vpush_owned(&a, pathf("%s/src/runtime", root));
 			vpush(&a, root);
 			vpush(&a, dock_state);
 			vpush(&a, "load");
 			vpush(&a, "finder-preview");
-			run_into(vargv(&a), finder_load);
+			load_rc = run_into(vargv(&a), finder_load);
 			vfree(&a);
+			if (!load_rc) {
+				setenv("MAK4_NO_RELAUNCH", "1", 1);
+			} else {
+				char *error = read_text(finder_load);
+
+				unsetenv("MAK4_NO_RELAUNCH");
+				fputs("WARNING: Finder preload failed; "
+				      "retrying with folder previews\n",
+				      stderr);
+				if (error)
+					fputs(error, stderr);
+				free(error);
+			}
 		}
-		setenv("MAK4_NO_RELAUNCH", "1", 1);
 		end();
 		print_relaunches(finder_load);
 		free(finder_load);
