@@ -7,7 +7,7 @@ ARCH := $(shell uname -m | sed 's/^arm64$$/arm64e/')
 DYLIB := -arch $(ARCH) -std=c++17 -g -O2 -Wall -Wextra -dynamiclib
 CACHE_LIBS := -framework CoreFoundation -framework CoreGraphics -framework ImageIO -lobjc -lz
 
-CORES := build/mak4-root build/mak4-stat build/mak4-hash build/mak4-sync build/mak4-report build/appicon-core build/foldericon-core build/dock-call build/mak4-inject build/window-buttons
+CORES := build/mak4 build/mak4-root build/mak4-stat build/mak4-hash build/mak4-sync build/mak4-report build/appicon-core build/foldericon-core build/dock-call build/mak4-inject build/window-buttons
 DYLIBS := build/dock-tile.dylib build/dock-background.dylib build/dock-services.dylib build/menubar.dylib build/menubar-icons.dylib build/finder-preview.dylib build/window-buttons.dylib
 
 .PHONY: all production install cores dylibs test clean
@@ -145,7 +145,17 @@ build/menubar-icons.dylib: src/menubar/icons.cpp src/menubar/wifi-events.hpp src
 	@mkdir -p build
 	$(CXX) $(DYLIB) $< $(CACHE_LIBS) -framework CoreAudio -framework CoreText -framework IOKit -framework Carbon -o $@
 
-# Root commands after one password, and peak RSS for the run summary.
+# Front end, root commands after one password, and peak RSS for the run summary.
+build/mak4: src/mak4.c src/util.c src/util.h src/arg.h
+	@mkdir -p build
+	$(CC) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement src/mak4.c src/util.c -o $@
+build/mak4-cli-test: tests/mak4-cli.c src/mak4.c src/util.c src/util.h
+	@mkdir -p build
+	$(CC) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement tests/mak4-cli.c src/util.c -o $@
+.PHONY: test-cli
+test-cli: build/mak4-cli-test
+	./build/mak4-cli-test
+test: test-cli
 build/mak4-root: src/root.c
 	@mkdir -p build
 	$(CC) -std=c99 -O2 -Wall -Wextra $< -o $@
@@ -319,7 +329,7 @@ build/server-input-test: tests/server-input.cpp tests/check.hpp src/menubar/serv
 
 test: build/server-input-test
 
-test: all build/panel-preview-test build/panel-row-test build/task-applet-test build/panel-items-test build/panel-test build/panel-background-test build/backup-test build/preview-test build/wifi-events-test build/clock-test build/panel-appearance-test build/menubar-wifi-native-test build/menubar-events-test build/menubar-icon-host-test build/menubar-layers-test build/menubar-control-port-test assets/oxygen-panel/pieces.tsv assets/oxygen-panel/solid/pieces.tsv
+test: all build/mak4 build/panel-preview-test build/panel-row-test build/task-applet-test build/panel-items-test build/panel-test build/panel-background-test build/backup-test build/preview-test build/wifi-events-test build/clock-test build/panel-appearance-test build/menubar-wifi-native-test build/menubar-events-test build/menubar-icon-host-test build/menubar-layers-test build/menubar-control-port-test assets/oxygen-panel/pieces.tsv assets/oxygen-panel/solid/pieces.tsv
 	./build/panel-preview-test "$(CURDIR)"
 	./build/panel-row-test
 	./build/server-input-test
