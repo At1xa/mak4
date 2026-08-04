@@ -322,6 +322,14 @@ build/dock-import-page-test: tests/dock-import-page.cpp tests/check.hpp src/dock
 test: build/dock-import-page-test build/reveal-state-test build/native-titles-test build/space-windows-test
 
 .PHONY: test-status-tracking
+build/popup-anchor-test: tests/popup-anchor.mm src/menubar/popup-anchor.hpp
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) -fobjc-arc $< -framework AppKit -o $@
+.PHONY: test-popup-anchor
+test-popup-anchor: build/popup-anchor-test
+	./build/popup-anchor-test
+test: test-popup-anchor
+
 test-status-tracking: build/menubar-status-test build/menubar-status-test.dylib build/menubar-status-second.dylib
 	MAK4_PANEL_CHANNEL=test ./build/menubar-status-test "$(CURDIR)/build/menubar-status-test.dylib" "$(CURDIR)/build/menubar-status-second.dylib" --tracking-only
 	MAK4_PANEL_CHANNEL=test ./build/menubar-status-test "$(CURDIR)/build/menubar-status-test.dylib" "$(CURDIR)/build/menubar-status-second.dylib" --owned-tray-only
