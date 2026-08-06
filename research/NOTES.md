@@ -21,6 +21,12 @@ together. Individual module commands perform their own restarts immediately.
 Failed restarts stay recorded under the runtime state directory until a toggle
 completes them; status reports these pending requests.
 
+Menu controllers validate cached artwork against every source piece. Complete
+generations are published by the C helper in `src/cache-publish.c` with an
+atomic directory exchange. Replaced generations stay readable for in-flight
+path lookups; parallel owners can publish the same content without removing
+one another's artwork.
+
 src/inject/main.cpp and bootstrap.S provide the arm64e Mach/pthread loader,
 scoped sandbox read extensions and authenticated calls. Content-hashed libraries
 remain mapped while in use. Unconfirmed worker exit retains mappings.
