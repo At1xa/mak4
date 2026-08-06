@@ -20,13 +20,12 @@
 #include <unistd.h>
 
 #include "util.h"
+#include "command.h"
+#include "theme.h"
 
 #define LEN(a) (sizeof(a) / sizeof(*(a)))
 
-struct vec {
-	char **v;
-	size_t n, cap;
-};
+enum { RESTART_DOCK = 1, RESTART_FINDER = 2 };
 
 struct jobs {
 	pid_t *v;
@@ -36,19 +35,11 @@ struct jobs {
 char *argv0;
 static char *root, *self, *dock_state, *panel_state, *panel_config, *settings;
 static int verbose;
+static char *run_tmp;
 
-static pid_t spawn_exec(char *const argv[], int out, int err);
-static int wait_status(pid_t pid);
-static int run_inherit(char *const argv[]);
-static int run_null(char *const argv[]);
 static int run_stdout_null(char *const argv[]);
 static int run_into(char *const argv[], const char *path);
-static int capture3(char *const argv[], int merge_err, int null_err,
-                    char **out);
 static char *capture_trim(char *const argv[]);
-static void remove_tree(const char *path);
-static void mkdir_p(const char *path);
-static char *pathf(const char *fmt, ...);
 static int is_on(const char *name);
 static int do_module(const char *name, const char *verb, int argc,
                      char **argv);
@@ -59,6 +50,10 @@ static void silence_stderr(void);
 static int menubar_icons(const char *verb, int argc, char **argv);
 static int window_buttons(const char *verb, int argc, char **argv);
 static int restart_dock_finder(void);
+static int restart_requested(const char *app);
+static int request_restart(const char *app);
+static void restart_complete(const char *app);
+static int restart_applications(unsigned mask);
 
 static pid_t
 fork_checked(void)
@@ -71,7 +66,7 @@ fork_checked(void)
 	return pid;
 }
 
-static char *
+char *
 copy_string(const char *text)
 {
 	char *copy;
@@ -80,7 +75,7 @@ copy_string(const char *text)
 	return strcpy(copy, text);
 }
 
-static void
+void
 vpush(struct vec *v, const char *s)
 {
 	if (v->n + 2 > v->cap) {
@@ -92,21 +87,21 @@ vpush(struct vec *v, const char *s)
 		v->n--;
 }
 
-static void
+void
 vpush_owned(struct vec *v, char *s)
 {
 	vpush(v, NULL);
 	v->v[v->n++] = s;
 }
 
-static char **
+char **
 vargv(struct vec *v)
 {
 	vpush(v, NULL);
 	return v->v;
 }
 
-static void
+void
 vfree(struct vec *v)
 {
 	size_t i;
@@ -150,7 +145,7 @@ jwait(struct jobs *j, int *failed)
 	j->n = 0;
 }
 
-static char *
+char *
 pathf(const char *fmt, ...)
 {
 	va_list ap;
@@ -163,7 +158,7 @@ pathf(const char *fmt, ...)
 	return s;
 }
 
-static int
+int
 file_exists(const char *path)
 {
 	return access(path, F_OK) == 0;
@@ -175,7 +170,7 @@ file_executable(const char *path)
 	return access(path, X_OK) == 0;
 }
 
-static char *
+char *
 read_text(const char *path)
 {
 	FILE *fp;
@@ -234,7 +229,7 @@ touch(const char *path)
 		die("write %s:", path);
 }
 
-static void
+void
 mkdir_p(const char *path)
 {
 	char tmp[PATH_MAX];
@@ -273,7 +268,7 @@ dir_nonempty(const char *path)
 	return any;
 }
 
-static void
+void
 remove_tree(const char *path)
 {
 	struct stat st;
@@ -346,7 +341,7 @@ copy_file(const char *src, const char *dst)
 	return close(out);
 }
 
-static void
+void
 chomp(char *s)
 {
 	size_t n = strlen(s);
@@ -424,7 +419,7 @@ redirect(int target, int spec)
 		close(fd);
 }
 
-static pid_t
+pid_t
 spawn_exec(char *const argv[], int out, int err)
 {
 	pid_t pid;
@@ -441,7 +436,7 @@ spawn_exec(char *const argv[], int out, int err)
 	return pid;
 }
 
-static int
+int
 wait_status(pid_t pid)
 {
 	int status;
@@ -456,13 +451,13 @@ wait_status(pid_t pid)
 	return 128 + WTERMSIG(status);
 }
 
-static int
+int
 run_inherit(char *const argv[])
 {
 	return wait_status(spawn_exec(argv, -1, -1));
 }
 
-static int
+int
 run_null(char *const argv[])
 {
 	return wait_status(spawn_exec(argv, -2, -2));
@@ -487,7 +482,7 @@ run_into(char *const argv[], const char *path)
 	return rc;
 }
 
-static int
+int
 capture3(char *const argv[], int merge_err, int null_err, char **out)
 {
 	char *buf = NULL;
@@ -854,7 +849,7 @@ root_socket(void)
 	return sock;
 }
 
-static int
+int
 elevate_once(void)
 {
 	char *sock, *argv[8];
@@ -925,7 +920,7 @@ elevate_once(void)
 	return 1;
 }
 
-static int
+int
 elevate_run(char *const argv[], int quiet_stdout)
 {
 	struct vec a = {0};
@@ -1992,7 +1987,7 @@ finder_tweaks(const char *verb)
 		if (rc || finder_relaunch())
 			die("Finder preferences could not be applied; backup "
 			    "retained");
-		fputs("PASS: Finder tweaks on (Finder relaunched): no "
+		fputs("PASS: Finder tweaks on: no "
 		      "animations, searches the current folder, no .DS_Store "
 		      "on network/USB volumes.\n",
 		      stdout);
@@ -2069,8 +2064,7 @@ finder_tweaks(const char *verb)
 			die("Finder relaunch failed; preferences backup "
 			    "retained");
 		unlink(previous);
-		fputs("PASS: Finder tweaks off; previous settings restored "
-		      "(Finder relaunched).\n",
+		fputs("PASS: Finder tweaks off; previous settings restored.\n",
 		      stdout);
 	} else if (!strcmp(verb, "status")) {
 		for (i = 0; i < (int)LEN(tweaks); i++) {
@@ -2122,7 +2116,9 @@ finders_preview(const char *verb)
 		was = finder_features_on();
 		{
 			char *runtimes[] = {(char *)"finder-preview"};
-			int rc = dock_load("1", 1, runtimes);
+			int rc = dock_load(
+			    restart_requested("Finder") ? "force" : "1", 1,
+			    runtimes);
 
 			if (rc) {
 				free(was);
@@ -2142,6 +2138,7 @@ finders_preview(const char *verb)
 		free(before);
 		free(after);
 		free(was);
+		restart_complete("Finder");
 	}
 	{
 		char *argv[] = {(char *)"finder-preview", (char *)"0",
@@ -2198,11 +2195,14 @@ finder_features_on(void)
 static int
 finder_relaunch(void)
 {
-	char *was = finder_features_on();
+	char *was;
 	char *pidargs[] = {"pid", "Finder"};
 	char *pids;
 	int old = 0, i, rc = 0;
 
+	if (request_restart("Finder"))
+		return 0;
+	was = finder_features_on();
 	if (has_word(was, "folderpreview")) {
 		char *runtimes[] = {(char *)"finder-preview"};
 
@@ -2233,6 +2233,8 @@ finder_relaunch(void)
 	rc = finder_relaunched(was);
 done:
 	free(was);
+	if (!rc)
+		restart_complete("Finder");
 	return rc;
 }
 
@@ -2612,7 +2614,7 @@ persistent(const char *name)
 	       !strcmp(name, "finder/preferences");
 }
 
-static int
+int
 dir_exists(const char *path)
 {
 	struct stat st;
@@ -2706,8 +2708,9 @@ do_module(const char *name, const char *verb, int argc, char **argv)
 		return window_buttons(verb, argc, argv);
 	if (!strcmp(name, "icon-theme")) {
 		const char *mapped = verb;
-		struct vec a = {0};
-		int rc, i;
+		const char *targets[] = {"build/appicon-core",
+		                         "build/foldericon-core"};
+		int rc;
 
 		if (!strcmp(verb, "on"))
 			mapped = "apply";
@@ -2715,35 +2718,69 @@ do_module(const char *name, const char *verb, int argc, char **argv)
 			mapped = "restore";
 		else if (!strcmp(verb, "status"))
 			mapped = "verify";
-		vpush_owned(&a, pathf("%s/src/cmd/oxygen-theme.sh", root));
-		vpush(&a, mapped);
-		for (i = 0; i < argc; i++)
-			vpush(&a, argv[i]);
-		rc = run_inherit(vargv(&a));
-		vfree(&a);
+		build_targets(targets, LEN(targets));
+		rc = theme_run(root, mapped, argc, argv);
 		if (rc)
 			return rc;
 		if (strcmp(mapped, "verify"))
 			return restart_dock_finder();
 		return 0;
 	}
+
 	return 0;
 }
 
 static int
-restart_dock_finder(void)
+request_restart(const char *app)
+{
+	const char *dir = getenv("MAK4_RESTART_DIR");
+	char *path;
+
+	if (!dir || !*dir)
+		return 0;
+	path = pathf("%s/restart-%s", dir, app);
+	touch(path);
+	free(path);
+	path = pathf("%s/restart-%s", dock_state, app);
+	touch(path);
+	free(path);
+	return 1;
+}
+
+static int
+restart_requested(const char *app)
+{
+	char *path = pathf("%s/restart-%s", dock_state, app);
+	int requested = file_exists(path);
+
+	free(path);
+	return requested;
+}
+
+static void
+restart_complete(const char *app)
+{
+	char *path = pathf("%s/restart-%s", dock_state, app);
+
+	if (unlink(path) < 0 && errno != ENOENT)
+		die("unlink %s:", path);
+	free(path);
+}
+
+static int
+restart_applications(unsigned mask)
 {
 	const char *apps[] = {"Dock", "Finder"};
-	const char *reapply[] = {"dock/background", "dock/finder-icon",
-	                         "dock/trash-icon", "finder/folder-previews"};
 	pid_t old[LEN(apps)] = {0};
 	char *out;
 	size_t i;
-	int n, alive, result = 0;
+	int n, alive;
 
 	for (i = 0; i < LEN(apps); i++) {
 		char *args[] = {"pid", (char *)apps[i]};
 
+		if (!(mask & (1U << i)))
+			continue;
 		if (runtime_capture(2, args, &out, 0) == 0)
 			old[i] = (pid_t)strtol(out, NULL, 10);
 		free(out);
@@ -2765,7 +2802,28 @@ restart_dock_finder(void)
 		      stderr);
 		return 1;
 	}
-	if (launched_pid("Dock") || launched_pid("Finder"))
+	for (i = 0; i < LEN(apps); i++)
+		if ((mask & (1U << i)) && launched_pid(apps[i]))
+			return 1;
+	for (i = 0; i < LEN(apps); i++)
+		if (mask & (1U << i))
+			restart_complete(apps[i]);
+	return 0;
+}
+
+static int
+restart_dock_finder(void)
+{
+	const char *reapply[] = {"dock/background", "dock/finder-icon",
+	                         "dock/trash-icon", "finder/folder-previews"};
+	size_t i;
+	int result = 0;
+
+	if (request_restart("Dock")) {
+		request_restart("Finder");
+		return 0;
+	}
+	if (restart_applications(RESTART_DOCK | RESTART_FINDER))
 		return 1;
 	if (getenv("MAK4_RUN") && *getenv("MAK4_RUN"))
 		return 0;
@@ -2884,7 +2942,6 @@ group_run(const char *group, const char *verb)
 	return rc;
 }
 
-static char *run_tmp;
 static int have_measure;
 static uint64_t step_at;
 
@@ -3008,6 +3065,25 @@ static int
 job_sync(const char *name, const char *verb)
 {
 	return wait_status(job_start(name, verb));
+}
+
+static void
+restart_failure(const char *module, const char *message)
+{
+	char *name = job_file(module);
+	char *path = pathf("%s/%s.rc", run_tmp, name);
+	FILE *file;
+
+	if (write_text(path, "1\n") < 0)
+		die("write %s:", path);
+	free(path);
+	path = pathf("%s/%s", run_tmp, name);
+	if (!(file = fopen(path, "a")))
+		die("open %s:", path);
+	if (fprintf(file, "ERROR: %s\n", message) < 0 || fclose(file) != 0)
+		die("write %s:", path);
+	free(path);
+	free(name);
 }
 
 static void
@@ -3224,8 +3300,12 @@ run_all(const char *verb, const char *only)
 		setenv("MAK4_BUILT", "1", 1);
 		tidy_state();
 	}
+	if ((!only || !*only) && strcmp(verb, "status"))
+		setenv("MAK4_RESTART_DIR", run_tmp, 1);
 	if (!strcmp(verb, "on") && (!only || !*only)) {
 		char *finder_load = pathf("%s/finder-load", run_tmp);
+		pid_t dock_job = 0;
+		int force_finder;
 
 		job_sync("icon-theme", "on");
 		job_sync("finder/preferences", "on");
@@ -3235,13 +3315,21 @@ run_all(const char *verb, const char *only)
 			jpush(&jobs, job_start(modules[i], "off"));
 		}
 		jwait(&jobs, NULL);
+		unsetenv("MAK4_RESTART_DIR");
+		force_finder = restart_requested("Finder");
+		if (restart_requested("Dock")) {
+			dock_job = fork_checked();
+			if (!dock_job)
+				_exit(restart_applications(RESTART_DOCK));
+		}
 		begin("Loading Finder runtime");
 		{
 			struct vec a = {0};
 			int load_rc;
 
 			vpush(&a, "env");
-			vpush(&a, "MAK4_RELAUNCH=1");
+			vpush(&a, force_finder ? "MAK4_RELAUNCH=force"
+			                       : "MAK4_RELAUNCH=1");
 			vpush(&a, "luajit");
 			vpush_owned(&a, pathf("%s/src/runtime", root));
 			vpush(&a, root);
@@ -3251,6 +3339,7 @@ run_all(const char *verb, const char *only)
 			load_rc = run_into(vargv(&a), finder_load);
 			vfree(&a);
 			if (!load_rc) {
+				restart_complete("Finder");
 				setenv("MAK4_NO_RELAUNCH", "1", 1);
 			} else {
 				char *error = read_text(finder_load);
@@ -3264,6 +3353,10 @@ run_all(const char *verb, const char *only)
 				free(error);
 			}
 		}
+		if (dock_job && wait_status(dock_job))
+			restart_failure(
+			    "icon-theme",
+			    "Dock restart after theme application failed");
 		end();
 		print_relaunches(finder_load);
 		free(finder_load);
@@ -3307,9 +3400,28 @@ run_all(const char *verb, const char *only)
 	jwait(&jobs, NULL);
 	if (!strcmp(verb, "off") && included("icon-theme", only))
 		job_sync("icon-theme", "off");
+	if ((!only || !*only) && !strcmp(verb, "off")) {
+		unsigned mask =
+		    (restart_requested("Dock") ? RESTART_DOCK : 0) |
+		    (restart_requested("Finder") ? RESTART_FINDER : 0);
+
+		unsetenv("MAK4_RESTART_DIR");
+		if (mask && restart_applications(mask))
+			restart_failure(mask & RESTART_DOCK
+			                    ? "icon-theme"
+					    : "finder/preferences",
+			                "restart after restoration failed");
+	}
 
 	/* Rows in boot-log order. */
 	report_rows(only, &failed);
+	if ((!only || !*only) && !strcmp(verb, "status") &&
+	    (restart_requested("Dock") || restart_requested("Finder"))) {
+		fputs("ERROR: application restart pending; run mak4 on or off "
+		      "again\n",
+		      stderr);
+		failed++;
+	}
 	{
 		struct vec a = {0};
 
@@ -3683,9 +3795,13 @@ main(int argc, char **argv)
 	if (!strcmp(command, "icon-theme")) {
 		const char *arg = nrest ? rest[0] : "status";
 
-		if (!strcmp(arg, "list") || !strcmp(arg, "update"))
-			return exec_script("src/cmd/oxygen-theme.sh", nrest,
-			                   rest);
+		if (!strcmp(arg, "list") || !strcmp(arg, "update")) {
+			const char *targets[] = {"build/appicon-core",
+			                         "build/foldericon-core"};
+
+			build_targets(targets, LEN(targets));
+			return theme_run(root, arg, nrest - 1, rest + 1);
+		}
 		{
 			const char *v =
 			    verb_arg(nrest ? rest[0] : NULL,

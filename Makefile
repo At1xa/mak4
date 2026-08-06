@@ -146,19 +146,23 @@ build/menubar-icons.dylib: src/menubar/icons.cpp src/menubar/wifi-events.hpp src
 	$(CXX) $(DYLIB) $< $(CACHE_LIBS) -framework CoreAudio -framework CoreText -framework IOKit -framework Carbon -o $@
 
 # Front end, root commands after one password, and peak RSS for the run summary.
-build/mak4: src/mak4.c src/util.c src/util.h src/arg.h
+build/mak4: src/mak4.c src/theme.c src/theme.h src/command.h src/util.c src/util.h src/arg.h
 	@mkdir -p build
-	$(CC) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement src/mak4.c src/util.c -o $@
-build/mak4-cli-test: tests/mak4-cli.c src/mak4.c src/util.c src/util.h
+	$(CC) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement src/mak4.c src/theme.c src/util.c -o $@
+build/mak4-cli-test: tests/mak4-cli.c src/mak4.c src/theme.c src/theme.h src/command.h src/util.c src/util.h
 	@mkdir -p build
-	$(CC) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement tests/mak4-cli.c src/util.c -o $@
-build/mak4-lifecycle-test: tests/mak4-lifecycle.c src/mak4.c src/util.c src/util.h
+	$(CC) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement tests/mak4-cli.c src/theme.c src/util.c -o $@
+build/mak4-lifecycle-test: tests/mak4-lifecycle.c src/mak4.c src/theme.c src/theme.h src/command.h src/util.c src/util.h
 	@mkdir -p build
-	$(CC) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement tests/mak4-lifecycle.c src/util.c -o $@
+	$(CC) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement tests/mak4-lifecycle.c src/theme.c src/util.c -o $@
+build/theme-test: tests/theme.c src/mak4.c src/theme.c src/theme.h src/command.h src/util.c src/util.h
+	@mkdir -p build
+	$(CC) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement tests/theme.c src/theme.c src/util.c -o $@
 .PHONY: test-cli
-test-cli: build/mak4-cli-test build/mak4-lifecycle-test build/mak4-report
+test-cli: build/mak4-cli-test build/mak4-lifecycle-test build/theme-test build/mak4-report
 	./build/mak4-cli-test
 	./build/mak4-lifecycle-test
+	./build/theme-test
 test: test-cli
 build/mak4-root: src/root.c
 	@mkdir -p build

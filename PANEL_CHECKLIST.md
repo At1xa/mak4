@@ -135,8 +135,9 @@ Panel blur is visually accepted. The implementation and regression probes are in
 
 1. [ ] Replace remaining Bash runtime entry points: the checkout's `mak4`,
    `src/cmd/{appicon,foldericon,oxygen-theme}.sh`, `src/menubar/inject.sh` and
-   `src/askpass.sh`. The installed front end is `src/mak4.c`; its icon and
-   injection commands still invoke these helpers. Preserve arguments, status
+   `src/askpass.sh`. The installed front end and theme controller are
+   `src/mak4.c` and `src/theme.c`; single-icon and injection commands still
+   invoke script helpers. Preserve arguments, status
    output, elevation, load order, process birth-time checks and restoration.
    Bash remains build/install/test glue.
 2. [ ] Prefer C or Objective-C for native work. C++/Objective-C++ require a
