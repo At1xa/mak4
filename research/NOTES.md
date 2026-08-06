@@ -13,6 +13,22 @@ writes cover newly cached variants before retrying. Preparation, cache coverage
 and size audits run with bounded parallelism. Foreign applied backups retain
 ownership of their targets.
 
+The C command executes `src/cmd/appicon.sh` and `src/cmd/foldericon.sh` for
+single-icon operations; both source `src/cli.sh` for elevation. C elevation and
+the shell helper use `src/askpass.sh` for sudo's graphical password prompt.
+`windowserver()` sends `src/menubar/inject.sh` through `mak4-root`, whose
+executable allowlist explicitly admits that path. The script stages runtime
+images and artwork under `/Library/GPUBundles/poc-menubar`, invokes the native
+loader or explicit LLDB mode, and controls the loaded image through request
+files. `src/report.c:rss()` uses a shell-backed `ps` fallback when libproc cannot
+read resident memory. These are the remaining active shell boundaries.
+
+`src/cmd/oxygen-theme.sh` and `src/buttons/service.sh` have no current runtime
+callers; their functionality is in `src/theme.c` and `src/mak4.c` respectively.
+The installer still copies them as part of the source directory and includes
+them in its receipt. Remaining migration work is in
+[runtime language migration](../PANEL_CHECKLIST.md#runtime-language-migration).
+
 Aggregate toggles finish cache and preference writes before restarting their
 owners. Startup restarts Dock alongside Finder's launch-time runtime load;
 the debugger loads previews into that one new Finder at NSApplicationMain.
