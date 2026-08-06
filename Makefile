@@ -367,7 +367,7 @@ test: all build/mak4 build/panel-preview-test build/panel-row-test build/task-ap
 	bash tests/menubar-control-port.sh
 	./build/backup-test
 	./build/preview-test
-	/bin/bash tests/runtime-state.sh
+	/bin/bash tests/report.sh
 
 # Live checks: foreground windows, real menus and signed disposable owners. Run alone, with the
 # native bar visible.

@@ -211,7 +211,7 @@ panel.
 | reveal-state.cpp | Reveal state and SkyLight travel rounding |
 | space-windows.mm, native-titles.mm, remote-surface.mm | Per-Space windows, title-window retirement, hosted surfaces |
 | menubar-*.mm, wifi-events.cpp, dock-import-page.cpp | Status/menu adapters, control port, Wi-Fi events, import-page writes |
-| backup.cpp, preview.cpp, folderpreview-smoke.sh, runtime-state.sh | Icon-cache backups, folder previews, command state cleanup |
+| backup.cpp, preview.cpp, folderpreview-smoke.sh, mak4-cli.c, mak4-lifecycle.c, report.sh | Icon-cache backups, folder previews, command lifecycle and reporting |
 | research-tools.lua | Research wrapper UUID/hash checks, JSON, process cleanup, MCP framing and evidence preservation |
 
 Opt-in suites run alone in an unlocked session and restore foreground state:
