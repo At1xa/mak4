@@ -109,13 +109,92 @@ then an own-process fixture:
 Large decompilation jobs write to research/local/decompiled (AppKit,
 ControlCenter); their logs are in research/local/status-item-rea.
 
+### AppKit contracts
+
+Recovered from AppKit UUID 61f710be91323cc2883d066365fba1ad (Ghidra export of the
+extracted image; callers through Objective-C method lists and selector stubs).
+
+Creation: -[NSStatusBar _statusItemWithLength:withPriority:] calls
++[NSStatusItem _itemInStatusBar:withLength:withPriority:systemInsertOrder:], whose
+-[NSStatusItem _initWithStatusBar:length:priority:systemInsertOrder:] creates the
+item's NSStatusBarWindow (-[NSStatusBarWindow initForStatusItem:]). The item's
+window is the object ivar read by -[NSStatusItem _window] (`ldr x0,[x0,#0x20]`).
+-[NSStatusBar _insertStatusItem:] then calls -[NSStatusItem _wakeStatusItem],
+which registers that window with WindowServer through
++[NSCGSStatusItem statusItemWithWindowID:confiningDisplayID:flags:priority:
+systemInsertOrder:preferredPosition:appearance:] and registers each replicant
+through statusItemReplicantWithWindowID:parent:confiningDisplayID:flags:appearance:.
+-[NSStatusItem button] creates the button lazily in that window through
+-[NSStatusBar _createStatusItemControlInWindow:].
+
+Replicants: -[NSStatusItem _updateItemForCurrentMetrics] enumerates the metrics'
+displays (_NSStatusItemMetricsEnumerateDisplays) and creates
+-[NSStatusItemReplicant _initWithStatusBar:parent:] for each extra replicantConfig
+(call at 0x184571060); _windowNeedsReplicantUpdate: schedules _updateReplicants.
+
+Window readers besides the button: animateRemovalOfStatusItemWithCompletionHandler:,
+animateFailedAdditionOfStatusItemToBarWithCompletionHandler:, _wakeStatusItem,
+_updateReplicantsUnlessMenuIsTracking:, _itemContentViews, _setNavigationHighlight:,
+_updateReplicant: and _allowReplication. Stage 7 takes over window creation in
+_initWithStatusBar:length:priority:systemInsertOrder: and registration in
+_wakeStatusItem; every reader above answers from the windowless host and slot.
+
+| Method | Address | First words | Encoding |
+|---|---|---|---|
+| -[NSStatusBar _statusItemWithLength:withPriority:] | 0x183f9c36c | d503237f 6dbd23e9 a9014ff4 a9027bfd | @32@0:8d16q24 |
+| +[NSStatusItem _itemInStatusBar:withLength:withPriority:systemInsertOrder:] | 0x183f9c3e0 | d503237f 6dbc23e9 a90157f6 a9024ff4 | @48@0:8@16d24q32q40 |
+| -[NSStatusItem _initWithStatusBar:length:priority:systemInsertOrder:] | 0x18456fde4 | d503237f d10183ff 6d0223e9 a90357f6 | @48@0:8@16d24q32q40 |
+| -[NSStatusBar _insertStatusItem:] | 0x183f9d1e0 | d503237f a9be4ff4 a9017bfd 910043fd | v24@0:8@16 |
+| -[NSStatusBar _createStatusItemControlInWindow:] | 0x183f9d860 | d503237f 6dbc2beb 6d0123e9 a9024ff4 | @24@0:8@16 |
+| -[NSStatusItem _wakeStatusItem] | 0x184570110 | d503237f d10203ff a9026ffc a90367fa | v16@0:8 |
+| -[NSStatusItem _updateItemForCurrentMetrics] | 0x184570370 | d503237f a9be4ff4 a9017bfd 910043fd | v16@0:8 |
+| -[NSStatusItem button] | 0x184571c1c | 1428af89 (tail branch) | @16@0:8 |
+| -[NSStatusItem _window] | 0x183f9d47c | f9401000 d65f03c0 | @16@0:8 |
+| -[NSStatusBarWindow initForStatusItem:] | 0x18456d424 | d503237f d101c3ff 6d012beb 6d0223e9 | @24@0:8@16 |
+| -[NSStatusItem popUpStatusItemMenu:] | 0x18456fab0 | d503237f a9bc5ff8 a90157f6 a9024ff4 | v24@0:8@16 |
+| -[NSStatusItem setMenu:] | 0x18456f8c0 | d503237f a9be4ff4 a9017bfd 910043fd | v24@0:8@16 |
+| -[NSStatusItem setLength:] | 0x18456f2b0 | d503237f d10103ff 6d0123e9 a9024ff4 | v24@0:8d16 |
+| -[NSStatusItem setVisible:] | 0x184571ad8 | d503237f a9bd57f6 a9014ff4 a9027bfd | v20@0:8B16 |
+| -[NSStatusItem _uninstall] | 0x1845712f8 | d503237f a9be4ff4 a9017bfd 910043fd | v16@0:8 |
+| -[NSStatusItem _startStatusItemDrag:] | 0x184571918 | d503237f a9be4ff4 a9017bfd 910043fd | v20@0:8B16 |
+| -[NSStatusItem _autosavePosition] | 0x1845715c0 | d503237f 6dbd23e9 a9014ff4 a9027bfd | v16@0:8 |
+| -[NSStatusBar removeStatusItem:] | 0x183f9c2d0 | 1440f04c (tail branch) | v24@0:8@16 |
+| -[NSStatusItem _updateReplicants] | 0x183f9d028 | d503237f d10443ff a90d5ff8 a90e57f6 | v16@0:8 |
+| -[NSStatusItem _removeAllReplicants] | 0x184572908 | d503237f d10483ff a90d6ffc a90e5ff8 | v16@0:8 |
+
+### Control Center contracts
+
+Control Center UUID 222bb8872e443d95bed581f8c80d8805. Its Swift symbols are
+stripped; `research/tools/reverse label ControlCenter StatusItem Module --pid PID`
+reads Objective-C method names from the running process (a terms list that matches
+no class in the ControlCenter image aborts the run), imports them and decompiles.
+Labels: research/local/ControlCenter-runtime-methods.tsv.
+
+- ControlCenterApp.StatusItem (init 0x1003508c4) subclasses NSStatusItem, with
+  ClockStatusItem (init 0x100195f44) and CompactClockStatusItem (0x100196390). It
+  overrides windowDidResize: (0x100350540), so it observes its status window,
+  _startStatusItemDrag: (0x10034f824), _participatesInNavigationLoop
+  (0x100350538) and allowsVibrancy/setAllowsVibrancy: (0x10034f514/0x10034f524).
+  StatusItem.StatusItemDelegateProxy handles userRemovedStatusItem: (0x1003506bc).
+- ModuleDragSession (private class) receives userRemovedStatusItem: and
+  userReturnedStatusItemToBar: (0x1003717ec/0x100371858) for drag removal.
+- ControlCenterApp.ModuleWindow is the module popup: _adjustWindowToScreen
+  (0x100222d64), _setModalWindowLevel (0x100222d94), canBecomeMainWindow, shadow
+  options. Placement from the status window frame is at 0x1000e1d00
+  ([tray](TRAY.md#native-activation)).
+
+Stage 6 must answer windowDidResize: observation and the module placement from
+the slot; stage 8 must deliver userRemovedStatusItem: and
+userReturnedStatusItemToBar: to these delegates.
+
 ## STAGES
 
 Each stage builds, passes `make test AUTO_INSTALL=0`, is installed and checked
 live, and is committed on its own. Until a stage covers an owner, that owner
 keeps the current path; no stage adds a hidden or duplicate component.
 
-1. REA of the contracts above; record addresses, instruction words and type
+1. REA of the contracts above (AppKit and Control Center recorded; the own-
+   process fixture remains); record addresses, instruction words and type
    encodings in this document. Own-process fixture: an app with one status item
    whose creation, button, menu and popover are observed without changes.
 2. Transport probe: two own processes hand an IOSurface over, the receiver shows
