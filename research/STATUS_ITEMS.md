@@ -187,6 +187,41 @@ Stage 6 must answer windowDidResize: observation and the module placement from
 the slot; stage 8 must deliver userRemovedStatusItem: and
 userReturnedStatusItemToBar: to these delegates.
 
+The arm64e slice SHA-256 is
+`32af71d6a5132ffeeeaa1923f86f4ee3f79e2c4d3d7a9055cc757128cdb1e36c`;
+the universal executable SHA-256 is
+`fd10ad9209aad312ef62fdc9e73e027e0517b00051749729887c8a11b4832d81`.
+The entries below come from the saved Ghidra exports, checked byte-for-byte
+against that UUID's arm64e slice (`__TEXT` VM address 0x100000000, file offset
+0). Encodings come from the saved live Objective-C labels. Words are listed as
+32-bit instruction values, from the entry through at most its first 16 bytes;
+shorter entries list their complete instruction range. These are static
+contract checks, not successful live fixture observations.
+
+| Method | Address | First words | Encoding |
+|---|---|---|---|
+| -[StatusItem init] | 0x1003508c4 | d503237f a9be4ff4 a9017bfd 910043fd | @16@0:8 |
+| -[ClockStatusItem init] | 0x100195f44 | d503237f a9be4ff4 a9017bfd 910043fd | @16@0:8 |
+| -[CompactClockStatusItem init] | 0x100196390 | d503237f a9be4ff4 a9017bfd 910043fd | @16@0:8 |
+| -[StatusItem windowDidResize:] | 0x100350540 | d503237f a9bc5ff8 a90157f6 a9024ff4 | v24@0:8@16 |
+| -[StatusItem _startStatusItemDrag:] | 0x10034f824 | d503237f a9be4ff4 a9017bfd 910043fd | v20@0:8B16 |
+| -[StatusItem _participatesInNavigationLoop] | 0x100350538 | 52800020 d65f03c0 | B16@0:8 |
+| -[StatusItem allowsVibrancy] | 0x10034f514 | 52800000 d65f03c0 | B16@0:8 |
+| -[StatusItem setAllowsVibrancy:] | 0x10034f524 | d65f03c0 | v20@0:8B16 |
+| -[StatusItemDelegateProxy userRemovedStatusItem:] | 0x1003506bc | d503237f a9be4ff4 a9017bfd 910043fd | v24@0:8@16 |
+| -[ModuleDragSession userRemovedStatusItem:] | 0x1003717ec | d503237f a9bd57f6 a9014ff4 a9027bfd | v24@0:8@16 |
+| -[ModuleDragSession userReturnedStatusItemToBar:] | 0x100371858 | d503237f a9bd57f6 a9014ff4 a9027bfd | v24@0:8@16 |
+| -[ModuleWindow _adjustWindowToScreen] | 0x100222d64 | d65f03c0 | v16@0:8 |
+| -[ModuleWindow _setModalWindowLevel] | 0x100222d94 | d503237f a9be4ff4 a9017bfd 910043fd | v16@0:8 |
+| -[ModuleWindow canBecomeMainWindow] | 0x100222d74 | 52800020 d65f03c0 | B16@0:8 |
+| -[ModuleWindow shadowOptions] | 0x100222de0 | d2800000 d65f03c0 | Q16@0:8 |
+
+Class names in the table omit the `ControlCenterApp` Swift namespace;
+StatusItemDelegateProxy is nested under StatusItem and ModuleDragSession has a
+private Swift discriminator. `_adjustWindowToScreen` is a no-op on this build;
+it does not compute the popup's position. Placement must use the separate
+status-window-frame path at 0x1000e1d00.
+
 ### Own-process baseline fixture
 
 `make build/status-baseline-probe AUTO_INSTALL=0` builds the Objective-C
