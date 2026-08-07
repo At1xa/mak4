@@ -60,6 +60,8 @@ checkAppKit(void)
 static NSDictionary *
 windowState(NSWindow *window)
 {
+	if (!window)
+		return @{@"present": @NO};
 	return @{@"class": NSStringFromClass(window.class),
 	    @"number": @(window.windowNumber),
 	    @"frame": NSStringFromRect(window.frame),
@@ -127,7 +129,7 @@ main(int argc, char **argv)
 		NSTimer *timer = nil;
 		NSWindow *window;
 		NSStatusBarButton *button;
-		StatusBaseline *target;
+		StatusBaseline *target = [StatusBaseline new];
 		NSData *data;
 		NSError *error = nil;
 		int result = 1;
@@ -136,13 +138,14 @@ main(int argc, char **argv)
 			fputs("usage: status-baseline-probe OUTPUT.json\n", stderr);
 			return 2;
 		}
+		target.report = [NSMutableDictionary new];
 		@try {
+			require(getenv("MAK4_PANEL_CHANNEL") && *getenv("MAK4_PANEL_CHANNEL"),
+			    @"launch with MAK4_PANEL_CHANNEL=status-baseline to isolate the owner");
 			checkAppKit();
 			[NSApplication sharedApplication];
 			[NSApp setActivationPolicy:NSApplicationActivationPolicyAccessory];
 			[NSApp finishLaunching];
-			target = [StatusBaseline new];
-			target.report = [NSMutableDictionary new];
 			target.report[@"appKitUUID"] = @"61f710be91323cc2883d066365fba1ad";
 			item = [NSStatusBar.systemStatusBar statusItemWithLength:48];
 			window = itemWindow(item);
@@ -155,13 +158,17 @@ main(int argc, char **argv)
 			button.target = target;
 			button.action = @selector(press:);
 			settle();
+			target.report[@"afterSettle"] = windowState(button.window);
 			target.report[@"button"] = @{
 			    @"class": NSStringFromClass(button.class),
 			    @"frame": NSStringFromRect(button.frame),
 			    @"screenRect": NSStringFromRect([window convertRectToScreen:
 			    [button convertRect:button.bounds toView:nil]]),
 			    @"window": windowState(window)};
+			require(NSHeight(window.frame) > 0 && NSWidth(window.frame) > 0,
+			    @"native status window has no area; restore native bar before baseline");
 			[button performClick:nil];
+			target.report[@"afterAction"] = windowState(button.window);
 			require(target.actions == 1, @"native target/action failed");
 			menu = [NSMenu new];
 			menu.delegate = target;
@@ -175,6 +182,7 @@ main(int argc, char **argv)
 			[NSRunLoop.mainRunLoop addTimer:timer forMode:NSRunLoopCommonModes];
 			[button performClick:nil];
 			[timer invalidate];
+			target.report[@"afterMenu"] = windowState(button.window);
 			require(target.menuOpened && target.menuClosed,
 			    @"native menu did not open and close");
 			item.menu = nil;
@@ -193,22 +201,16 @@ main(int argc, char **argv)
 			settle();
 			require(target.popoverClosed && !popover.shown,
 			    @"native popover did not close");
+			target.report[@"afterPopover"] = windowState(button.window);
+			target.report[@"itemWindowAfterPopover"] = windowState(itemWindow(item));
+			target.report[@"itemWindowPreserved"] = @(itemWindow(item) == window);
+			target.report[@"buttonWindowPreserved"] = @(button.window == window);
 			require(itemWindow(item) == window && button.window == window,
 			    @"native status window changed across menu/popover");
-			target.report[@"actions"] = @(target.actions);
-			target.report[@"menuOpened"] = @(target.menuOpened);
-			target.report[@"menuClosed"] = @(target.menuClosed);
-			target.report[@"popoverOpened"] = @(target.popoverOpened);
-			target.report[@"popoverClosed"] = @(target.popoverClosed);
 			target.report[@"nativeWindowPreserved"] = @YES;
-			data = [NSJSONSerialization dataWithJSONObject:target.report
-			    options:NSJSONWritingPrettyPrinted | NSJSONWritingSortedKeys
-			    error:&error];
-			require(data && [data writeToFile:[NSString stringWithUTF8String:argv[1]]
-			    options:NSDataWritingAtomic error:&error],
-			    error.localizedDescription ?: @"cannot write report");
 			result = 0;
 		} @catch (NSException *exception) {
+			target.report[@"error"] = exception.reason ?: exception.name;
 			fprintf(stderr, "%s: %s\n", exception.name.UTF8String,
 			    exception.reason.UTF8String);
 		} @finally {
@@ -217,6 +219,21 @@ main(int argc, char **argv)
 			[popover close];
 			if (item)
 				[NSStatusBar.systemStatusBar removeStatusItem:item];
+		}
+		target.report[@"actions"] = @(target.actions);
+		target.report[@"menuOpened"] = @(target.menuOpened);
+		target.report[@"menuClosed"] = @(target.menuClosed);
+		target.report[@"popoverOpened"] = @(target.popoverOpened);
+		target.report[@"popoverClosed"] = @(target.popoverClosed);
+		target.report[@"passed"] = @(result == 0);
+		data = [NSJSONSerialization dataWithJSONObject:target.report
+		    options:NSJSONWritingPrettyPrinted | NSJSONWritingSortedKeys
+		    error:&error];
+		if (!data || ![data writeToFile:[NSString stringWithUTF8String:argv[1]]
+		    options:NSDataWritingAtomic error:&error]) {
+			fprintf(stderr, "cannot write report: %s\n",
+			    error.localizedDescription.UTF8String);
+			result = 1;
 		}
 		return result;
 	}

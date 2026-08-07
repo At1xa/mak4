@@ -506,10 +506,7 @@ build/status-baseline-probe: research/tools/status-baseline-probe.m
 
 .PHONY: probe-status-baseline
 probe-status-baseline: build/status-baseline-probe
-	@mkdir -p research/local/status-baseline
-	@test ! -e research/local/status-baseline/result.json || { echo 'Use a fresh baseline output directory; preserve prior evidence.' >&2; exit 1; }
-	./build/status-baseline-probe research/local/status-baseline/result.json
-	@test -s research/local/status-baseline/result.json
+	bash tests/status-baseline.sh "$(PREFIX)/bin/mak4" research/local/status-baseline/result.json
 
 .PHONY: probe-status-lifecycle
 probe-status-lifecycle:

@@ -225,10 +225,19 @@ status-window-frame path at 0x1000e1d00.
 ### Own-process baseline fixture
 
 `make build/status-baseline-probe AUTO_INSTALL=0` builds the Objective-C
-fixture. Run `build/status-baseline-probe OUTPUT.json` in the logged-in graphical
-session after checking `pgrep -fl 'panel-items panel'`. The convenience target
+fixture. Run
+`MAK4_PANEL_CHANNEL=status-baseline build/status-baseline-probe OUTPUT.json`
+in the logged-in graphical session after checking
+`pgrep -fl 'panel-items panel'`. The convenience target
 `make probe-status-baseline AUTO_INSTALL=0` uses
-`research/local/status-baseline/result.json` and refuses existing evidence.
+`research/local/status-baseline/result.json`, archives an existing report under
+a unique `.previous.*` name, and checks the running panel. When the panel is
+running, test glue uses installed `mak4 panel off` to restore native outputs
+and height before the probe, then restores `mak4 panel on` on exit, including
+probe failure. A process-list error aborts the test before changing live state.
+The direct command requires the native bar to be restored already: with native
+outputs retired, AppKit may give the status window a zero-height frame, which
+cannot anchor the baseline popover.
 
 The fixture checks the AppKit UUID, `_window` encoding and both recovered
 instruction words before reading the status-window ivar at offset 0x20. It
@@ -238,11 +247,26 @@ item's native menu, then shows and closes a popover anchored to the button.
 The report includes native window and button geometry and menu/popover lifecycle
 observations. Cleanup removes only its own status item and closes its popover.
 It installs no hooks and changes no production lifecycle or user settings.
+The channel is required at process launch so the running panel excludes this
+owner from status-item attachment. Reports include intermediate window states
+and `passed`; assertion failures preserve partial observations and an `error`.
 
-A successful run must produce the JSON report; process exit status alone does
-not establish success because AppKit can exit during application initialization.
-The fixture builds, but graphical execution and its observations remain
-unverified. Stage 1 remains open until the report and required local checks pass.
+A successful run must produce the JSON report with `passed` true; process exit
+status alone does not establish success because AppKit can exit during
+application initialization.
+
+Verified on the admitted AppKit build with native outputs restored: creation
+allocates an NSStatusBarWindow before the button getter, initially with a zero
+frame. After settling, a 48-point item has a 64-by-24-point window and a
+48-by-22-point button. Target/action fires once. Native menu tracking opens and
+closes, then a button-anchored popover shows in its own _NSPopoverWindow and
+closes. The status item's window and the button's window retain their original
+identity across both operations. Native placement changes the window's origin
+during menu tracking; its initial origin is not a stable popup anchor.
+
+The live fixture and `make test AUTO_INSTALL=0` pass in the logged-in graphical
+session, installation succeeds, and the panel is restored afterward. Stage 1
+is complete.
 
 ## STAGES
 
@@ -250,9 +274,10 @@ Each stage builds, passes `make test AUTO_INSTALL=0`, is installed and checked
 live, and is committed on its own. Until a stage covers an owner, that owner
 keeps the current path; no stage adds a hidden or duplicate component.
 
-1. REA of the contracts above (AppKit and Control Center recorded; the own-
-   process fixture remains); record addresses, instruction words and type
-   encodings in this document. Own-process fixture: an app with one status item
+1. Complete: REA of the contracts above (AppKit, Control Center and the own-process
+   baseline fixture verified, full suite passed, installed); record addresses,
+   instruction words and type encodings in this document. Own-process fixture:
+   an app with one status item
    whose creation, button, menu and popover are observed without changes.
 2. Transport probe: two own processes hand an IOSurface over, the receiver shows
    it as layer contents, an unchanged rendering sends nothing; a sandboxed
