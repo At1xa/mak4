@@ -1289,10 +1289,27 @@ panel_on(const char *cfg, struct vec *menus, struct vec *status_items)
 			free(h);
 			free(displays);
 		}
-		if (windowserver("outputs-retire"))
-			fputs("WARNING: native menu-bar outputs stayed; the "
-			      "panel does not replace Apple's bar.\n",
-			      stderr);
+		{
+			struct vec a = {0};
+			char *rgb, *retire;
+
+			vpush(&a, "env");
+			vpush_owned(&a, pathf("MAK4_MENU_CONFIG=%s", cfg));
+			vpush_owned(&a, pathf("%s/build/panel-items", root));
+			vpush(&a, "background");
+			vpush(&a, root);
+			rgb = capture_trim(vargv(&a));
+			vfree(&a);
+			retire = pathf("outputs-retire %s",
+			               rgb && *rgb ? rgb : "41 46 51");
+			if (windowserver(retire))
+				fputs("WARNING: native menu-bar outputs stayed; "
+				      "the panel does not replace Apple's "
+				      "bar.\n",
+				      stderr);
+			free(retire);
+			free(rgb);
+		}
 		{
 			struct vec a = {0};
 
