@@ -17,7 +17,7 @@ Native menu-bar retirement remains the priority.
 
 | Dependency | Use | Requirement |
 | --- | --- | --- |
-| Bash | Icon commands, injection, administrator prompting, build and test glue | Required by remaining shell helpers |
+| Bash | Icon commands, administrator prompting, build and test glue | Required by remaining shell helpers |
 | zlib | Compressed icon-cache backups; linked with `-lz` | Runtime library, normally supplied by the platform |
 | FFmpeg (`ffmpeg`) | Video thumbnails and embedded artwork beyond native preview coverage | Optional preview fallback |
 | FFmpeg (`ffprobe`) | Media duration used to choose a thumbnail position | Optional; code handles absence |
@@ -57,8 +57,8 @@ installation and test glue.
 ### Bash
 
 **Current reason:** The C [command](../src/mak4.c) still invokes Bash helpers
-for app icons, folder icons, injection and administrator prompting. Theme
-orchestration runs in [C](../src/theme.c); runtime loading and process helpers
+for app icons, folder icons and administrator prompting. Theme orchestration
+and the WindowServer controller run in C; runtime loading and process helpers
 use LuaJIT. Build, installation and test glue also use Bash.
 
 **Disposition:** Replace remaining runtime Bash with C or LuaJIT, preserving

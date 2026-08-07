@@ -7,7 +7,7 @@ ARCH := $(shell uname -m | sed 's/^arm64$$/arm64e/')
 DYLIB := -arch $(ARCH) -std=c++17 -g -O2 -Wall -Wextra -dynamiclib
 CACHE_LIBS := -framework CoreFoundation -framework CoreGraphics -framework ImageIO -lobjc -lz
 
-CORES := build/mak4 build/mak4-root build/mak4-stat build/mak4-hash build/mak4-sync build/mak4-report build/appicon-core build/foldericon-core build/dock-call build/mak4-inject build/window-buttons
+CORES := build/mak4 build/mak4-root build/mak4-stat build/mak4-hash build/mak4-sync build/mak4-report build/appicon-core build/foldericon-core build/dock-call build/mak4-inject build/mak4-windowserver build/window-buttons
 DYLIBS := build/dock-tile.dylib build/dock-background.dylib build/dock-services.dylib build/menubar.dylib build/menubar-icons.dylib build/finder-preview.dylib build/window-buttons.dylib
 
 .PHONY: all production install cores dylibs test clean
@@ -176,6 +176,9 @@ build/mak4-hash: src/hash.c
 build/mak4-sync: src/sync.c
 	@mkdir -p build
 	$(CC) -std=c99 -O2 -Wall -Wextra $< -o $@
+build/mak4-windowserver: src/windowserver.c src/util.c src/util.h
+	@mkdir -p build
+	$(CC) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement src/windowserver.c src/util.c -o $@
 build/mak4-report: src/report.c src/util.c src/util.h src/arg.h
 	@mkdir -p build
 	$(CC) -std=c99 -O2 -Wall -Wextra src/report.c src/util.c -o $@

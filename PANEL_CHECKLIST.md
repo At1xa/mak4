@@ -136,16 +136,9 @@ Panel blur is visually accepted. The implementation and regression probes are in
 The installed dispatcher and theme controller are `src/mak4.c` and
 `src/theme.c`. Remaining replacements, in implementation order:
 
-1. [ ] **WindowServer controller: `src/menubar/inject.sh`.**
-   `src/mak4.c:windowserver()` invokes it through the root broker; this is on
-   panel and menu-bar command paths. Replace the controller in C, retaining
-   the native loader and request-file protocol. Preserve command/path
-   validation, root-owned content-hashed runtime staging, artwork ownership,
-   loaded-image and height records, acknowledgement/report deadlines, native
-   and explicit LLDB modes, runtime replacement and exact restoration.
-   Update the executable allowlist in `src/root.c` together with its caller.
-   Validate staged-file permissions, stale records, timeout/error reports,
-   image upgrades, height preservation and installed on/off restoration.
+1. [x] **WindowServer controller.** `src/windowserver.c` replaces the shell
+   controller; `mak4-root` admits `build/mak4-windowserver`. Installed on/off
+   replaced a stale image, reapplied its height record and restored the bar.
 2. [ ] **Single app icons: `src/cmd/appicon.sh`.** The C dispatcher's
    `app-icon` branch executes this script. Move argument parsing and lifecycle
    into C, reusing `appicon-core`, `src/command.h` and the root broker.

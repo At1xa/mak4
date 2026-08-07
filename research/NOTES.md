@@ -16,12 +16,17 @@ ownership of their targets.
 The C command executes `src/cmd/appicon.sh` and `src/cmd/foldericon.sh` for
 single-icon operations; both source `src/cli.sh` for elevation. C elevation and
 the shell helper use `src/askpass.sh` for sudo's graphical password prompt.
-`windowserver()` sends `src/menubar/inject.sh` through `mak4-root`, whose
-executable allowlist explicitly admits that path. The script stages runtime
-images and artwork under `/Library/GPUBundles/poc-menubar`, invokes the native
-loader or explicit LLDB mode, and controls the loaded image through request
-files. `src/report.c:rss()` uses a shell-backed `ps` fallback when libproc cannot
-read resident memory. These are the remaining active shell boundaries.
+`src/report.c:rss()` uses a shell-backed `ps` fallback when libproc cannot read
+resident memory. These are the remaining active shell boundaries.
+
+`windowserver()` runs `build/mak4-windowserver` (`src/windowserver.c`) through
+`mak4-root`, whose executable allowlist admits that path. The controller finds
+WindowServer in the kernel process table, stages the content-hashed runtime and
+artwork under `/Library/GPUBundles/poc-menubar`, loads the image with
+`mak4-inject` (or LLDB when `MAK4_INJECTOR=lldb`), and controls it through the
+request file. `loaded` and `height` records there are keyed by WindowServer
+PID; a replacement image restores the old one and reapplies the recorded height.
+The broker socket is named by the user ID and a SHA-256 prefix of the root path.
 
 `src/cmd/oxygen-theme.sh` and `src/buttons/service.sh` have no current runtime
 callers; their functionality is in `src/theme.c` and `src/mak4.c` respectively.
