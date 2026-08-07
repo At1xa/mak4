@@ -166,14 +166,12 @@ The installed dispatcher and theme controller are `src/mak4.c` and
    contract, keep passwords out of logs and command arguments, and verify
    success, cancellation, no-GUI failure and subsequent broker reuse.
 5. [ ] **Shared elevation: `src/cli.sh`.** App-icon and folder-icon scripts
-   source it; the unused theme script also sources it. Reuse C elevation
+   source it. Reuse C elevation
    instead of porting another copy. Preserve source-checkout build checks,
    the root/UID-derived socket identity, broker argument handling and refused
    authorization behaviour. Remove it after its remaining consumers migrate.
-6. [ ] **Unused shell copies.** No current runtime caller was found for
-   `src/cmd/oxygen-theme.sh` or `src/buttons/service.sh`: theme orchestration
-   and `buttons_service()` already run in C. Verify CLI parity, then remove
-   these files and their installer receipt entries rather than port them again.
+6. [x] **Unused shell copies.** The theme and window-buttons shell copies are
+   removed; theme orchestration and `buttons_service()` run in C.
 7. [ ] **Shell inside C: `src/report.c:rss()`.** `popen()` runs `/bin/ps`
    through `/bin/sh` when `proc_pidinfo()` cannot read a task, including the
    root helper. Replace the shell with direct spawn/capture in C. Preserve the

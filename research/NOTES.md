@@ -28,10 +28,8 @@ request file. `loaded` and `height` records there are keyed by WindowServer
 PID; a replacement image restores the old one and reapplies the recorded height.
 The broker socket is named by the user ID and a SHA-256 prefix of the root path.
 
-`src/cmd/oxygen-theme.sh` and `src/buttons/service.sh` have no current runtime
-callers; their functionality is in `src/theme.c` and `src/mak4.c` respectively.
-The installer still copies them as part of the source directory and includes
-them in its receipt. Remaining migration work is in
+Theme orchestration runs in `src/theme.c` and the window-buttons service in
+`src/mak4.c`. Remaining migration work is in
 [runtime language migration](../PANEL_CHECKLIST.md#runtime-language-migration).
 
 Aggregate toggles finish cache and preference writes before restarting their

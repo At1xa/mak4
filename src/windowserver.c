@@ -690,8 +690,11 @@ main(int argc, char *argv[])
 		loaded = NULL;
 	}
 	if (!strcmp(cmd, "set") || !strcmp(cmd, "set-over") ||
-	    (needs_current(cmd) && (!loaded || strcmp(loaded, current))))
-		return replace(cmd, assets, current, loaded);
+	    (needs_current(cmd) && (!loaded || strcmp(loaded, current)))) {
+		status = replace(cmd, assets, current, loaded);
+		free(loaded);
+		return status;
+	}
 	if (!loaded && is_restore(cmd)) {
 		write_text(report, "PASS: Apple's menu bar (the Oxygen "
 		                   "runtime is not loaded).\n");
@@ -704,5 +707,6 @@ main(int argc, char *argv[])
 	}
 	if ((status = run(loaded, cmd, loaded)) == 0)
 		record(cmd);
+	free(loaded);
 	return status;
 }

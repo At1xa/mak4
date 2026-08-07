@@ -113,52 +113,6 @@ void retireNativeTitles(bool on){
     if(on){if(!nativeTitles::start())throw std::runtime_error("Native title producer retirement unavailable; integrated replacement cannot start.");}
     else nativeTitles::restore();
 }
-// Read-only: AppKit's own menu-bar windows in this process (NSMenuBarReplicantWindow,
-// excluded from CGWindowList); class, number, frame, visible, content view class.
-std::string nativeMenuBarWindows(){
-    std::string out;
-    NSMutableSet *windows=[NSMutableSet setWithArray:NSApp.windows];
-    for(NSNumber *number in [NSWindow windowNumbersWithOptions:NSWindowNumberListAllSpaces])
-        if(NSWindow *window=[NSApp windowWithWindowNumber:number.integerValue])[windows addObject:window];
-    // Replicants are excluded from both lists; reach them through the display windows' hosted list.
-    for(NSWindow *window in windows){
-        const char *name=object_getClassName(window);
-        if(!strstr(name,"MenuBar"))continue;
-        out+=std::string(" [")+name+" #"+std::to_string((long)window.windowNumber)+" "+NSStringFromRect(window.frame).UTF8String+
-            " visible="+std::to_string(window.visible?1:0)+" onActiveSpace="+std::to_string(window.onActiveSpace?1:0)+
-            " view="+(window.contentView?object_getClassName(window.contentView):"-")+"]";
-    }
-    // Object ivars of the main menu's implementation (read only: runtime ivar list,
-    // object_getIvar on '@'-typed ivars; no private method is called).
-    Class presentation=objc_getClass("NSMenuBarPresentationInstance");
-    Method getter=presentation?class_getClassMethod(presentation,sel_registerName("menuBarImpl")):nullptr;
-    id impl=getter && !strcmp(method_getTypeEncoding(getter),"@16@0:8")?((id(*)(id,SEL))objc_msgSend)(presentation,sel_registerName("menuBarImpl")):nil;
-    Ivar views=impl?class_getInstanceVariable(object_getClass(impl),"_displayIDToRepresentationView"):nullptr;
-    NSDictionary *byDisplay=views?object_getIvar(impl,views):nil;
-    if([byDisplay isKindOfClass:NSDictionary.class])for(id display in byDisplay){
-        id representation=byDisplay[display];
-        Ivar backing=class_getInstanceVariable(object_getClass(representation),"_backingViews");
-        NSArray *list=backing?object_getIvar(representation,backing):nil;
-        out+=std::string(" display ")+[[display description] UTF8String]+": backingViews="+std::to_string((long)list.count);
-        for(NSView *view in list){
-            NSWindow *window=[view isKindOfClass:NSView.class]?view.window:nil;
-            out+=std::string(" {view=")+object_getClassName(view)+" window="+(window?object_getClassName(window):"nil");
-            if(window)out+=std::string(" #")+std::to_string((long)window.windowNumber)+" "+NSStringFromRect(window.frame).UTF8String+" visible="+std::to_string(window.visible?1:0)+" level="+std::to_string((long)window.level)+" subviews="+std::to_string((long)window.contentView.subviews.count);
-            out+="}";
-        }
-    }
-    out+=std::string(" impl=")+(impl?object_getClassName(impl):"-");
-    for(Class c=impl?object_getClass(impl):Nil;c && c!=NSObject.class;c=class_getSuperclass(c)){
-        unsigned count=0;Ivar *ivars=class_copyIvarList(c,&count);
-        for(unsigned i=0;i<count;i++){
-            const char *type=ivar_getTypeEncoding(ivars[i]);if(!type || type[0]!='@')continue;
-            id value=object_getIvar(impl,ivars[i]);
-            out+=std::string(" ")+ivar_getName(ivars[i])+"="+(value?object_getClassName(value):"nil");
-        }
-        free(ivars);
-    }
-    return out.empty()?" none":out;
-}
 void scheduleRebuild();
 void drawClock(CGContextRef context,NSRect bounds,NSRect dirty);
 void buildClock();
