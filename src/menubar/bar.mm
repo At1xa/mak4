@@ -569,7 +569,7 @@ NSRect displayedFrame(NSPanel *panel){
     return view->remote?view->hostedFrame:panel.frame;
 }
 NSPoint eventScreenPoint(NSEvent *event){
-    // A shown source sits at its slot, so its own frame converts to the screen.
+    // The event's own window (a popup, during tracking) converts it to the screen.
     return event.window?[event.window convertPointToScreen:event.locationInWindow]:NSEvent.mouseLocation;
 }
 bool downTrackingEvent(id tracking,NSEvent *event){
@@ -603,8 +603,10 @@ bool mouseTrackingEvent(id tracking,NSEvent *event){
     else if(event.CGEvent){CGPoint global=CGEventGetLocation(event.CGEvent);point=NSMakePoint(global.x,NSMaxY(NSScreen.screens.firstObject.frame)-global.y);}
     else point=NSEvent.mouseLocation;
     for(NSPanel *panel in panels){
-        if(!panel.visible || !panel.onActiveSpace || !NSPointInRect(point,displayedFrame(panel)))continue;
         MAK4_BAR_VIEW *view=(MAK4_BAR_VIEW *)panel.contentView;
+        if(view->remote){if(NSIsEmptyRect(view->hostedFrame))continue;}
+        else if(!panel.visible || !panel.onActiveSpace)continue;
+        if(!NSPointInRect(point,displayedFrame(panel)))continue;
         NSInteger index=[view indexAtScreenPoint:point];const Entry *entry=entryAt(view,index);
         if(!entry || !entry->item.enabled){view.hovered=-1;return false;}
         view.hovered=index;
@@ -883,15 +885,20 @@ extern "C" const char *mak4_menubar_bar_call(const char *command,const char *pat
     static thread_local std::string threadReply;
     std::string *response=&threadReply; // keep each injector worker's returned pointer independent
     auto action=^{
-        // A press on a title the panel draws ("WINDOW INDEX"): the same title closes its open
-        // menu, another opens through openIndex.
+        // A press on a title the panel draws ("WINDOW INDEX TIMESTAMP"), judged like mouseDown:
+        // tracking may already have acted on the same press (downTrackingEvent), which opened
+        // or closed a menu after the press's timestamp. The same title closes its open menu,
+        // another opens through openIndex.
         if(!strcmp(command,"remote-open")){
             NSArray<NSString *> *parts=[@(path) componentsSeparatedByString:@" "];
-            if(parts.count!=2){*response="ERROR: malformed remote-open.\n";return;}
+            if(parts.count!=3){*response="ERROR: malformed remote-open.\n";return;}
             NSInteger window=parts[0].integerValue,index=parts[1].integerValue;
+            NSTimeInterval pressed=parts[2].doubleValue;
             if(installed && integrated)for(NSPanel *panel in panels)if(panel.windowNumber==window){
                 MAK4_BAR_VIEW *view=(MAK4_BAR_VIEW *)panel.contentView;
                 queuePopup(^{
+                    if(session.view && pressed<session.openedAt)return;
+                    if(!session.view && session.closedView==view && session.closedIndex==index && pressed<=session.closedAt)return;
                     if(session.view==view && session.index==index){session.pendingView=nil;session.pending=-1;cancelPopup();}
                     else [view openIndex:index];
                 });
