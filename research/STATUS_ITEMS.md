@@ -187,6 +187,28 @@ Stage 6 must answer windowDidResize: observation and the module placement from
 the slot; stage 8 must deliver userRemovedStatusItem: and
 userReturnedStatusItemToBar: to these delegates.
 
+### Own-process baseline fixture
+
+`make build/status-baseline-probe AUTO_INSTALL=0` builds the Objective-C
+fixture. Run `build/status-baseline-probe OUTPUT.json` in the logged-in graphical
+session after checking `pgrep -fl 'panel-items panel'`. The convenience target
+`make probe-status-baseline AUTO_INSTALL=0` uses
+`research/local/status-baseline/result.json` and refuses existing evidence.
+
+The fixture checks the AppKit UUID, `_window` encoding and both recovered
+instruction words before reading the status-window ivar at offset 0x20. It
+creates one native status item, observes its window before the button getter,
+checks stable button/window identity and target/action, opens and cancels the
+item's native menu, then shows and closes a popover anchored to the button.
+The report includes native window and button geometry and menu/popover lifecycle
+observations. Cleanup removes only its own status item and closes its popover.
+It installs no hooks and changes no production lifecycle or user settings.
+
+A successful run must produce the JSON report; process exit status alone does
+not establish success because AppKit can exit during application initialization.
+The fixture builds, but graphical execution and its observations remain
+unverified. Stage 1 remains open until the report and required local checks pass.
+
 ## STAGES
 
 Each stage builds, passes `make test AUTO_INSTALL=0`, is installed and checked

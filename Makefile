@@ -500,6 +500,17 @@ probe-dock-menu:
 	$(CXX) -arch arm64e $(CXXFLAGS) -fobjc-arc research/tools/dock-menu-probe.mm -framework AppKit -framework ApplicationServices -o research/local/dock-menu/probe
 	research/local/dock-menu/probe
 
+build/status-baseline-probe: research/tools/status-baseline-probe.m
+	@mkdir -p build
+	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc $< -framework AppKit -o $@
+
+.PHONY: probe-status-baseline
+probe-status-baseline: build/status-baseline-probe
+	@mkdir -p research/local/status-baseline
+	@test ! -e research/local/status-baseline/result.json || { echo 'Use a fresh baseline output directory; preserve prior evidence.' >&2; exit 1; }
+	./build/status-baseline-probe research/local/status-baseline/result.json
+	@test -s research/local/status-baseline/result.json
+
 .PHONY: probe-status-lifecycle
 probe-status-lifecycle:
 	@mkdir -p research/local/status-lifecycle
