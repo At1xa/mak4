@@ -876,8 +876,8 @@ extern "C" const char *mak4_menubar_bar_call(const char *command,const char *pat
     std::string *response=&threadReply; // keep each injector worker's returned pointer independent
     auto action=^{
         // The slot of each source the host shows ([{window, frame}], screen points); a source
-        // not listed is not shown and goes off screen. WindowServer does not draw a tagged
-        // source but gives it clicks (server-input.hpp), so it takes them at its slot.
+        // not listed is not shown and goes off screen. A listed source draws itself and
+        // takes clicks at its slot, as a native menu-bar window does.
         if(!strcmp(command,"remote-layout")){
             NSArray *frames=remoteSurface::decode(@(path));
             if(![frames isKindOfClass:NSArray.class]){*response="ERROR: malformed source layout.\n";return;}
@@ -888,10 +888,7 @@ extern "C" const char *mak4_menubar_bar_call(const char *command,const char *pat
                 view->hostedFrame=placement?NSRectFromString(placement[@"frame"]):NSZeroRect;
                 view->popupEdge=[placement[@"popup"] isKindOfClass:NSNumber.class]?[placement[@"popup"] doubleValue]:NAN;
                 if(!placement)continue;
-                if(!source.hostedInput){
-                    if(!remoteSurface::suppress(panel)){*response="ERROR: source suppression unavailable.\n";return;}
-                    source.hostedInput=YES;[panel _setOcclusionStateIsVisible:YES];
-                }
+                if(!source.hostedInput){source.hostedInput=YES;[panel _setOcclusionStateIsVisible:YES];}
                 if(!NSEqualRects(panel.frame,view->hostedFrame))[panel setFrame:view->hostedFrame display:NO];
                 fitMenuRegion(panel);
                 if(!panel.visible)[panel orderFrontRegardless];
