@@ -268,6 +268,40 @@ The live fixture and `make test AUTO_INSTALL=0` pass in the logged-in graphical
 session, installation succeeds, and the panel is restored afterward. Stage 1
 is complete.
 
+### IOSurface transport fixture
+
+`make probe-status-surface AUTO_INSTALL=0` builds and runs the stage 2 probe.
+It checks the running panel first, opens one disposable receiver window, and
+uses only its own per-process bootstrap service and child processes. Evidence
+is written to `research/local/status-surface/result.json`; existing evidence is
+archived under a unique `.previous.*` name before rerunning. Alternatively,
+invoke `build/status-surface-probe OUTPUT.json` with a new
+path after checking the panel state.
+
+The sender renders three 4-by-4 BGRA candidates: two identical buffers and one
+changed buffer. Byte comparison suppresses the identical rendering before
+surface allocation and publication. The two published IOSurfaces travel as
+Mach port descriptors; the receiver checks the kernel audit token against its
+own child PID, locks and compares the received pixels, and sets the IOSurface
+as a layer's contents in its visible window. Each message is acknowledged
+before the next candidate, so a sender cannot overwrite a frame being checked.
+Receipt, acknowledgement and child exit have bounded waits.
+Cleanup destroys the receiver's own receive right and checks that the service
+becomes unknown within two seconds. It does not register a null service port.
+
+A second sender installs the explicit sandbox profile
+`(version 1)(allow default)(deny mach-lookup)` and records whether it can look
+up the same service. This isolates denied service reachability; it is not a
+survey of App Sandbox entitlements or third-party owners. A denied lookup
+still needs a different transport path before supporting those owners.
+
+Live transfer publishes two frames from three candidates, verifies receiver
+layer contents and suppresses one identical rendering. The restricted sender's
+lookup returns 1100 (`BOOTSTRAP_NOT_PRIVILEGED`). The probe builds and passes
+static analysis. Destroying the receive right removes the service, verified by
+lookup result 1102 (`BOOTSTRAP_UNKNOWN_SERVICE`). The live probe passes and
+`make test AUTO_INSTALL=0` and installation succeed. Stage 2 is complete.
+
 ## STAGES
 
 Each stage builds, passes `make test AUTO_INSTALL=0`, is installed and checked
@@ -279,7 +313,7 @@ keeps the current path; no stage adds a hidden or duplicate component.
    instruction words and type encodings in this document. Own-process fixture:
    an app with one status item
    whose creation, button, menu and popover are observed without changes.
-2. Transport probe: two own processes hand an IOSurface over, the receiver shows
+2. Complete: transport probe: two own processes hand an IOSurface over, the receiver shows
    it as layer contents, an unchanged rendering sends nothing; a sandboxed
    sender's reachability is recorded.
 3. Panel drawing for mak4's owned Oxygen views (status.mm owned views): the owner
