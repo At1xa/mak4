@@ -38,13 +38,9 @@
 - (void)_setOcclusionStateIsVisible:(BOOL)visible;
 @end
 @interface MAK4_BAR_PANEL : NSPanel
-// Placed over the panel's menu slot: WindowServer does not draw it, so AppKit would
-// otherwise stop drawing the content the panel shows.
-@property(nonatomic) BOOL hostedInput;
 @end
 @implementation MAK4_BAR_PANEL
 - (NSRect)constrainFrameRect:(NSRect)frame toScreen:(NSScreen *)screen {(void)screen;return frame;}
-- (void)_setOcclusionStateIsVisible:(BOOL)visible {[super _setOcclusionStateIsVisible:self.hostedInput?YES:visible];}
 @end
 
 struct Entry {
@@ -539,8 +535,6 @@ void fitMenuRegion(NSPanel *panel){
     if(!integrated)return;
     NSRect frame=panel.frame;frame.size.width=std::max(1.0,(double)ceil(menuEnd()));
     if(!NSEqualRects(frame,panel.frame))[panel setFrame:frame display:panel.visible];
-    // Clicks on the leading padding belong to whatever the panel shows there.
-    if(((MAK4_BAR_PANEL *)panel).hostedInput)remoteSurface::eventShape(panel,NSMakeRect(start,0,std::max(0.0,(double)NSWidth(frame)-start),NSHeight(frame)));
 }
 // KDE's Digital Clock on the right of the panel. The compact representation is one
 // applet: its layout is kdeClock (DigitalClock.qml), its strings come from the locale.
@@ -912,13 +906,12 @@ extern "C" const char *mak4_menubar_bar_call(const char *command,const char *pat
             NSArray *frames=remoteSurface::decode(@(path));
             if(![frames isKindOfClass:NSArray.class]){*response="ERROR: malformed source layout.\n";return;}
             if(installed && integrated)for(NSPanel *panel in panels){
-                MAK4_BAR_PANEL *source=(MAK4_BAR_PANEL *)panel;MAK4_BAR_VIEW *view=(MAK4_BAR_VIEW *)panel.contentView;
+                MAK4_BAR_VIEW *view=(MAK4_BAR_VIEW *)panel.contentView;
                 NSDictionary *placement=nil;
                 for(NSDictionary *frame in frames)if([frame isKindOfClass:NSDictionary.class] && [frame[@"window"] integerValue]==panel.windowNumber){placement=frame;break;}
                 view->hostedFrame=placement?NSRectFromString(placement[@"frame"]):NSZeroRect;
                 view->popupEdge=[placement[@"popup"] isKindOfClass:NSNumber.class]?[placement[@"popup"] doubleValue]:NAN;
                 if(!placement)continue;
-                if(!source.hostedInput){source.hostedInput=YES;[panel _setOcclusionStateIsVisible:YES];}
                 if(!NSEqualRects(panel.frame,view->hostedFrame))[panel setFrame:view->hostedFrame display:NO];
                 fitMenuRegion(panel);
             }

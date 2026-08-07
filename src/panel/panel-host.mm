@@ -708,7 +708,6 @@ static NSString *const menuNotification=@"org.mak4.panel.menu";
    if(!remote){remote=[MAK4RemoteSurfaceView new];remote.identifier=key;remote.owner=pid;remote.sourceWindow=[item[@"window"] integerValue];[[self compositionIn:window] addSubview:remote];}
    remote.port=[item[@"port"] isKindOfClass:NSString.class]?item[@"port"]:nil;
    remote.frame=NSMakeRect(right+[item[@"x"] doubleValue],bottom+[item[@"y"] doubleValue],[item[@"width"] doubleValue],[item[@"height"] doubleValue]);
-   remote.contextId=[item[@"context"] unsignedIntValue];
   }
   right-=_statusWidths[pid];
  }
