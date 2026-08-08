@@ -203,6 +203,7 @@ static void setCurrentEvent(NSEvent *event) {
     NSRect native; // WindowServer frame in Cocoa coordinates, empty when not on screen
     NSRect panelSlot;
     CGFloat popupEdge; // where the host's panel meets its popups (screen y); NaN without one
+    CGFloat popupSpacing; // the popup's distance from the screen edges (popupAnchor::place)
     uint32_t context; // the host's published layer context, 0 until published
     CALayer *active;  // a native button's Icon.active copy
     BOOL hovered,open;
@@ -791,6 +792,8 @@ NSPoint boundModule(NSWindow *window,NSPoint point,bool fresh){
     // Placed as every panel popup (popupAnchor::place). The window is transparent around its
     // content: the content views that do not fill it, unless still outside it mid-layout.
     if(panelMode){
+        // Measure the content as it will be shown; a later re-placement would move the window.
+        [window.contentView layoutSubtreeIfNeeded];
         NSRect bounds=window.contentView.bounds,content=NSZeroRect;bool laidOut=true;
         for(NSView *view in window.contentView.subviews){
             if(NSEqualRects(view.frame,bounds) || NSIsEmptyRect(view.frame))continue;
@@ -804,7 +807,7 @@ NSPoint boundModule(NSWindow *window,NSPoint point,bool fresh){
         bool topPanel=NSMidY(entry->panelSlot)>=NSMidY(screen);
         CGFloat edge=!std::isnan(entry->popupEdge)?entry->popupEdge:topPanel?NSMinY(entry->panelSlot):NSMaxY(entry->panelSlot);
         NSPoint requested=point;
-        point=popupAnchor::place(entry->panelSlot,edge,screen,window.frame.size,margin);
+        point=popupAnchor::place(entry->panelSlot,edge,screen,window.frame.size,margin,entry->popupSpacing);
         if(!NSEqualPoints(point,requested))++bounded;
         traceStatusEvent([NSString stringWithFormat:@"place/edge%g/margin%g,%g/%g,%g->%g,%g",edge,margin.left,margin.top,requested.x,requested.y,point.x,point.y]);
         // SwiftUI lays the content out after the first placement; place once more then.
@@ -1635,7 +1638,8 @@ extern "C" const char *mak4_menubar_status_call(const char *command,const char *
                         CGFloat scale=[frame[@"scale"] doubleValue];
                         if(std::isfinite(scale) && scale>0 && scale!=entry->slotScale){entry->slotScale=scale;entry->dirty=YES;}
                         entry->pixelBound=YES;entry->slotVisible=[frame[@"visible"] boolValue];setSlot(entry,NSRectFromString(frame[@"frame"]));
-                        entry->popupEdge=[frame[@"popup"] isKindOfClass:NSNumber.class]?[frame[@"popup"] doubleValue]:NAN;break;
+                        entry->popupEdge=[frame[@"popup"] isKindOfClass:NSNumber.class]?[frame[@"popup"] doubleValue]:NAN;
+                        entry->popupSpacing=[frame[@"popupSpacing"] doubleValue];break;
                     }
                     if(entry->dirty)scheduleLayout();
                     continue;
@@ -1647,6 +1651,7 @@ extern "C" const char *mak4_menubar_status_call(const char *command,const char *
                 for(NSDictionary *frame in frames)if([frame[@"window"] integerValue]==entry->host.windowNumber){placement=frame;break;}
                 entry->slotVisible=placement && [placement[@"visible"] boolValue];
                 entry->popupEdge=[placement[@"popup"] isKindOfClass:NSNumber.class]?[placement[@"popup"] doubleValue]:NAN;
+                entry->popupSpacing=[placement[@"popupSpacing"] doubleValue];
                 if(placement){
                     setSlot(entry,NSRectFromString(placement[@"frame"]));
                     if(entry->nativeInput && !NSEqualRects(entry->host.frame,entry->panelSlot))[entry->host setFrame:entry->panelSlot display:NO];

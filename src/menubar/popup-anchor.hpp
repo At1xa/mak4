@@ -25,15 +25,17 @@ inline void prepare(NSMenu *menu){
 inline CGFloat edgeTop(CGFloat edge,bool topPanel,CGFloat height,CGFloat margin){
     return topPanel?edge+margin:edge+height-margin;
 }
-// Every panel popup: the window's top-left (Cocoa) with its content's leading edge at the
-// slot's and its panel-side edge on edge, kept on the screen; margin is the window's
-// transparent area around its content (shadows).
-inline NSPoint place(NSRect slot,CGFloat edge,NSRect screen,NSSize size,NSEdgeInsets margin){
+// An applet popup (libplasma TransientPlacementHelper::popupRect): its content centred on
+// the applet, its panel-side edge on edge, slid inside the screen less spacing (the system
+// tray's margin: largeSpacing while the panel prefers floating applets, else 0). Returns the
+// window's top-left (Cocoa); margin is the window's transparent area around its content.
+inline NSPoint place(NSRect slot,CGFloat edge,NSRect screen,NSSize size,NSEdgeInsets margin,CGFloat spacing){
     bool topPanel=NSMidY(slot)>=NSMidY(screen);
-    CGFloat x=NSMinX(slot)-margin.left;
-    if(size.width-margin.left-margin.right<=NSWidth(screen))
-        x=std::max(NSMinX(screen)-margin.left,std::min(x,NSMaxX(screen)+margin.right-size.width));
-    return NSMakePoint(x,edgeTop(edge,topPanel,size.height,topPanel?margin.top:margin.bottom));
+    CGFloat width=size.width-margin.left-margin.right;
+    CGFloat x=round(NSMidX(slot)-width/2);
+    if(x+width>NSMaxX(screen)-spacing)x=NSMaxX(screen)-spacing-width;
+    if(x<NSMinX(screen)+spacing)x=NSMinX(screen)+spacing;
+    return NSMakePoint(x-margin.left,edgeTop(edge,topPanel,size.height,topPanel?margin.top:margin.bottom));
 }
 // Screen location for popUpMenuPositioningItem:nil atLocation:inView:nil that puts the menu
 // window's panel-side edge on edge (Cocoa y), below a top panel or above a bottom one.

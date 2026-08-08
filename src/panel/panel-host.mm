@@ -440,18 +440,24 @@ static NSString *const menuNotification=@"org.mak4.panel.menu";
  }
  return poses;
 }
-// The screen y where this panel's popups meet it (kdePanel::popupEdge), for every menu owner.
 // Plasma prefers floating applets on a floating panel no window covers; fullscreen is docked.
+- (bool)prefersFloatingApplets:(NSPanel *)window {
+ auto target=menuSpaces::target(window);
+ auto saved=_spaceDocked.find(target.key());
+ bool docked=target.fullscreen || (target.key()==_dockedSpace?_docked:saved!=_spaceDocked.end() && saved->second);
+ return menuSurface::panelConfig(menuSurface::presentationConfiguration(_configuration,target.fullscreen)).floating && !docked;
+}
+// The screen y where this panel's popups meet it (kdePanel::popupEdge), for every menu owner.
 - (CGFloat)popupEdge:(NSPanel *)window {
  auto target=menuSpaces::target(window);
  if(!target.screen)return NAN;
- auto saved=_spaceDocked.find(target.key());
- bool docked=target.fullscreen || (target.key()==_dockedSpace?_docked:saved!=_spaceDocked.end() && saved->second);
- NSDictionary *presented=menuSurface::presentationConfiguration(_configuration,target.fullscreen);
- auto config=menuSurface::panelConfig(presented);
+ auto config=menuSurface::panelConfig(menuSurface::presentationConfiguration(_configuration,target.fullscreen));
  auto surface=menuSurface::surface(_configuration,target.screen,target.fullscreen);
- return NSMaxY(target.screen.frame)-kdePanel::popupEdge(config,surface.geometry,config.floating && !docked);
+ return NSMaxY(target.screen.frame)-kdePanel::popupEdge(config,surface.geometry,[self prefersFloatingApplets:window]);
 }
+// The system tray popup's margin (systemtray main.qml): largeSpacing while the panel prefers
+// floating applets, as for popupEdge.
+- (CGFloat)popupSpacing:(NSPanel *)window {return [self prefersFloatingApplets:window]?kdePanel::largeSpacing:0;}
 // A desktop switch makes the destination's own state current without animating it.
 - (void)adoptDesktop:(const std::string &)key {
  if(key==_dockedSpace)return;
@@ -758,6 +764,7 @@ static NSString *const menuNotification=@"org.mak4.panel.menu";
    NSRect frame=[window convertRectToScreen:[remote convertRect:remote.bounds toView:nil]];
    NSMutableDictionary *placement=[@{@"window":@(remote.sourceWindow),@"frame":NSStringFromRect(frame),@"visible":@YES,@"scale":@(window.backingScaleFactor)} mutableCopy];
    CGFloat edge=[self popupEdge:window];if(std::isfinite(edge))placement[@"popup"]=@(edge);
+   placement[@"popupSpacing"]=@([self popupSpacing:window]);
    [layouts[remote.port] addObject:placement];
   }
  }

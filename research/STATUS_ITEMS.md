@@ -405,12 +405,14 @@ popUpStatusItemMenu: presents from the slot while the slot is shown, as for a
 source window (status.mm present); `make test-status-drawing` checks a forwarded
 press presenting a converted item's menu.
 
-Modules are placed as every panel popup is (popup-anchor.hpp `place`, also used
-through `edgeTop` by the Global Menu and task menus): the content's leading edge
-at the slot's, its panel-side edge on the host's popup edge (kdePanel::popupEdge,
-including the floating gap), kept on the screen. The module window's transparent
-margins are measured from its content views; nothing is specific to Control
-Center. The owner's requested point only identifies which item's module it is:
+Modules are placed as libplasma places an applet popup (popup-anchor.hpp `place`,
+from TransientPlacementHelper::popupRect, 6.8.2): content centred on the slot,
+its panel-side edge on the host's popup edge (kdePanel::popupEdge, shared through
+`edgeTop` with the Global Menu and task menus), slid inside the screen less the
+system tray's margin, `largeSpacing` while the panel prefers floating applets
+(sent as `popupSpacing` with each placement). The module window's transparent
+margins are measured from its content views after laying them out, so a module
+is placed once; nothing is specific to Control Center. The owner's requested point only identifies which item's module it is:
 with no window, `NSAccessibilityFrameInView` on the item view returns the view's
 own bounds, so boundModule compares against the root's bounds for a raster item
 and against the source window's frame otherwise.
