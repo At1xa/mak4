@@ -437,16 +437,28 @@ Stage 4 is complete.
 
 ### Third-party custom views
 
-A custom view that declares nothing can be converted the same way (root = the
-item's view under `customViews`); the owner fixture converts one, publishes its
-frame and delivers a forwarded press to it. Its action then commonly opens an
-NSPopover relative to the item view: `-[NSPopover showRelativeToRect:ofView:
-preferredEdge:]` (encoding `v64@0:8{CGRect={CGPoint=dd}{CGSize=dd}}16@48Q56`)
-throws `view has no window` for a windowless view. Re-anchoring the call to the
-item's native status window content view at the slot's rect does not throw but
-the popover is not shown. Stage 5 needs the popover's screen positioning
-recovered by exact-build REA (AppKit's popover show path below that method)
-before third-party views convert; until then they keep the source-window path.
+Under `customViews`, a custom item view that declares nothing converts like an
+owned view (root = the item's view); its owner draws it and the panel shows its
+pixels. Presses, menus and popUpStatusItemMenu: work as for owned views.
+
+Such views often open an NSPopover relative to themselves. On AppKit 14.5,
+`-[NSPopover showRelativeToRect:ofView:preferredEdge:]` (encoding
+`v64@0:8{CGRect={CGPoint=dd}{CGSize=dd}}16@48Q56`) raises unless the view has a
+window, logs and returns unless that window `isVisible`, places the popover from
+the window's frame and screen (`_NSPopoverGetPositioningRect`,
+`_NSPopoverGetPositionOnScreen`) and attaches it as a child window. The native
+status window cannot anchor it: with native outputs retired it is zero-height.
+
+A raster item answers with an anchor: a deferred NSWindow object framed at the
+item's slot that reports itself visible and is never ordered in, so WindowServer
+has no window for it (window number -1). The popover is AppKit's own, placed and
+shown from that geometry; no window is added per item. Without a shown slot the
+popover is not shown, rather than raising in the owner. `make test-status-drawing`
+converts a custom view, forwards a press, and checks that its popover shows
+centred on the item from an anchor with no WindowServer window.
+
+Live: Caffeine's custom view is converted (one raster layer per panel window)
+and has no on-screen window. SwiftUI status views remain for this stage.
 
 ## STAGES
 
@@ -467,7 +479,7 @@ keeps the current path; no stage adds a hidden or duplicate component.
    window for those items is no longer created.
 4. Complete: input for converted items: press, release, hover and scroll with timestamps;
    native actions and menus; popUpStatusItemMenu: at the slot.
-5. Third-party items: custom views and SwiftUI (fixtures first, then Caffeine and
+5. In progress: third-party items: custom views and SwiftUI (fixtures first, then Caffeine and
    Control Center's own items).
 6. Control Center modules: placement from the slot frame; switching between
    modules as today (research/TRAY.md#panel-placement-and-switching).
