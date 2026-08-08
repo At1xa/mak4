@@ -17,8 +17,8 @@ static NSData *windowlessPixels(NSView *view){
     require(pixels && unlocked,"windowless layer render failed");return pixels;
 }
 static void windowlessOxygen(){
-    Method capability=class_getInstanceMethod(overlayClass,sel_registerName("mak4WindowlessTrayView"));
-    require(capability && !strcmp(method_getTypeEncoding(capability),"B16@0:8"),"Oxygen windowless capability encoding differs from status runtime contract");
+    // Control Center opens no module from a windowless item yet (STATUS_ITEMS.md, stage 4).
+    require(!class_getInstanceMethod(overlayClass,sel_registerName("mak4WindowlessTrayView")),"Oxygen views declare windowless conversion before input works");
     NSArray *windows=[NSApp.windows copy];
     NSView *view=[[overlayClass alloc] initWithFrame:NSMakeRect(0,0,22,48)];
     auto &wifi=items[Wifi];wifi.on=true;wifi.overlay=view;wifi.icon="network-wireless-connected-100";

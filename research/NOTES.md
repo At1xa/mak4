@@ -103,8 +103,9 @@ app-menu and status-owner layout, docking and fullscreen reveal. Configuration
 lives in config/panel.json. surface-config.hpp and panel-geometry.hpp translate
 Plasma geometry; panel-background.hpp embeds cached artwork, backdrop and shadow
 in the task-panel window. Each Space has one panel window holding its
-background, tasks, clock, the Global Menu titles and converted Oxygen tray
-layers. Unconverted tray owners' status windows draw themselves at their slots.
+background, tasks, clock, the Global Menu titles and the
+layers of converted tray items. Other tray owners' status windows draw
+themselves at their slots.
 Task selection uses each panel's front-app record and matches grouped process IDs;
 Workspace activation updates the record without replacing it on Space-change events.
 remote-surface.hpp carries owner messages: menu titles, tray sources and

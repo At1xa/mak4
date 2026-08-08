@@ -794,8 +794,8 @@ void moduleSetTopLeft(NSWindow *self,SEL selector,NSPoint point){
     // Read before calling out, so a restore during the call cannot change what this call runs.
     IMP next=moduleHook.original ?: class_getMethodImplementation(class_getSuperclass(moduleHook.type),selector);
     ++modulePlacements;
-    traceStatusEvent([NSString stringWithFormat:@"place/w%ld/t%.3f/press%lu",(long)self.windowNumber,
-        NSProcessInfo.processInfo.systemUptime,hostPresses]);
+    traceStatusEvent([NSString stringWithFormat:@"place/w%ld/t%.3f/press%lu/at%g,%g",(long)self.windowNumber,
+        NSProcessInfo.processInfo.systemUptime,hostPresses,point.x,point.y]);
     // The first placement after a press is that item's module, wherever it is placed.
     bool fresh=installed && modules && ![modules objectForKey:self];
     if(fresh && pressedEntry)[modules setObject:pressedEntry forKey:self];
@@ -818,7 +818,8 @@ bool ownsGlobalPress(NSEvent *event){
     for(NSScreen *candidate in NSScreen.screens)if(NSPointInRect(point,candidate.frame)){screen=candidate;break;}
     // The panel holds the top edge; nothing below it can be an item.
     if(!screen || point.y<NSMaxY(screen.frame)-panelHeight-2*kdePanel::floatingGap-1)return false;
-    for(MAK4_STATUS_ENTRY *entry in entries)if(entry->host.visible && !entry->host.ignoresMouseEvents && NSPointInRect(point,entry->panelSlot))return true;
+    for(MAK4_STATUS_ENTRY *entry in entries)if(NSPointInRect(point,entry->panelSlot) &&
+        (entry->raster?entry->slotVisible:entry->host.visible && !entry->host.ignoresMouseEvents))return true;
     return false;
 }
 id addGlobalMonitor(id self,SEL selector,NSEventMask mask,id handler){
@@ -1525,6 +1526,49 @@ void applyPanelLayout(id object){
     panelSpace=parts.count==7?parts[5].longLongValue:0;panelOverview=parts.count==7?parts[6].boolValue:false;
     scheduleLayout();
 }
+// Input on a raster item's panel slot, in the root view's points with the panel event's
+// time, delivered as the item's window would: presses and scrolling to the view under the
+// point, crossings to the root.
+void deliverInput(MAK4_STATUS_ENTRY *entry,NSEventType type,NSPoint point,NSTimeInterval time,CGFloat delta){
+    NSView *root=entry->root;
+    NSView *view=[root hitTest:point] ?: root;
+    NSEvent *event=nil;
+    switch(type){
+    case NSEventTypeLeftMouseDown:
+    case NSEventTypeLeftMouseUp:
+    case NSEventTypeRightMouseDown:
+    case NSEventTypeRightMouseUp:
+        event=[NSEvent mouseEventWithType:type location:point modifierFlags:NSEvent.modifierFlags timestamp:time windowNumber:0 context:nil eventNumber:0 clickCount:1
+            pressure:type==NSEventTypeLeftMouseDown || type==NSEventTypeRightMouseDown];
+        break;
+    case NSEventTypeMouseEntered:
+    case NSEventTypeMouseExited:
+        event=[NSEvent enterExitEventWithType:type location:point modifierFlags:NSEvent.modifierFlags timestamp:time windowNumber:0 context:nil eventNumber:0 trackingNumber:0 userData:nil];
+        break;
+    case NSEventTypeScrollWheel:{
+        CGEventRef scroll=CGEventCreateScrollWheelEvent(nullptr,kCGScrollEventUnitLine,1,0);
+        if(!scroll)return;
+        CGEventSetDoubleValueField(scroll,kCGScrollWheelEventFixedPtDeltaAxis1,delta);
+        event=[NSEvent eventWithCGEvent:scroll];CFRelease(scroll);
+        break;
+    }
+    default:
+        return;
+    }
+    if(type==NSEventTypeLeftMouseDown || type==NSEventTypeRightMouseDown){
+        ++hostPresses;pressedEntry=entry;
+        traceStatusEvent([NSString stringWithFormat:@"raster-down/w%ld/t%.3f/%s",(long)entry->original.windowNumber,time,object_getClassName(view)]);
+    }
+    switch(type){
+    case NSEventTypeLeftMouseDown:[view mouseDown:event];break;
+    case NSEventTypeLeftMouseUp:[view mouseUp:event];break;
+    case NSEventTypeRightMouseDown:[view rightMouseDown:event];break;
+    case NSEventTypeRightMouseUp:[view rightMouseUp:event];break;
+    case NSEventTypeMouseEntered:[root mouseEntered:event];break;
+    case NSEventTypeMouseExited:[root mouseExited:event];break;
+    default:[view scrollWheel:event];break;
+    }
+}
 extern "C" const char *mak4_menubar_status_call(const char *command,const char *directory){
     static thread_local std::string threadReply;
     // Each native injector worker copies its own response after main-queue delivery.
@@ -1532,6 +1576,16 @@ extern "C" const char *mak4_menubar_status_call(const char *command,const char *
     std::string *response=&threadReply;
     auto action=^{
         if(!strcmp(command,"remote-status-layout")){applyPanelLayout(@(directory));*response="PASS: panel layout applied.\n";return;}
+        // "WINDOW TYPE X Y TIMESTAMP DELTA" from the host's raster slot (remote-view.hpp).
+        if(!strcmp(command,"remote-input")){
+            NSArray<NSString *> *parts=[@(directory) componentsSeparatedByString:@" "];
+            if(parts.count!=6){*response="ERROR: malformed remote-input.\n";return;}
+            if(installed && panelMode)for(MAK4_STATUS_ENTRY *entry in entries)if(entry->raster && entry->original.windowNumber==parts[0].integerValue){
+                deliverInput(entry,(NSEventType)parts[1].integerValue,NSMakePoint(parts[2].doubleValue,parts[3].doubleValue),parts[4].doubleValue,parts[5].doubleValue);
+                *response="PASS: input delivered.\n";return;
+            }
+            *response="ERROR: no such raster item.\n";return;
+        }
         if(!strcmp(command,"remote-layout")){
             NSArray *frames=remoteSurface::decode(@(directory));
             if(![frames isKindOfClass:NSArray.class]){*response="ERROR: malformed source layout.\n";return;}

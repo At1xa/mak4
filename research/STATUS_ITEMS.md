@@ -381,8 +381,26 @@ pixel-bound and resize-bound; each panel window holds six raster layers; no mak4
 source panel exists for them. Over 20 idle seconds the owner rendered and
 published nothing; WindowServer used 3.0 %, Control Center 1.0 % and the panel
 0.0 %. Their zero-size NSStatusBarWindows remain: AppKit status registration
-is retired in stage 7. Input forwarding belongs to stage 4. Stage 3 is
-complete.
+is retired in stage 7. Stage 3 is complete.
+
+### Input for converted items
+
+A raster slot view (remote-view.hpp) takes the presses, releases, scrolling
+and crossings over its slot and sends them through the owner's control port as
+`remote-input WINDOW TYPE X Y TIMESTAMP DELTA`, in the item root's points with
+the panel event's time. The owner (status.mm deliverInput) gives presses and
+scrolling to the view under the point and crossings to the root, counts the
+press and makes the item the pressed entry for module placement. A press on a
+visible raster slot is withheld from Control Center's dismissing global
+monitor, as a press on a source window is.
+
+Live, with the Oxygen views converted: crossings re-render and publish the
+hovered artwork, and every press reaches the item's own Oxygen view, but
+Control Center places no module (zero placements). Its anchor comes from
+`NSAccessibilityFrameInView` on the item view (0x10034f438), which needs a
+window; the gate before placement is not yet recovered. Until it is, the Oxygen
+views do not declare `mak4WindowlessTrayView` and keep the source-window path,
+and the icon fixture checks that they do not.
 
 ## STAGES
 
@@ -401,7 +419,7 @@ keeps the current path; no stage adds a hidden or duplicate component.
 3. Complete: panel drawing for mak4's owned Oxygen views (status.mm owned views): the owner
    renders on change and publishes; the panel draws the item. The owner's source
    window for those items is no longer created.
-4. Input for converted items: press, release, hover and scroll with timestamps;
+4. In progress: input for converted items: press, release, hover and scroll with timestamps;
    native actions and menus; popUpStatusItemMenu: at the slot.
 5. Third-party items: custom views and SwiftUI (fixtures first, then Caffeine and
    Control Center's own items).
