@@ -29,6 +29,7 @@
 #include <notify.h>
 #include <unordered_set>
 #include "status-activation.hpp"
+#include "battery-icon.h"
 
 namespace {
 enum Kind { Sound, Wifi, Bluetooth, Battery, NowPlaying, ControlCenter, Keyboard, Clock, KindCount };
@@ -518,8 +519,8 @@ void trackSound(bool start) {
 }
 
 // Battery: notify(3) posts only when the percentage, the power source or the
-// battery set changes; one change often posts several, read once together. Plasma's battery names: the level in 10% steps, -charging on
-// AC power, battery-100-charged once full on AC.
+// battery set changes; one change often posts several, read once together. The
+// icon names are Plasma's (battery-icon.c).
 std::vector<int> batteryTokens;
 bool batteryQueued = false; // main thread only
 bool batteryPercentShown() {
@@ -543,12 +544,10 @@ void updateBattery() {
     if (auto v = (CFNumberRef)CFDictionaryGetValue(source, CFSTR(kIOPSMaxCapacityKey))) CFNumberGetValue(v, kCFNumberIntType, &max);
     auto state = (CFStringRef)CFDictionaryGetValue(source, CFSTR(kIOPSPowerSourceStateKey));
     bool plugged = state && CFEqual(state, CFSTR(kIOPSACPowerValue));
-    auto charged = (CFBooleanRef)CFDictionaryGetValue(source, CFSTR(kIOPSIsChargedKey));
     int percent = max > 0 ? int(std::lround(current * 100.0 / max)) : 0;
-    char level[32];
-    snprintf(level, sizeof level, "battery-%03d", std::clamp(int(std::lround(percent / 10.0)) * 10, 0, 100));
-    icon = plugged && ((charged && CFBooleanGetValue(charged)) || percent >= 100) ? "battery-100-charged"
-           : std::string(level) + (plugged ? "-charging" : "");
+    char name[32];
+    battery_icon(1, percent, plugged, name, sizeof name);
+    icon = name;
     if (batteryPercentShown()) label = std::to_string(percent) + "%";
     break;
   }
