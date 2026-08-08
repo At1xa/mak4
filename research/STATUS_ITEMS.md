@@ -183,8 +183,7 @@ Labels: research/local/ControlCenter-runtime-methods.tsv.
   options. Placement from the status window frame is at 0x1000e1d00
   ([tray](TRAY.md#native-activation)).
 
-Stage 6 must answer windowDidResize: observation and the module placement from
-the slot; stage 8 must deliver userRemovedStatusItem: and
+Stage 6 must answer the module placement from the slot; stage 8 must deliver userRemovedStatusItem: and
 userReturnedStatusItemToBar: to these delegates.
 
 The arm64e slice SHA-256 is
@@ -226,14 +225,15 @@ The resize delegate at 0x100350540 calls the background update at 0x10034f048.
 That path obtains `view` through the selector stub at 0x100520780, calls
 `lockFocus` at 0x100350e34, then calls
 `drawBackgroundInRect:inView:highlight:` at 0x100350e64 through stub 0x1005204a0.
-It cannot draw a detached view. `status-resize.c` admits the delegate only with
-the exact UUID, encoding, offset and entry words above. For bound converted
-items it replaces that native background production with an item invalidation;
-other items forward to the native method. Restoring the final binding restores
-the method unless a foreign wrapper owns the entry. `make test-status-resize`
-checks this scope and lifetime in an own-process callback fixture. The read-only
-`inspect` command reports `resizeAdmitted` per logical item; all seven live
-Control Center items on the admitted build pass the guard.
+The same update runs from other triggers: AppKit's menu-bar visibility change
+(`_MenuBarVisChangeCompleted`, entering or leaving fullscreen) and a module
+notification path (0x10015c3d8). `-[NSView lockFocus]` throws for a view with no
+window, which aborted Control Center twice on this build. The raster subclass of
+a converted view therefore answers `lockFocus` and `unlockFocus` with a one-pixel
+scratch context, whatever the trigger; the panel draws the item and
+`drawStatusBarBackgroundInRect:withHighlight:` already turns the native
+highlight into Icon.active. `make test-status-drawing` locks and unlocks focus on
+a converted view.
 
 ### Own-process baseline fixture
 
@@ -373,11 +373,11 @@ isolated receiver, including a first frame from a hidden-slot acknowledgement,
 changed and unchanged pixels, absence of a source window/context, and native
 restoration. The panel receiver model test checks
 layer contents, cache retirement and rejection of late frames. C tests and the
-receiver model and owner-runtime fixture pass. The exact-build native resize
-replacement and process-exit checks also pass in their own fixtures.
+receiver model and owner-runtime fixture pass. The process-exit check also
+passes in its own fixture.
 
 Installed, with the panel on: all six Control Center Oxygen items are raster,
-pixel-bound and resize-bound; each panel window holds six raster layers; no mak4
+pixel-bound; each panel window holds six raster layers; no mak4
 source panel exists for them. Over 20 idle seconds the owner rendered and
 published nothing; WindowServer used 3.0 %, Control Center 1.0 % and the panel
 0.0 %. Their zero-size NSStatusBarWindows remain: AppKit status registration
@@ -394,13 +394,22 @@ press and makes the item the pressed entry for module placement. A press on a
 visible raster slot is withheld from Control Center's dismissing global
 monitor, as a press on a source window is.
 
-Live, with the Oxygen views converted: crossings re-render and publish the
-hovered artwork, and every press reaches the item's own Oxygen view, but
-Control Center places no module (zero placements). Its anchor comes from
-`NSAccessibilityFrameInView` on the item view (0x10034f438), which needs a
-window; the gate before placement is not yet recovered. Until it is, the Oxygen
-views do not declare `mak4WindowlessTrayView` and keep the source-window path,
-and the icon fixture checks that they do not.
+The delivered event belongs to the item's native status window and is
+NSApp.currentEvent while delivered, as AppKit makes a dispatched event current.
+Control Center's status action (0x10036a970) passes `[NSApp currentEvent]` to
+its menu coordinator (0x10036a500), which judges the press by the event's type
+and timestamp (0x10036a7f0); with a stale current event it opened no module.
+
+With no window, `NSAccessibilityFrameInView` on the item view returns the view's
+own bounds, so Control Center places the module relative to the root (a live
+press requested -36,24). boundModule translates from that frame to the slot for a
+raster item, as it translates from the source window's frame otherwise.
+
+Live, crossings re-render and publish the hovered artwork and presses reach
+Control Center's module activation. Placement from the root's bounds and the
+lockFocus answer pass their fixtures but are not yet checked live. Until they
+are, the Oxygen views do not declare `mak4WindowlessTrayView` and keep the
+source-window path, and the icon fixture checks that they do not.
 
 ## STAGES
 

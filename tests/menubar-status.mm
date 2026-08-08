@@ -250,6 +250,9 @@ int main(int argc,char **argv){@autoreleasepool{
             catch(const std::exception &){fprintf(stderr,"first frame: view=%s frame=%s window=%p\n%s",object_getClassName(view),NSStringFromRect(view.frame).UTF8String,view.window,call("verify",""));throw;}
             require(surface && owner==getpid() && identity==(uint64_t)native.windowNumber,"owner surface missing or identity changed");
             require(view.window==nil && view.superview==nil,"converted view still has a window or parent");
+            // Owners draw item backgrounds through lockFocus (Control Center on menu-bar visibility changes).
+            @try{[view lockFocus];[view unlockFocus];}
+            @catch(NSException *){require(false,"converted view lockFocus threw");}
             require(!fixed.active && view.translatesAutoresizingMaskIntoConstraints,"native constraints still control converted view");
             require(NSWidth(view.frame)==30 && NSHeight(view.frame)==48,"windowless KDE cell geometry differs");
             require(IOSurfaceGetWidth(surface)==(size_t)ceil(30*native.backingScaleFactor),"surface scale differs from owner");
