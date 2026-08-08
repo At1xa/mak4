@@ -418,6 +418,19 @@ edge plus the module's shadow margin; a second press closes it. The Oxygen
 views declare `mak4WindowlessTrayView` and the icon fixture checks its encoding.
 Stage 4 is complete.
 
+### Third-party custom views
+
+A custom view that declares nothing can be converted the same way (root = the
+item's view under `customViews`); the owner fixture converts one, publishes its
+frame and delivers a forwarded press to it. Its action then commonly opens an
+NSPopover relative to the item view: `-[NSPopover showRelativeToRect:ofView:
+preferredEdge:]` (encoding `v64@0:8{CGRect={CGPoint=dd}{CGSize=dd}}16@48Q56`)
+throws `view has no window` for a windowless view. Re-anchoring the call to the
+item's native status window content view at the slot's rect does not throw but
+the popover is not shown. Stage 5 needs the popover's screen positioning
+recovered by exact-build REA (AppKit's popover show path below that method)
+before third-party views convert; until then they keep the source-window path.
+
 ## STAGES
 
 Each stage builds, passes `make test AUTO_INSTALL=0`, is installed and checked
