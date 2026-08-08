@@ -228,9 +228,10 @@ That path obtains `view` through the selector stub at 0x100520780, calls
 The same update runs from other triggers: AppKit's menu-bar visibility change
 (`_MenuBarVisChangeCompleted`, entering or leaving fullscreen) and a module
 notification path (0x10015c3d8). `-[NSView lockFocus]` throws for a view with no
-window, which aborted Control Center twice on this build. The raster subclass of
-a converted view therefore answers `lockFocus` and `unlockFocus` with a one-pixel
-scratch context, whatever the trigger; the panel draws the item and
+window, which aborted Control Center twice on this build. For a windowless view
+inside a converted item, NSView's `lockFocus` and `unlockFocus` therefore answer
+with a one-pixel scratch context, whatever the trigger (not during the runtime's
+own render); the panel draws the item and
 `drawStatusBarBackgroundInRect:withHighlight:` already turns the native
 highlight into Icon.active. `make test-status-drawing` locks and unlocks focus on
 a converted view.
@@ -345,10 +346,17 @@ temporary Mach rights without increasing caller reference counts.
 
 In integrated mode, a view declaring both `mak4OwnTrayView` and
 `mak4WindowlessTrayView` is detached into a windowless hierarchy. The runtime
-creates no source NSPanel for it. Its native parent, constraints and class are
-retained for exact restoration. A scoped subclass observes `setNeedsDisplay:`;
-bursts coalesce into one layout pass and only dirty views render. The production
-Oxygen renderer declares this capability; other views retain their current path.
+creates no source NSPanel for it. Its native parent and constraints are retained
+for exact restoration. Converted views keep their own classes: KVO's
+`NSKVONotifying_` setters key on the object's exact class, and changing it
+stopped an observed view (Caffeine) from repainting. While panel mode is on,
+NSView's `setNeedsDisplay:` and `setNeedsDisplayInRect:` mark the item when a
+windowless view inside it, the root or a subview, needs display; views in a
+window return after one check. Bursts coalesce into one layout pass and only
+dirty items render. Views with `updateLayer` render their layer tree; others
+draw through `displayRectIgnoringOpacity:inContext:`, since a windowless view
+gets no display cycle to refresh its layer. The status report lists each raster
+item's renders and publishes (`rasterItems`) and `rasterMarks`.
 
 Geometry metadata identifies the item by its existing native window number.
 Publication starts after the host returns that identity in a slot layout, so

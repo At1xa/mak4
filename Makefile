@@ -647,9 +647,9 @@ build/menubar-events-test: tests/menubar-events.mm src/menubar/native-events.hpp
 
 build/menubar-status-test: tests/menubar-status.mm
 	@mkdir -p build
-	$(CXX) -arch arm64e $(CXXFLAGS) -fobjc-arc $< build/status-pixels.o -framework AppKit -framework IOSurface -lbsm -o $@
+	$(CXX) -arch arm64e $(CXXFLAGS) -fobjc-arc $< build/status-pixels.o build/status-view.o -framework AppKit -framework IOSurface -framework QuartzCore -lbsm -o $@
 
-build/menubar-status-test: build/status-pixels.o src/menubar/status-pixels.h
+build/menubar-status-test: build/status-pixels.o build/status-view.o src/menubar/status-pixels.h src/menubar/status-view.h
 
 .PHONY: test-status-drawing
 test-status-drawing: build/menubar-status-test build/menubar-status-test.dylib build/menubar-status-second.dylib
