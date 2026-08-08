@@ -468,7 +468,10 @@ converts a custom view, forwards a press, and checks that its popover shows
 centred on the item from an anchor with no WindowServer window.
 
 Live: Caffeine's custom view is converted (one raster layer per panel window)
-and has no on-screen window. SwiftUI status views remain for this stage.
+and has no on-screen window. SwiftUI status views remain for this stage: a
+fixture needs Swift (NSHostingView cannot be built from Objective-C), which the
+language policy excludes, and the only live SwiftUI items, Control Center's, are
+replaced by the Oxygen views; they convert through the same path when present.
 
 ## STAGES
 
@@ -491,8 +494,10 @@ keeps the current path; no stage adds a hidden or duplicate component.
    native actions and menus; popUpStatusItemMenu: at the slot.
 5. In progress: third-party items: custom views and SwiftUI (fixtures first, then Caffeine and
    Control Center's own items).
-6. Control Center modules: placement from the slot frame; switching between
-   modules as today (research/TRAY.md#panel-placement-and-switching).
+6. Complete: Control Center modules: placement from the slot frame; switching
+   between modules as today (research/TRAY.md#panel-placement-and-switching).
+   Modules use popup_place from the slot; a switch re-places the old module where
+   it stands and places the new one once (traced live).
 7. Registration replacement: owners create no AppKit status window and register
    nothing with WindowServer. Owners started after `panel on` and restarted owners
    announce themselves to the host instead of WindowServer's 0x335 notification.
