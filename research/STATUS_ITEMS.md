@@ -473,6 +473,35 @@ fixture needs Swift (NSHostingView cannot be built from Objective-C), which the
 language policy excludes, and the only live SwiftUI items, Control Center's, are
 replaced by the Oxygen views; they convert through the same path when present.
 
+### Registration
+
+AppKit 14.5 registers an item with WindowServer through its NSCGSStatusItem
+(`_cgsItem`, NSStatusItem ivar at offset 8; replicants keep their own in
+`_replicants`). `-[NSCGSStatusItem setInstalled:]` (`v20@0:8B16`) marks it in
+an AppKit transaction (`NSCGSStatusItemMark_`); the commit calls
+`SLSTransactionSystemStatusBarRegisterSortedWindow` (replicants:
+`...RegisterReplicantWindow`) while installed and
+`SLSTransactionSystemStatusBarUnregisterWindow` otherwise. Hiding and showing an
+item installs it again; length and content changes do not.
+
+Own-process probe with the native bar restored: a registered item is laid out by
+WindowServer (x 972); uninstalled, a length change leaves it unplaced; installed
+again it is laid out (x 962). No client query reports the registration:
+`SLSSystemStatusBarGetWindowPreferredPosition` returns FLT_MAX for a registered
+item too.
+
+status-registration.m uninstalls a converted item and its replicants and keeps
+`setInstalled:` at NO for registrations whose window or replicant parent belongs
+to one, so showing the item does not register it again; unhosting installs it as
+AppKit had it (when visible). `make test-status-drawing` checks retirement, a
+hide/show and restoration; the status report counts `retired` items. Live, the
+seven converted items (six Control Center, Caffeine) are retired; `panel off`
+lays all native items out in Apple's bar in their order.
+
+The converted items' NSStatusBarWindows still exist, and owner discovery reads
+layer-25 windows after WindowServer's 0x335 notification; both remain for
+stage 7.
+
 ## STAGES
 
 Each stage builds, passes `make test AUTO_INSTALL=0`, is installed and checked
@@ -498,7 +527,7 @@ keeps the current path; no stage adds a hidden or duplicate component.
    between modules as today (research/TRAY.md#panel-placement-and-switching).
    Modules use popup_place from the slot; a switch re-places the old module where
    it stands and places the new one once (traced live).
-7. Registration replacement: owners create no AppKit status window and register
+7. In progress: registration replacement: owners create no AppKit status window and register
    nothing with WindowServer. Owners started after `panel on` and restarted owners
    announce themselves to the host instead of WindowServer's 0x335 notification.
    `panel off` re-creates the native items exactly (order, visibility, autosave).

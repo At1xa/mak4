@@ -18,6 +18,7 @@
 #include "remote-surface.hpp"
 #include "status-view.h"
 #include "status-views.h"
+#include "status-registration.h"
 #include "popup-anchor.hpp"
 #include "native-events.hpp"
 #include "../panel/icon-highlight.hpp"
@@ -210,7 +211,7 @@ static void setCurrentEvent(NSEvent *event) {
     CALayer *active;  // a native button's Icon.active copy
     BOOL hovered,open;
     BOOL nativeInput,slotVisible;
-    BOOL raster,dirty,pixelBound;
+    BOOL raster,dirty,pixelBound,retired;
     IOSurfaceRef pixels;
     CGFloat pixelScale,slotScale;
     unsigned long renders,publishes;
@@ -1053,6 +1054,8 @@ void host(NSWindow *window){
         root.postsFrameChangedNotifications=YES;
         objc_setAssociatedObject(root,sel_registerName("mak4WindowlessTray"),@YES,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         [entries addObject:entry];
+        // Drawn by the panel, the item leaves WindowServer's system status bar.
+        entry->retired=mak4_status_registration_retire(item);
         watch(entry,NSViewFrameDidChangeNotification,root,^{if(!laying)scheduleLayout();});
         __weak MAK4_STATUS_ENTRY *weak=entry;
         watch(entry,NSWindowWillCloseNotification,window,^{if(weak)unhost(weak);});
@@ -1147,6 +1150,7 @@ void unhost(MAK4_STATUS_ENTRY *entry){
     observing-=entry->observers.count;entry->observers=nil;
     if(entry->raster){
         NSView *root=entry->root;
+        if(entry->retired){mak4_status_registration_restore(entry->item);entry->retired=NO;}
         if(!root){[entries removeObject:entry];return;}
         bool owns=getter(entry->item,"view")==root;
         objc_setAssociatedObject(root,sel_registerName("mak4WindowlessTray"),nil,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -1471,7 +1475,7 @@ void restore(bool keepPanelCache){
     publishedSurfaces=nil;panelMode=false;announcedWidth=-1;panelRight=-1;
     panelBackground.clear();
     entries=nil;rejected=nil;configuration=nil;skipped=0;hostCustom=false;
-    unhookModules();unhookModuleKey();unhookMonitors();unhookPopUps();mak4_status_views_unhook();unhookBackgrounds();moduleState="off";
+    unhookModules();unhookModuleKey();unhookMonitors();unhookPopUps();mak4_status_views_unhook();mak4_status_registration_unhook();unhookBackgrounds();moduleState="off";
     if(!keepPanelCache)menuPanel::clear();
     if(objc_getAssociatedObject(NSApp,retireKey())==(id)retireBlock)
         objc_setAssociatedObject(NSApp,retireKey(),nil,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -1507,9 +1511,10 @@ void observeNewItems(){
 }
 std::string status(){
     NSUInteger inert=0;
-    NSUInteger raster=0,boundPixels=0,capable=0;
+    NSUInteger raster=0,boundPixels=0,capable=0,retiredItems=0;
     NSMutableString *rasterItems=[NSMutableString new];
     for(MAK4_STATUS_ENTRY *entry in entries){
+        if(entry->retired)++retiredItems;
         if(entry->raster){
             ++raster;
             [rasterItems appendFormat:@" %@:%lu/%lu%@",entry->item.autosaveName.length?entry->item.autosaveName:@(entry->original.windowNumber).stringValue,
@@ -1526,7 +1531,7 @@ std::string status(){
     }
     for(NSDictionary *clock in inertClocks)if([clock[@"window"] ignoresMouseEvents] && [clock[@"root"] isAccessibilityHidden])++inert;
     return (installed?"PASS: ":"ERROR: ")+std::string("status preview ")+(installed?"on":"off")+", hosted="+std::to_string(entries.count)+", custom="+std::to_string(customs)+
-        ", raster="+std::to_string(raster)+", rasterItems="+rasterItems.UTF8String+", displayRequests="+std::to_string(displayRequests)+", rasterMarks="+std::to_string(rasterMarks)+", pixelRenders="+std::to_string(pixelRenders)+", pixelPublishes="+std::to_string(pixelPublishes)+", pixelUnchanged="+std::to_string(pixelUnchanged)+", pixelFailures="+std::to_string(pixelFailures)+
+        ", raster="+std::to_string(raster)+", rasterItems="+rasterItems.UTF8String+", retired="+std::to_string(retiredItems)+", displayRequests="+std::to_string(displayRequests)+", rasterMarks="+std::to_string(rasterMarks)+", pixelRenders="+std::to_string(pixelRenders)+", pixelPublishes="+std::to_string(pixelPublishes)+", pixelUnchanged="+std::to_string(pixelUnchanged)+", pixelFailures="+std::to_string(pixelFailures)+
         ", integrated="+std::to_string(panelMode)+", pixelBound="+std::to_string(boundPixels)+", pixelCapable="+std::to_string(capable)+", announcedWidth="+std::to_string(announcedWidth)+
         ", pixelLastResult="+std::to_string(pixelLastResult)+
         ", nativeInputs="+std::to_string(nativeInputs)+", visibleInputs="+std::to_string(visibleInputs)+", inputFrames="+sourceFrames.UTF8String+
@@ -1696,7 +1701,7 @@ extern "C" const char *mak4_menubar_status_call(const char *command,const char *
                     if(installed && [note.object intValue]==getpid()){pixelRetryPending=false;for(MAK4_STATUS_ENTRY *entry in entries)if(entry->raster && entry->dirty){scheduleLayout();break;}}
                 }]];
             }
-            if(panelMode){hookMonitors();hookPopUps();mak4_status_views_hook(&rasterCalls);hookBackgrounds();}
+            if(panelMode){hookMonitors();hookPopUps();mak4_status_views_hook(&rasterCalls);mak4_status_registration_hook();hookBackgrounds();}
             if(hostCustom && hookModules()){
                 if(panelMode)hookModuleKey(objc_getClass(moduleClassName));
                 moduleState="on";modules=[NSMapTable weakToWeakObjectsMapTable];

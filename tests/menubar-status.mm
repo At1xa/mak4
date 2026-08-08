@@ -258,6 +258,11 @@ int main(int argc,char **argv){@autoreleasepool{
             catch(const std::exception &){fprintf(stderr,"first frame: view=%s frame=%s window=%p\n%s",object_getClassName(view),NSStringFromRect(view.frame).UTF8String,view.window,call("verify",""));throw;}
             require(surface && owner==getpid() && identity==(uint64_t)native.windowNumber,"owner surface missing or identity changed");
             require(view.window==nil && view.superview==nil,"converted view still has a window or parent");
+            // The converted item leaves WindowServer's system status bar, also when shown again.
+            auto registered=[&]{return [[object_getIvar(item,class_getInstanceVariable(NSStatusItem.class,"_cgsItem")) valueForKey:@"installed"] boolValue];};
+            require(!registered() && counter(call,"retired")==1,"converted item is still registered with WindowServer");
+            item.visible=NO;settle();item.visible=YES;settle();
+            require(!registered(),"showing a converted item registered it again");
             // Owners draw item backgrounds through lockFocus (Control Center on menu-bar visibility changes).
             @try{[view lockFocus];[view unlockFocus];}
             @catch(NSException *){require(false,"converted view lockFocus threw");}
@@ -303,6 +308,7 @@ int main(int argc,char **argv){@autoreleasepool{
             item.menu=nil;
             call("restore","");
             require(view.window==native && view.superview==parent && fixed.active && NSEqualRects(view.frame,saved),"windowless owner restoration differs");
+            require(registered(),"restored item is not registered with WindowServer again");
             // A third-party custom view, declaring nothing, converts with customViews.
             view.ownedTray=NO;view.windowlessTray=NO;view.alternate=NO;view.layer.backgroundColor=nil;
             KVOSink *sink=[KVOSink new];[view addObserver:sink forKeyPath:@"alternate" options:0 context:nullptr];
