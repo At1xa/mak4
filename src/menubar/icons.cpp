@@ -366,6 +366,7 @@ void makeClasses() {
   snprintf(name, sizeof name, "MAK4StatusIcon_%lx", (unsigned long)(uintptr_t)&makeClasses);
   overlayClass = objc_allocateClassPair(objc_getClass("NSView"), name, 0);
   class_addMethod(overlayClass, sel_registerName("wantsUpdateLayer"), (IMP)wantsUpdateLayer, "B@:");
+  class_addMethod(overlayClass, sel_registerName("mak4WindowlessTrayView"), (IMP)ownTrayView, "B16@0:8");
   class_addMethod(overlayClass, sel_registerName("updateLayer"), (IMP)updateLayer, "v@:");
   class_addMethod(overlayClass, sel_registerName("drawRect:"), (IMP)drawRect, "v@:{CGRect={CGPoint=dd}{CGSize=dd}}");
   class_addMethod(overlayClass, sel_registerName("updateTrackingAreas"),(IMP)updateTracking,"v@:");

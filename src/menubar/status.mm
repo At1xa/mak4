@@ -487,16 +487,21 @@ bool trayDown(id,NSEvent *event){
     return true;
 }
 bool trayPassive(id,NSEvent *){return false;}
+bool slotShown(MAK4_STATUS_ENTRY *entry){return entry->raster?entry->slotVisible:entry->host.visible;}
+NSScreen *slotScreen(MAK4_STATUS_ENTRY *entry){
+    for(NSScreen *screen in NSScreen.screens)if(NSIntersectsRect(screen.frame,entry->panelSlot))return screen;
+    return entry->host.screen ?: NSScreen.mainScreen;
+}
 // Presents the item's real menu (or the one it pops up itself) from the rehosted item, in
-// screen coordinates.
+// screen coordinates; a raster item has no window and presents from its panel slot.
 bool present(MAK4_STATUS_ENTRY *entry,NSMenu *popped=nil){
     NSMenu *menu=popped ?: entry->item.menu;
     NSButton *button=entry->button;NSWindow *host=entry->host;
-    if(!menu || !host)return false;
+    if(!menu || !(host || entry->raster))return false;
     popupAnchor::prepare(menu);
     NSView *source=button ?: entry->root;
-    NSRect rect=[host convertRectToScreen:[source convertRect:source.bounds toView:nil]];
-    NSRect bar=panelMode?entry->panelSlot:host.frame,screen=(host.screen ?: NSScreen.mainScreen).frame;
+    NSRect rect=host?[host convertRectToScreen:[source convertRect:source.bounds toView:nil]]:entry->panelSlot;
+    NSRect bar=panelMode?entry->panelSlot:host.frame,screen=slotScreen(entry).frame;
     bool topPanel=NSMidY(bar)>=NSMidY(screen);
     NSPoint anchor=popupAnchor::menuLocation(menu,NSMinX(rect),topPanel?NSMinY(bar):NSMaxY(bar),topPanel);
     if(panelMode && !std::isnan(entry->popupEdge))anchor=popupAnchor::menuLocation(menu,NSMinX(rect),entry->popupEdge,topPanel);
@@ -753,11 +758,6 @@ const char replacedKey=0; // a module placed again once its content is laid out
 // The frame Control Center places a module from (NSAccessibilityFrameInView of the item
 // view): the source window's, or for a windowless raster item the root's own bounds.
 NSRect placementFrame(MAK4_STATUS_ENTRY *entry){return entry->raster?entry->root.bounds:entry->host.frame;}
-bool slotShown(MAK4_STATUS_ENTRY *entry){return entry->raster?entry->slotVisible:entry->host.visible;}
-NSScreen *slotScreen(MAK4_STATUS_ENTRY *entry){
-    for(NSScreen *screen in NSScreen.screens)if(NSIntersectsRect(screen.frame,entry->panelSlot))return screen;
-    return entry->host.screen ?: NSScreen.mainScreen;
-}
 NSPoint boundModule(NSWindow *window,NSPoint point,bool fresh){
     // Switching items re-places the open module before the new one; the press
     // belongs to the new window. Control Center creates a window per module, so only a
@@ -869,7 +869,7 @@ id addGlobalMonitor(id self,SEL selector,NSEventMask mask,id handler){
 struct {Method method=nullptr;IMP original=nullptr;bool hooked=false;} popUpHook;
 void popUpStatusItemMenu(id self,SEL selector,NSMenu *menu){
     if(installed && panelMode && menu)for(MAK4_STATUS_ENTRY *entry in entries)
-        if(entry->item==self && entry->host.visible && present(entry,menu))return;
+        if(entry->item==self && slotShown(entry) && present(entry,menu))return;
     ((void(*)(id,SEL,NSMenu *))popUpHook.original)(self,selector,menu);
 }
 void hookPopUps(){
@@ -1586,6 +1586,10 @@ void deliverInput(MAK4_STATUS_ENTRY *entry,NSEventType type,NSPoint point,NSTime
     }
     NSEvent *previous=NSApp.currentEvent;
     setCurrentEvent(event);
+    // An item with a menu opens it on a press, as a source-window item does (proxyMouseDown).
+    if((type==NSEventTypeLeftMouseDown || type==NSEventTypeRightMouseDown) && present(entry)){
+        setCurrentEvent(previous);return;
+    }
     switch(type){
     case NSEventTypeLeftMouseDown:[view mouseDown:event];break;
     case NSEventTypeLeftMouseUp:[view mouseUp:event];break;

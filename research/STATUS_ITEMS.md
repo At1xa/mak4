@@ -400,16 +400,23 @@ Control Center's status action (0x10036a970) passes `[NSApp currentEvent]` to
 its menu coordinator (0x10036a500), which judges the press by the event's type
 and timestamp (0x10036a7f0); with a stale current event it opened no module.
 
+A press on an item with a menu presents that menu from the slot instead, and
+popUpStatusItemMenu: presents from the slot while the slot is shown, as for a
+source window (status.mm present); `make test-status-drawing` checks a forwarded
+press presenting a converted item's menu.
+
 With no window, `NSAccessibilityFrameInView` on the item view returns the view's
 own bounds, so Control Center places the module relative to the root (a live
 press requested -36,24). boundModule translates from that frame to the slot for a
 raster item, as it translates from the source window's frame otherwise.
 
-Live, crossings re-render and publish the hovered artwork and presses reach
-Control Center's module activation. Placement from the root's bounds and the
-lockFocus answer pass their fixtures but are not yet checked live. Until they
-are, the Oxygen views do not declare `mak4WindowlessTrayView` and keep the
-source-window path, and the icon fixture checks that they do not.
+Live, with the six Control Center Oxygen views converted: crossings re-render
+and publish the hovered artwork; a press on Battery, Wi-Fi or Sound opens its
+module with its top at the panel's popup edge (CG y 55 on a desktop Space with
+edge 58, 47 on a fullscreen Space with edge 48), clamped to the screen's right
+edge plus the module's shadow margin; a second press closes it. The Oxygen
+views declare `mak4WindowlessTrayView` and the icon fixture checks its encoding.
+Stage 4 is complete.
 
 ## STAGES
 
@@ -428,7 +435,7 @@ keeps the current path; no stage adds a hidden or duplicate component.
 3. Complete: panel drawing for mak4's owned Oxygen views (status.mm owned views): the owner
    renders on change and publishes; the panel draws the item. The owner's source
    window for those items is no longer created.
-4. In progress: input for converted items: press, release, hover and scroll with timestamps;
+4. Complete: input for converted items: press, release, hover and scroll with timestamps;
    native actions and menus; popUpStatusItemMenu: at the slot.
 5. Third-party items: custom views and SwiftUI (fixtures first, then Caffeine and
    Control Center's own items).

@@ -284,6 +284,15 @@ int main(int argc,char **argv){@autoreleasepool{
             require(counter(call,"pixelRenders")==idleRenders,"idle windowless owner keeps rendering");
             require([[NSSet setWithArray:NSApp.windows] isEqual:before],"conversion created an AppKit source window");
             require(strstr(call("verify",""),"sourceContexts=0"),"conversion published a source layer context");
+            // A forwarded press on an item with a menu presents it from the slot.
+            NSMenu *menu=[NSMenu new];[menu addItemWithTitle:@"Fixture" action:nil keyEquivalent:@""];item.menu=menu;
+            NSTimer *cancel=[NSTimer timerWithTimeInterval:.2 repeats:NO block:^(NSTimer *){[menu cancelTracking];}];
+            [NSRunLoop.mainRunLoop addTimer:cancel forMode:NSRunLoopCommonModes];
+            unsigned presented=counter(call,"presents");
+            NSString *press=[NSString stringWithFormat:@"%ld 1 10 24 0 0",(long)native.windowNumber];
+            require(!strncmp(call("remote-input",press.UTF8String),"PASS:",5),"remote-input press failed");
+            require(counter(call,"presents")==presented+1,"forwarded press did not present the item's menu");
+            item.menu=nil;
             call("restore","");
             require(view.window==native && view.superview==parent && fixed.active && NSEqualRects(view.frame,saved),"windowless owner restoration differs");
         }@finally{
