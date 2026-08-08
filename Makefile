@@ -515,6 +515,22 @@ build/status-views.o: src/menubar/status-views.m src/menubar/status-views.h
 	@mkdir -p build
 	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc -c $< -o $@
 
+build/tray-art.o: src/panel/tray-art.c src/panel/tray-art.h
+	@mkdir -p build
+	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -c $< -o $@
+
+build/tray-battery.o: src/panel/tray-battery.c src/panel/tray-battery.h src/menubar/battery-icon.h
+	@mkdir -p build
+	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -c $< -o $@
+
+build/tray-battery-test: tests/tray-battery.c src/panel/tray-art.h src/panel/tray-battery.h build/tray-art.o build/tray-battery.o build/battery-icon.o
+	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra $< build/tray-art.o build/tray-battery.o build/battery-icon.o -framework CoreFoundation -framework CoreGraphics -framework ImageIO -framework IOKit -o $@
+
+.PHONY: test-tray-battery
+test-tray-battery: build/tray-battery-test assets
+	./build/tray-battery-test assets/oxygen-tray
+test: test-tray-battery
+
 build/battery-icon.o: src/menubar/battery-icon.c src/menubar/battery-icon.h
 	@mkdir -p build
 	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -c $< -o $@
