@@ -788,28 +788,34 @@ NSPoint boundModule(NSWindow *window,NSPoint point,bool fresh){
     NSRect source=panelMode?entry->panelSlot:[host convertRectToScreen:[entry->root convertRect:entry->root.bounds toView:nil]];
     [moduleAnchors setObject:[NSValue valueWithPoint:NSMakePoint(point.y,NSMinY(source))] forKey:window];
     NSRect screen=slotScreen(entry).frame;
-    // KDE applet popups meet the panel at the host's popup edge (kdePanel::popupEdge). Control
-    // Center's module window is transparent around its material; its visible top is the top of
-    // the content views that do not fill the window (1 pt for a module, 6 pt for Control Center).
-    if(panelMode && NSMidY(entry->panelSlot)>NSMidY(screen)){
-        CGFloat inset=-1;
+    // Placed as every panel popup (popupAnchor::place). The window is transparent around its
+    // content: the content views that do not fill it, unless still outside it mid-layout.
+    if(panelMode){
+        NSRect bounds=window.contentView.bounds,content=NSZeroRect;bool laidOut=true;
         for(NSView *view in window.contentView.subviews){
-            if(NSEqualRects(view.frame,window.contentView.bounds) || NSIsEmptyRect(view.frame))continue;
-            CGFloat top=window.contentView.isFlipped?NSMinY(view.frame):NSHeight(window.contentView.bounds)-NSMaxY(view.frame);
-            if(top>=0)inset=inset<0?top:std::min(inset,top); // views still above the window are mid-layout
+            if(NSEqualRects(view.frame,bounds) || NSIsEmptyRect(view.frame))continue;
+            if(!NSContainsRect(bounds,view.frame)){laidOut=false;continue;}
+            content=NSIsEmptyRect(content)?view.frame:NSUnionRect(content,view.frame);
         }
-        CGFloat edge=std::isnan(entry->popupEdge)?NSMinY(entry->panelSlot):entry->popupEdge;
-        CGFloat before=point.y;
-        point.y=edge+std::max<CGFloat>(inset,0);
-        traceStatusEvent([NSString stringWithFormat:@"kde/inset%g/edge%g/%g->%g",inset,edge,before,point.y]);
+        if(NSIsEmptyRect(content)){content=bounds;laidOut=false;}
+        bool flipped=window.contentView.isFlipped;
+        NSEdgeInsets margin=NSEdgeInsetsMake(flipped?NSMinY(content):NSHeight(bounds)-NSMaxY(content),NSMinX(content),
+            flipped?NSHeight(bounds)-NSMaxY(content):NSMinY(content),NSWidth(bounds)-NSMaxX(content));
+        bool topPanel=NSMidY(entry->panelSlot)>=NSMidY(screen);
+        CGFloat edge=!std::isnan(entry->popupEdge)?entry->popupEdge:topPanel?NSMinY(entry->panelSlot):NSMaxY(entry->panelSlot);
+        NSPoint requested=point;
+        point=popupAnchor::place(entry->panelSlot,edge,screen,window.frame.size,margin);
+        if(!NSEqualPoints(point,requested))++bounded;
+        traceStatusEvent([NSString stringWithFormat:@"place/edge%g/margin%g,%g/%g,%g->%g,%g",edge,margin.left,margin.top,requested.x,requested.y,point.x,point.y]);
         // SwiftUI lays the content out after the first placement; place once more then.
-        if(inset<0 && !objc_getAssociatedObject(window,&replacedKey)){
+        if(!laidOut && !objc_getAssociatedObject(window,&replacedKey)){
             objc_setAssociatedObject(window,&replacedKey,@YES,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
             __weak NSWindow *later=window;
             dispatch_async(dispatch_get_main_queue(),^{
                 if(NSWindow *module=later;module.visible)[module setFrameTopLeftPoint:NSMakePoint(NSMinX(module.frame),NSMaxY(module.frame))];
             });
         }
+        return point;
     }
     CGFloat height=NSHeight(window.frame),width=NSWidth(window.frame);
     NSPoint requested=point;
@@ -1318,6 +1324,7 @@ void panelLayout(std::vector<MAK4_STATUS_ENTRY *> &shown){
                     }
                     CFRelease(surface);
                 }else ++pixelFailures;
+
             }
             [surfaces addObject:@{@"window":@(entry->original.windowNumber),@"port":remoteSurface::ownPort(),@"raster":@YES,@"scale":@(scale),
                 @"x":@(x-panelRight),@"y":@(y-panelY),@"width":@(size.width),@"height":@(height)}];
@@ -1627,7 +1634,8 @@ extern "C" const char *mak4_menubar_status_call(const char *command,const char *
                     for(NSDictionary *frame in frames)if([frame[@"window"] integerValue]==entry->original.windowNumber){
                         CGFloat scale=[frame[@"scale"] doubleValue];
                         if(std::isfinite(scale) && scale>0 && scale!=entry->slotScale){entry->slotScale=scale;entry->dirty=YES;}
-                        entry->pixelBound=YES;entry->slotVisible=[frame[@"visible"] boolValue];setSlot(entry,NSRectFromString(frame[@"frame"]));break;
+                        entry->pixelBound=YES;entry->slotVisible=[frame[@"visible"] boolValue];setSlot(entry,NSRectFromString(frame[@"frame"]));
+                        entry->popupEdge=[frame[@"popup"] isKindOfClass:NSNumber.class]?[frame[@"popup"] doubleValue]:NAN;break;
                     }
                     if(entry->dirty)scheduleLayout();
                     continue;

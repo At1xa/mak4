@@ -405,10 +405,25 @@ popUpStatusItemMenu: presents from the slot while the slot is shown, as for a
 source window (status.mm present); `make test-status-drawing` checks a forwarded
 press presenting a converted item's menu.
 
-With no window, `NSAccessibilityFrameInView` on the item view returns the view's
-own bounds, so Control Center places the module relative to the root (a live
-press requested -36,24). boundModule translates from that frame to the slot for a
-raster item, as it translates from the source window's frame otherwise.
+Modules are placed as every panel popup is (popup-anchor.hpp `place`, also used
+through `edgeTop` by the Global Menu and task menus): the content's leading edge
+at the slot's, its panel-side edge on the host's popup edge (kdePanel::popupEdge,
+including the floating gap), kept on the screen. The module window's transparent
+margins are measured from its content views; nothing is specific to Control
+Center. The owner's requested point only identifies which item's module it is:
+with no window, `NSAccessibilityFrameInView` on the item view returns the view's
+own bounds, so boundModule compares against the root's bounds for a raster item
+and against the source window's frame otherwise.
+
+Core Animation does not run in a windowless tree (no presentation layer; the
+animation is dropped at the next transaction), so animated owned artwork steps
+itself: the Oxygen expander's 100 ms linear phase is set per frame on the main
+queue and each step publishes one frame.
+
+The host accepts a frame for any raster item in the owner's published surfaces.
+Owner widths arrive on a separate channel; requiring them dropped frames that
+arrived first after a panel restart, leaving slots empty. `pixelRejects` in the
+host status counts rejected frames.
 
 Live, with the six Control Center Oxygen views converted: crossings re-render
 and publish the hovered artwork; a press on Battery, Wi-Fi or Sound opens its

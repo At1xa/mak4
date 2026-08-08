@@ -266,6 +266,7 @@ static NSString *const menuNotification=@"org.mak4.panel.menu";
  NSMutableDictionary<NSNumber *,NSMutableDictionary<NSNumber *,id> *> *_trayPixels;
  NSMutableDictionary<NSNumber *,NSDictionary *> *_statusExitSources;
  mach_port_t _trayPixelPort;
+ unsigned long _trayPixelRejects;
  dispatch_source_t _trayPixelSource;
  id _trayPixelRetryObserver;
  NSMutableDictionary<NSString *,NSString *> *_sourceLayouts;
@@ -339,7 +340,7 @@ static NSString *const menuNotification=@"org.mak4.panel.menu";
    }else if([child.identifier isEqual:@"remote-menu"])++menuLayers;
   }
   // Top-left origin, like the tray rects.
-  [report appendFormat:@"    trayLayers=%lu rasterLayers=%lu menuLayers=%lu popupEdge=%g%@\n",(unsigned long)trayLayers,(unsigned long)rasterLayers,(unsigned long)menuLayers,NSMaxY(NSScreen.screens.firstObject.frame)-[self popupEdge:window],trays];
+  [report appendFormat:@"    trayLayers=%lu rasterLayers=%lu pixelRejects=%lu menuLayers=%lu popupEdge=%g%@\n",(unsigned long)trayLayers,(unsigned long)rasterLayers,_trayPixelRejects,(unsigned long)menuLayers,NSMaxY(NSScreen.screens.firstObject.frame)-[self popupEdge:window],trays];
   // Live task geometry (points, view coordinates) for checking against KDE's rules.
   MAK4PanelPreview *view=[self viewIn:window];
   [report appendFormat:@"    tasks=%@ menuStart=%g statusWidth=%g trayRight=%g",NSStringFromRect(view.tasksFrame),view.menuStart,[self statusTotal],NSMinX(window.frame)+view.trayRight];
@@ -935,7 +936,8 @@ static bool disposableOwner(pid_t pid){
   if(result!=KERN_SUCCESS)continue;
   bool known=false;
   for(NSDictionary *item in _traySurfaces[@(pid)])if([item[@"raster"] boolValue] && [item[@"window"] unsignedLongLongValue]==identity){known=true;break;}
-  if(!known || _statusWidths.find(pid)==_statusWidths.end()){CFRelease(surface);continue;}
+  // Owner exit removes its surfaces, so its late frames are unknown here too.
+  if(!known){++_trayPixelRejects;CFRelease(surface);continue;}
   if(!_trayPixels[@(pid)])_trayPixels[@(pid)]=[NSMutableDictionary new];
   _trayPixels[@(pid)][@(identity)]=(__bridge id)surface;
   for(NSPanel *window in _windows)for(NSView *view in [self compositionIn:window].subviews)

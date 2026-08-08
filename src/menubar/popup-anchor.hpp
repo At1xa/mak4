@@ -3,6 +3,7 @@
 // which the host publishes with every source layout.
 #import <AppKit/AppKit.h>
 #import <objc/message.h>
+#include <algorithm>
 
 namespace { namespace popupAnchor {
 // A nil positioning item anchors the first item's top. A hidden first item
@@ -19,10 +20,26 @@ inline void prepare(NSMenu *menu){
     if([menu.delegate respondsToSelector:@selector(menuNeedsUpdate:)])[menu.delegate menuNeedsUpdate:menu];
     [menu update];
 }
+// Cocoa y of a popup window's top that puts its content's panel-side edge on edge, below a
+// top panel or above a bottom one; margin is the window's transparent band on that side.
+inline CGFloat edgeTop(CGFloat edge,bool topPanel,CGFloat height,CGFloat margin){
+    return topPanel?edge+margin:edge+height-margin;
+}
+// Every panel popup: the window's top-left (Cocoa) with its content's leading edge at the
+// slot's and its panel-side edge on edge, kept on the screen; margin is the window's
+// transparent area around its content (shadows).
+inline NSPoint place(NSRect slot,CGFloat edge,NSRect screen,NSSize size,NSEdgeInsets margin){
+    bool topPanel=NSMidY(slot)>=NSMidY(screen);
+    CGFloat x=NSMinX(slot)-margin.left;
+    if(size.width-margin.left-margin.right<=NSWidth(screen))
+        x=std::max(NSMinX(screen)-margin.left,std::min(x,NSMaxX(screen)+margin.right-size.width));
+    return NSMakePoint(x,edgeTop(edge,topPanel,size.height,topPanel?margin.top:margin.bottom));
+}
 // Screen location for popUpMenuPositioningItem:nil atLocation:inView:nil that puts the menu
 // window's panel-side edge on edge (Cocoa y), below a top panel or above a bottom one.
+// The location is the first item's top, menuTopPadding below the window's.
 inline NSPoint menuLocation(NSMenu *menu,CGFloat x,CGFloat edge,bool topPanel){
     CGFloat padding=menuTopPadding(menu);
-    return NSMakePoint(x,topPanel?edge-padding:edge+menu.size.height-padding);
+    return NSMakePoint(x,edgeTop(edge,topPanel,menu.size.height,0)-padding);
 }
 }}
