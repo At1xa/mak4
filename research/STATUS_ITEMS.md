@@ -222,6 +222,19 @@ private Swift discriminator. `_adjustWindowToScreen` is a no-op on this build;
 it does not compute the popup's position. Placement must use the separate
 status-window-frame path at 0x1000e1d00.
 
+The resize delegate at 0x100350540 calls the background update at 0x10034f048.
+That path obtains `view` through the selector stub at 0x100520780, calls
+`lockFocus` at 0x100350e34, then calls
+`drawBackgroundInRect:inView:highlight:` at 0x100350e64 through stub 0x1005204a0.
+It cannot draw a detached view. `status-resize.c` admits the delegate only with
+the exact UUID, encoding, offset and entry words above. For bound converted
+items it replaces that native background production with an item invalidation;
+other items forward to the native method. Restoring the final binding restores
+the method unless a foreign wrapper owns the entry. `make test-status-resize`
+checks this scope and lifetime in an own-process callback fixture. The read-only
+`inspect` command reports `resizeAdmitted` per logical item; all seven live
+Control Center items on the admitted build pass the guard.
+
 ### Own-process baseline fixture
 
 `make build/status-baseline-probe AUTO_INSTALL=0` builds the Objective-C
@@ -283,9 +296,10 @@ changed buffer. Byte comparison suppresses the identical rendering before
 surface allocation and publication. The two published IOSurfaces travel as
 Mach port descriptors; the receiver checks the kernel audit token against its
 own child PID, locks and compares the received pixels, and sets the IOSurface
-as a layer's contents in its visible window. Each message is acknowledged
-before the next candidate, so a sender cannot overwrite a frame being checked.
-Receipt, acknowledgement and child exit have bounded waits.
+as a layer's contents in its visible window. Published surfaces are immutable;
+the queued Mach descriptors retain them until receipt. The sender waits for a
+final acknowledgement after the receiver verifies both frames. Sends are
+nonblocking; receipt, acknowledgement and child exit have bounded waits.
 Cleanup destroys the receiver's own receive right and checks that the service
 becomes unknown within two seconds. It does not register a null service port.
 
@@ -302,6 +316,74 @@ static analysis. Destroying the receive right removes the service, verified by
 lookup result 1102 (`BOOTSTRAP_UNKNOWN_SERVICE`). The live probe passes and
 `make test AUTO_INSTALL=0` and installation succeed. Stage 2 is complete.
 
+### Owned-view rendering fixture
+
+`make build/menubar-icon-host-test AUTO_INSTALL=0` builds the existing renderer
+test with its windowless prerequisite check. Run
+`build/menubar-icon-host-test --windowless-only` from the checkout after checking
+the panel process. This mode creates no status item and does not toggle the
+panel. It instantiates the real Oxygen Wi-Fi view with no window, renders its
+layer into an IOSurface, checks nonempty pixels and byte stability for unchanged
+artwork, then checks that hover changes and restores those pixels. The view's
+window remains nil and AppKit's window list must remain unchanged.
+
+The fixture builds and passes live: unchanged artwork is byte-stable, hover
+changes and restores the pixels, and rendering creates no AppKit window.
+The reusable allocation, surface locks, byte comparison and Mach publication
+live in the C99 module `src/menubar/status-pixels.c`. The Cocoa layer-rendering
+adapter is Objective-C (`status-view.m`); the existing Objective-C++ fixture
+uses it to exercise the actual C++ Oxygen renderer. Both fixtures now link the
+shared C implementation; this refactoring builds and passes static analysis,
+the C-only test (`make test-status-pixels AUTO_INSTALL=0`), and the windowless
+Oxygen fixture. The C test checks allocation, byte comparison, BGRA contents,
+the Mach packet and queued-surface lifetime after the sender releases its own
+reference. The two-process receiver also passes with the shared C packet.
+Queue-full and invalid-destination checks verify that failed sends return all
+temporary Mach rights without increasing caller reference counts.
+
+### Owned-view publication
+
+In integrated mode, a view declaring both `mak4OwnTrayView` and
+`mak4WindowlessTrayView` is detached into a windowless hierarchy. The runtime
+creates no source NSPanel for it. Its native parent, constraints and class are
+retained for exact restoration. A scoped subclass observes `setNeedsDisplay:`;
+bursts coalesce into one layout pass and only dirty views render. The production
+Oxygen renderer declares this capability; other views retain their current path.
+
+Geometry metadata identifies the item by its existing native window number.
+Publication starts after the host returns that identity in a slot layout, so
+the receiver can reject frames for unknown or retired items. The host returns
+every raster item it knows, with an empty frame and `visible` false when no
+panel shows its slot (hidden fullscreen panel, another Space), so a hidden
+panel does not leave the item unpublished. Changed surfaces
+travel through `org.mak4.panel.status-pixels`; the C receiver verifies the kernel
+audit token's effective UID and derives the owner PID from it. Pixel delivery
+updates only that item's layer contents. It does not trigger a panel layout or
+backdrop redraw. Unchanged renderings publish nothing. Queue-full sends request
+a pushed retry after the host drains its queue; no idle timer polls either side.
+An owner containing only converted views needs no native Space-topology query
+for pixel updates: its layers already move with the panel.
+The host watches each status owner's kernel process-exit event, including
+background agents without Workspace application notifications. Exit drops its
+geometry, item metadata, surface cache and watch source without polling. Watch
+tokens prevent a canceled callback from retiring a newer registration.
+
+`make test-status-drawing AUTO_INSTALL=0` exercises the owner runtime with an
+isolated receiver, including a first frame from a hidden-slot acknowledgement,
+changed and unchanged pixels, absence of a source window/context, and native
+restoration. The panel receiver model test checks
+layer contents, cache retirement and rejection of late frames. C tests and the
+receiver model and owner-runtime fixture pass. The exact-build native resize
+replacement and process-exit checks also pass in their own fixtures.
+
+Installed, with the panel on: all six Control Center Oxygen items are raster,
+pixel-bound and resize-bound; each panel window holds six raster layers; no mak4
+source panel exists for them. Over 20 idle seconds the owner rendered and
+published nothing; WindowServer used 3.0 %, Control Center 1.0 % and the panel
+0.0 %. Their zero-size NSStatusBarWindows remain: AppKit status registration
+is retired in stage 7. Input forwarding belongs to stage 4. Stage 3 is
+complete.
+
 ## STAGES
 
 Each stage builds, passes `make test AUTO_INSTALL=0`, is installed and checked
@@ -316,7 +398,7 @@ keeps the current path; no stage adds a hidden or duplicate component.
 2. Complete: transport probe: two own processes hand an IOSurface over, the receiver shows
    it as layer contents, an unchanged rendering sends nothing; a sandboxed
    sender's reachability is recorded.
-3. Panel drawing for mak4's owned Oxygen views (status.mm owned views): the owner
+3. Complete: panel drawing for mak4's owned Oxygen views (status.mm owned views): the owner
    renders on change and publishes; the panel draws the item. The owner's source
    window for those items is no longer created.
 4. Input for converted items: press, release, hover and scroll with timestamps;
