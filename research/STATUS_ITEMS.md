@@ -347,7 +347,9 @@ temporary Mach rights without increasing caller reference counts.
 In integrated mode, a view declaring both `mak4OwnTrayView` and
 `mak4WindowlessTrayView` is detached into a windowless hierarchy. The runtime
 creates no source NSPanel for it. Its native parent and constraints are retained
-for exact restoration. Converted views keep their own classes: KVO's
+for exact restoration. The AppKit answers below are in status-views.m; the status
+runtime only tells it which converted item holds a view. Converted views keep
+their own classes: KVO's
 `NSKVONotifying_` setters key on the object's exact class, and changing it
 stopped an observed view (Caffeine) from repainting. While panel mode is on,
 NSView's `setNeedsDisplay:` and `setNeedsDisplayInRect:` mark the item when a
@@ -413,10 +415,10 @@ popUpStatusItemMenu: presents from the slot while the slot is shown, as for a
 source window (status.mm present); `make test-status-drawing` checks a forwarded
 press presenting a converted item's menu.
 
-Modules are placed as libplasma places an applet popup (popup-anchor.hpp `place`,
+Modules are placed as libplasma places an applet popup (popup-place.c `popup_place`,
 from TransientPlacementHelper::popupRect, 6.8.2): content centred on the slot,
 its panel-side edge on the host's popup edge (kdePanel::popupEdge, shared through
-`edgeTop` with the Global Menu and task menus), slid inside the screen less the
+`popup_edge_top` with the Global Menu and task menus), slid inside the screen less the
 system tray's margin, `largeSpacing` while the panel prefers floating applets
 (sent as `popupSpacing` with each placement). The module window's transparent
 margins are measured from its content views after laying them out, so a module
