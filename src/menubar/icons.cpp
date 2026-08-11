@@ -44,6 +44,7 @@ struct Item {
   id nativeView=nil;
   double nativePadding=0;
   std::string icon, label;    // what it shows now
+  bool panelDrawn = false;    // the panel draws it from state; this view only takes presses
 };
 Item items[KindCount];
 std::string assets;
@@ -370,6 +371,18 @@ void drawRect(id self, SEL, CGRect) {
   else drawGroup(ctx, size.width, size.height, iconImage(item==&items[ControlCenter] && expanderExpanded?"arrow-up":item->icon, true,item->hovered), item->label);
 }
 
+// The applet the panel draws from system state instead of this view (tray-applets.c).
+id trayApplet(id self,SEL){
+  auto item=itemOf(self);
+  return item==&items[Battery]?(id)CFSTR("battery"):nil;
+}
+void track(Kind k, bool start);
+void panelDraws(id self,SEL,BOOL drawn){
+  auto item=itemOf(self);if(!item || item->panelDrawn==bool(drawn))return;
+  item->panelDrawn=drawn;
+  if(drawn){track(Kind(item-items),false);return;}
+  item->icon.clear();track(Kind(item-items),true);msg<void>(self,"setNeedsDisplay:",true);
+}
 void makeClasses() {
   if (overlayClass) return;
   char name[64];
@@ -391,6 +404,8 @@ void makeClasses() {
   class_replaceMethod(overlayClass,sel_registerName("mouseUp:"),(IMP)pressMouse,"v@:@");
   class_addMethod(overlayClass,sel_registerName("acceptsFirstMouse:"),(IMP)acceptsFirstMouse,"B@:@");
   class_addMethod(overlayClass,sel_registerName("mak4OwnTrayView"),(IMP)ownTrayView,"B16@0:8");
+  class_addMethod(overlayClass,sel_registerName("mak4TrayApplet"),(IMP)trayApplet,"@16@0:8");
+  class_addMethod(overlayClass,sel_registerName("mak4PanelDraws:"),(IMP)panelDraws,"v20@0:8B16");
   class_addMethod(overlayClass,sel_registerName("accessibilityPerformPress"),(IMP)accessibilityPress,"B@:");
   class_addMethod(overlayClass,sel_registerName("accessibilityRole"),(IMP)accessibilityRole,"@@:");
   class_addMethod(overlayClass,sel_registerName("isAccessibilityElement"),(IMP)ownTrayView,"B16@0:8");

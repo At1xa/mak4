@@ -5,6 +5,7 @@
  * premultiplied components and keeps alpha.
  */
 #include <CoreGraphics/CoreGraphics.h>
+#include <CoreText/CoreText.h>
 #include <ImageIO/ImageIO.h>
 #include <limits.h>
 #include <math.h>
@@ -100,6 +101,76 @@ brighten(CGImageRef source)
 	CGContextDrawImage(context, CGRectMake(0, 0, width, height), source);
 	tray_art_highlight(CGBitmapContextGetData(context), width * height,
 	    0.7);
+	image = CGBitmapContextCreateImage(context);
+	CGContextRelease(context);
+	return image;
+}
+
+/*
+ * As the Oxygen system icons were drawn in Control Center: system font at
+ * 13 pt, 3 pt between label and icon.
+ */
+CGImageRef
+tray_art_create_cell(double width, double height, double scale,
+    CGImageRef icon, const char *label, CGColorRef color)
+{
+	const double side = 22, gap = 3;
+	const void *keys[2], *values[2];
+	CGColorSpaceRef space;
+	CGContextRef context;
+	CGImageRef image;
+	CTFontRef font;
+	CFDictionaryRef attributes;
+	CFStringRef string;
+	CFAttributedStringRef text;
+	CTLineRef line = NULL;
+	CGFloat ascent, descent;
+	double textwidth = 0, total, x;
+
+	space = CGColorSpaceCreateDeviceRGB();
+	context = CGBitmapContextCreate(NULL, (size_t)ceil(width * scale),
+	    (size_t)ceil(height * scale), 8, 0, space,
+	    kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Little);
+	CGColorSpaceRelease(space);
+	if (!context)
+		return NULL;
+	CGContextScaleCTM(context, scale, scale);
+	if (label && *label && color) {
+		font = CTFontCreateUIFontForLanguage(kCTFontUIFontSystem, 13,
+		    NULL);
+		keys[0] = kCTFontAttributeName;
+		keys[1] = kCTForegroundColorAttributeName;
+		values[0] = font;
+		values[1] = color;
+		attributes = CFDictionaryCreate(NULL, keys, values, 2,
+		    &kCFTypeDictionaryKeyCallBacks,
+		    &kCFTypeDictionaryValueCallBacks);
+		string = CFStringCreateWithCString(NULL, label,
+		    kCFStringEncodingUTF8);
+		text = CFAttributedStringCreate(NULL, string, attributes);
+		line = CTLineCreateWithAttributedString(text);
+		textwidth = CTLineGetTypographicBounds(line, NULL, NULL, NULL);
+		CFRelease(text);
+		CFRelease(string);
+		CFRelease(attributes);
+		CFRelease(font);
+	}
+	total = (icon ? side : 0) + (line ? textwidth + (icon ? gap : 0) : 0);
+	x = round((width - total) / 2);
+	if (line) {
+		CTLineGetTypographicBounds(line, &ascent, &descent, NULL);
+		CGContextSetTextPosition(context, x,
+		    round((height - ascent + descent) / 2));
+		CTLineDraw(line, context);
+		CFRelease(line);
+		x += textwidth + gap;
+	}
+	if (icon) {
+		CGContextSetInterpolationQuality(context,
+		    kCGInterpolationHigh);
+		CGContextDrawImage(context, CGRectMake(x,
+		    round((height - side) / 2), side, side), icon);
+	}
 	image = CGBitmapContextCreateImage(context);
 	CGContextRelease(context);
 	return image;
