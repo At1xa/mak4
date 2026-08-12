@@ -10,10 +10,12 @@
 #include "tray-applets.h"
 #include "tray-art.h"
 #include "tray-battery.h"
+#include "tray-playing.h"
 #include "tray-sound.h"
 
 enum {
 	BATTERY,
+	PLAYING,
 	SOUND
 };
 
@@ -27,10 +29,12 @@ static Applet *find(const char *name);
 static void set(Applet *a, const char *icon, const char *label);
 static void batterychanged(const char *icon, const char *label,
     void *context);
+static void playingchanged(const char *icon, void *context);
 static void soundchanged(const char *icon, void *context);
 
 static Applet applets[] = {
 	[BATTERY] = { "battery", "", "" },
+	[PLAYING] = { "nowplaying", "", "" },
 	[SOUND] = { "sound", "", "" }
 };
 static void (*notify)(void *);
@@ -63,6 +67,13 @@ batterychanged(const char *icon, const char *label, void *context)
 {
 	(void)context;
 	set(&applets[BATTERY], icon, label);
+}
+
+static void
+playingchanged(const char *icon, void *context)
+{
+	(void)context;
+	set(&applets[PLAYING], icon, "");
 }
 
 static void
@@ -99,6 +110,7 @@ tray_applets_watch(const char *artdir, void (*changed)(void *),
 	tray_battery_read(a->icon, sizeof(a->icon), a->label,
 	    sizeof(a->label));
 	tray_battery_start(batterychanged, NULL);
+	tray_playing_start(playingchanged, NULL);
 	tray_sound_start(soundchanged, NULL);
 }
 
@@ -106,6 +118,7 @@ void
 tray_applets_unwatch(void)
 {
 	tray_battery_stop();
+	tray_playing_stop();
 	tray_sound_stop();
 	notify = NULL;
 }

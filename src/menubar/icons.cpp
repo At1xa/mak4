@@ -5,10 +5,10 @@
 // the tray expander for Control Center). One library, loaded into two processes:
 //   ControlCenter        sound, wifi, bluetooth, battery, nowplaying, controlcenter
 //   TextInputMenuAgent   keyboard
-// The state each icon shows is tracked from the system's own events (sound and
-// battery by the panel's C modules, a private CoreWLAN client and ControlCenter's
-// own Wi-Fi delegate callbacks, IOBluetooth
-// power and MediaRemote playback notifications), never by watching Apple's icon.
+// The state each icon shows is tracked from the system's own events (sound,
+// battery and media playback by the panel's C modules; a private CoreWLAN client
+// and ControlCenter's own Wi-Fi delegate callbacks; IOBluetooth power
+// notifications), never by watching Apple's icon.
 // Owned views replace native icon renderers through NSStatusItem.view. The
 // original view is detached and retained only for off restoration.
 // In TextInputMenuAgent,
@@ -26,6 +26,7 @@
 #include <unordered_set>
 #include "status-activation.hpp"
 #include "../panel/tray-battery.h"
+#include "../panel/tray-playing.h"
 #include "../panel/tray-sound.h"
 
 namespace {
@@ -371,7 +372,8 @@ void drawRect(id self, SEL, CGRect) {
 // The applet the panel draws from system state instead of this view (tray-applets.c).
 id trayApplet(id self,SEL){
   auto item=itemOf(self);
-  return item==&items[Battery]?(id)CFSTR("battery"):item==&items[Sound]?(id)CFSTR("sound"):nil;
+  return item==&items[Battery]?(id)CFSTR("battery"):item==&items[Sound]?(id)CFSTR("sound"):
+    item==&items[NowPlaying]?(id)CFSTR("nowplaying"):nil;
 }
 void track(Kind k, bool start);
 void panelDraws(id self,SEL,BOOL drawn){
@@ -711,33 +713,10 @@ void trackBluetooth(bool start) {
   updateBluetooth();
 }
 
-// Now playing (shown while an app plays media): MediaRemote's playing state.
-// ControlCenter registers for these notifications itself; registering again is
-// harmless, and mak4 never unregisters, which would switch off ControlCenter's own.
-id playingObserver = nil;
-void updatePlaying() {
-  using Get = void (*)(dispatch_queue_t, void (^)(Boolean));
-  static auto get = (Get)dlsym(RTLD_DEFAULT, "MRMediaRemoteGetNowPlayingApplicationIsPlaying");
-  if (!get) return show(NowPlaying, "media-playback-playing");
-  get(dispatch_get_main_queue(), ^(Boolean playing) {
-    if (items[NowPlaying].on) show(NowPlaying, playing ? "media-playback-playing" : "media-playback-paused");
-  });
-}
-void trackPlaying(bool start) {
-  id center = msg(cls("NSNotificationCenter"), "defaultCenter");
-  if (playingObserver) { msg<void>(center, "removeObserver:", playingObserver); msg<void>(playingObserver, "release"); playingObserver = nil; }
-  if (!start) return;
-  void *framework = dlopen("/System/Library/PrivateFrameworks/MediaRemote.framework/MediaRemote", RTLD_NOW);
-  static bool registered = false;
-  if (auto reg = (void (*)(dispatch_queue_t))(framework ? dlsym(framework, "MRMediaRemoteRegisterForNowPlayingNotifications") : nullptr); reg && !registered) {
-    reg(dispatch_get_main_queue()); registered = true;
-  }
-  if (auto name = framework ? (id *)dlsym(framework, "kMRMediaRemoteNowPlayingApplicationIsPlayingDidChangeNotification") : nullptr) {
-    void (^changed)(id) = ^(id) { updatePlaying(); };
-    playingObserver = msg(msg(center, "addObserverForName:object:queue:usingBlock:", *name, nil, msg(cls("NSOperationQueue"), "mainQueue"), changed), "retain");
-  }
-  updatePlaying();
-}
+// Now playing (shown while an app plays media): MediaRemote's playing state from
+// the panel's C module (tray-playing.c).
+void playingChanged(const char *icon, void *) { if (items[NowPlaying].on) show(NowPlaying, icon); }
+void trackPlaying(bool start) { if (start) tray_playing_start(playingChanged, nullptr); else tray_playing_stop(); }
 
 void track(Kind k, bool start) {
   switch (k) {
