@@ -562,6 +562,14 @@ test-tray-playing: build/tray-playing-test
 	./build/tray-playing-test
 test: test-tray-playing
 
+build/tray-applets-test: tests/tray-applets.c src/panel/tray-applets.h src/panel/tray-art.h $(TRAY_APPLETS)
+	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra $< $(TRAY_APPLETS) -framework CoreFoundation -framework CoreGraphics $(TRAY_APPLET_LIBS) -o $@
+
+.PHONY: test-tray-applets
+test-tray-applets: build/tray-applets-test assets
+	./build/tray-applets-test assets/oxygen-tray
+test: test-tray-applets
+
 build/battery-icon.o: src/menubar/battery-icon.c src/menubar/battery-icon.h
 	@mkdir -p build
 	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -c $< -o $@

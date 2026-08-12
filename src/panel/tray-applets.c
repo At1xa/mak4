@@ -5,6 +5,7 @@
  */
 #include <CoreGraphics/CoreGraphics.h>
 #include <stddef.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "tray-applets.h"
@@ -25,7 +26,18 @@ typedef struct {
 	char label[16];
 } Applet;
 
+struct TrayCell {
+	char icon[48];
+	char label[32];
+	double width, height, scale;
+	int hovered, drawn;
+	CGColorRef color;
+};
+
 static Applet *find(const char *name);
+static int samecell(const TrayCell *c, const char *icon, const char *label,
+    double width, double height, double scale, int hovered,
+    CGColorRef color);
 static void set(Applet *a, const char *icon, const char *label);
 static void batterychanged(const char *icon, const char *label,
     void *context);
@@ -89,14 +101,6 @@ tray_applets_known(const char *applet)
 	return find(applet) != NULL;
 }
 
-const char *
-tray_applets_icon(const char *applet)
-{
-	Applet *a;
-
-	return (a = find(applet)) ? a->icon : "";
-}
-
 void
 tray_applets_watch(const char *artdir, void (*changed)(void *),
     void *context)
@@ -123,14 +127,72 @@ tray_applets_unwatch(void)
 	notify = NULL;
 }
 
+TrayCell *
+tray_cell_new(void)
+{
+	return calloc(1, sizeof(TrayCell));
+}
+
+void
+tray_cell_free(TrayCell *cell)
+{
+	if (!cell)
+		return;
+	if (cell->color)
+		CGColorRelease(cell->color);
+	free(cell);
+}
+
+static int
+samecell(const TrayCell *c, const char *icon, const char *label,
+    double width, double height, double scale, int hovered, CGColorRef color)
+{
+	if (!c->drawn || strcmp(c->icon, icon) || strcmp(c->label, label))
+		return 0;
+	if (c->width != width || c->height != height || c->scale != scale ||
+	    c->hovered != hovered)
+		return 0;
+	return c->color == color ||
+	    (c->color && color && CGColorEqualToColor(c->color, color));
+}
+
 CGImageRef
-tray_applets_create_image(const char *applet, double width, double height,
-    double scale, int hovered, CGColorRef color)
+tray_cell_draw(TrayCell *cell, const char *applet, const char *icon,
+    const char *label, double width, double height, double scale,
+    int hovered, CGColorRef color)
 {
 	Applet *a;
+	CGImageRef image;
 
-	if (!(a = find(applet)) || !*a->icon)
+	if (!icon) {
+		if (!(a = find(applet)))
+			return NULL;
+		icon = a->icon;
+		label = a->label;
+	}
+	if (!label)
+		label = "";
+	if (!*icon || samecell(cell, icon, label, width, height, scale,
+	    hovered, color))
 		return NULL;
-	return tray_art_create_cell(width, height, scale,
-	    tray_art(a->icon, scale > 1, hovered), a->label, color);
+	if (!(image = tray_art_create_cell(width, height, scale,
+	    tray_art(icon, scale > 1, hovered), label, color)))
+		return NULL;
+	strlcpy(cell->icon, icon, sizeof(cell->icon));
+	strlcpy(cell->label, label, sizeof(cell->label));
+	cell->width = width;
+	cell->height = height;
+	cell->scale = scale;
+	cell->hovered = hovered;
+	if (cell->color)
+		CGColorRelease(cell->color);
+	cell->color = color ? CGColorRetain(color) : NULL;
+	cell->drawn = 1;
+	return image;
+}
+
+const char *
+tray_cell_icon(const TrayCell *cell)
+{
+	return cell->icon;
 }
