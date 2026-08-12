@@ -416,6 +416,8 @@ NSString *viewString(NSView *root,const char *name){
 void setPanelDrawn(MAK4_STATUS_ENTRY *entry,BOOL drawn){
     if(entry->panelDrawn==drawn)return;
     entry->panelDrawn=drawn;
+    // The last published frame is kept only to compare the next one against.
+    if(drawn && entry->pixels){CFRelease(entry->pixels);entry->pixels=nullptr;}
     SEL selector=sel_registerName("mak4PanelDraws:");
     if([entry->root respondsToSelector:selector])((void(*)(id,SEL,BOOL))objc_msgSend)(entry->root,selector,drawn);
     if(!drawn){entry->dirty=YES;scheduleLayout();}

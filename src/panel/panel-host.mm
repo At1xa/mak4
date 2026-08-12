@@ -749,6 +749,7 @@ static NSString *drawnApplet(NSDictionary *item){
    remote.appletIcon=applet && [item[@"icon"] isKindOfClass:NSString.class]?item[@"icon"]:nil;
    remote.appletLabel=remote.appletIcon && [item[@"label"] isKindOfClass:NSString.class]?item[@"label"]:nil;
    remote.pixels=remote.raster && !applet?_trayPixels[@(pid)][item[@"window"]]:nil;
+   if(applet)[_trayPixels[@(pid)] removeObjectForKey:item[@"window"]];
    remote.frame=NSMakeRect(right+[item[@"x"] doubleValue],bottom+[item[@"y"] doubleValue],[item[@"width"] doubleValue],[item[@"height"] doubleValue]);
    if(applet){remote.appletColor=[self fallbackIn:window].foreground;[remote drawApplet];}
   }
@@ -956,10 +957,12 @@ static bool disposableOwner(pid_t pid){
   kern_return_t result=mak4_status_receive_pixels(_trayPixelPort,0,&pid,&identity,&surface);
   if(result==MACH_RCV_TIMED_OUT)break;
   if(result!=KERN_SUCCESS)continue;
-  bool known=false;
-  for(NSDictionary *item in _traySurfaces[@(pid)])if([item[@"raster"] boolValue] && [item[@"window"] unsignedLongLongValue]==identity){known=true;break;}
+  bool known=false,drawn=false;
+  for(NSDictionary *item in _traySurfaces[@(pid)])if([item[@"raster"] boolValue] && [item[@"window"] unsignedLongLongValue]==identity){known=true;drawn=drawnApplet(item)!=nil;break;}
   // Owner exit removes its surfaces, so its late frames are unknown here too.
   if(!known){++_trayPixelRejects;CFRelease(surface);continue;}
+  // A frame sent before the owner heard that the panel draws the item is neither kept nor shown.
+  if(drawn){CFRelease(surface);continue;}
   if(!_trayPixels[@(pid)])_trayPixels[@(pid)]=[NSMutableDictionary new];
   _trayPixels[@(pid)][@(identity)]=(__bridge id)surface;
   for(NSPanel *window in _windows)for(NSView *view in [self compositionIn:window].subviews)
