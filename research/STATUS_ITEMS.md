@@ -41,7 +41,8 @@ Working now, with the panel on:
 
 - Control Center's six Oxygen items, Caffeine's custom view and plain status
   buttons ([plain buttons](#plain-status-buttons)) are windowless, drawn as
-  layers of the panel window and retired from WindowServer's status bar. They take input, menus, popovers and module placement from their slot.
+  layers of the panel window and retired from WindowServer's status bar. They
+  take input, menus, popovers and module placement from their slot.
 - All six Control Center items are drawn by the panel: Battery, Sound and Now
   Playing from its own state; Wi-Fi, Bluetooth and the expander from the icon
   Control Center reports ([system icons](#system-icons-from-state)). Control
