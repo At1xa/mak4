@@ -407,10 +407,10 @@ const struct StatusViewCalls rasterCalls={rasterRoot,rasterMark};
 // A view naming a system applet (mak4TrayApplet) is drawn by the panel when the host says
 // so: from the panel's own state, or from the icon and label the view reports. The view is
 // told (icons.cpp), and the runtime renders nothing for it.
+// A plain button, whose class is AppKit's, names its applet as an associated object instead.
 NSString *viewString(NSView *root,const char *name){
     SEL selector=sel_registerName(name);
-    if(![root respondsToSelector:selector])return nil;
-    id value=((id(*)(id,SEL))objc_msgSend)(root,selector);
+    id value=[root respondsToSelector:selector]?((id(*)(id,SEL))objc_msgSend)(root,selector):objc_getAssociatedObject(root,selector);
     return [value isKindOfClass:NSString.class]?value:nil;
 }
 void setPanelDrawn(MAK4_STATUS_ENTRY *entry,BOOL drawn){
@@ -1408,10 +1408,10 @@ void panelLayout(std::vector<MAK4_STATUS_ENTRY *> &shown){
             if(entry->panelDrawn)entry->dirty=NO;
             NSMutableDictionary *surface=[@{@"window":@(entry->original.windowNumber),@"port":remoteSurface::ownPort(),@"raster":@YES,@"scale":@(scale),
                 @"x":@(x-panelRight),@"y":@(y-panelY),@"width":@(size.width),@"height":@(height)} mutableCopy];
-            if(NSString *applet=viewString(entry->root,"mak4TrayApplet")){
+            if(NSString *applet=viewString(entry->button?:entry->root,"mak4TrayApplet")){
                 surface[@"applet"]=applet;
-                if(NSString *icon=viewString(entry->root,"mak4TrayAppletIcon"))surface[@"icon"]=icon;
-                if(NSString *label=viewString(entry->root,"mak4TrayAppletLabel"))surface[@"label"]=label;
+                if(NSString *icon=viewString(entry->button?:entry->root,"mak4TrayAppletIcon"))surface[@"icon"]=icon;
+                if(NSString *label=viewString(entry->button?:entry->root,"mak4TrayAppletLabel"))surface[@"label"]=label;
             }
             [surfaces addObject:surface];
             continue;

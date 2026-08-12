@@ -419,6 +419,20 @@ int main(int argc,char **argv){@autoreleasepool{
             frame=plainFrame();
             require(IOSurfaceGetWidth(frame)==(size_t)ceil(wider*scale),"a wider plain button kept its old cell");
             CFRelease(frame);
+            // A button naming a panel applet (an associated object, as icons.cpp sets on the
+            // input menu's) publishes it, and once the host draws it nothing renders.
+            __block NSString *trayMessage=nil;
+            id trayObserver=[NSDistributedNotificationCenter.defaultCenter addObserverForName:remoteSurface::channel(@"org.mak4.panel.tray-surfaces") object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note){trayMessage=note.object;}];
+            objc_setAssociatedObject(button,sel_registerName("mak4TrayApplet"),@"keyboard",OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            [button setNeedsDisplay:YES];
+            pumpUntil(^{return (BOOL)[trayMessage containsString:@"\"applet\":\"keyboard\""];});
+            [NSDistributedNotificationCenter.defaultCenter removeObserver:trayObserver];
+            NSString *drawn=remoteSurface::encode(@[@{@"window":@(plainNative.windowNumber),@"frame":NSStringFromRect(NSMakeRect(900,800,wider,48)),@"visible":@YES,@"scale":@(scale),@"drawn":@YES}]);
+            call("remote-layout",drawn.UTF8String);settle();
+            unsigned panelRenders=counter(call,"pixelRenders");
+            plain.button.title=@"Plain";settle();
+            require(counter(call,"pixelRenders")==panelRenders && strstr(call("verify",""),"=panel"),"a panel-drawn plain button still renders");
+            objc_setAssociatedObject(button,sel_registerName("mak4TrayApplet"),nil,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
             call("restore","");
             require(wrapper.superview==wrapperParent && button.window==plainNative && object_getClass(button)==buttonClass,"plain button restoration differs");
             require(wrapper.appearance==nil && plainRegistered(),"restored plain button kept panel state");
