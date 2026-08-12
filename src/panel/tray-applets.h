@@ -8,6 +8,8 @@ extern "C" {
 #endif
 /* Nonzero for an applet the panel draws from system state. */
 int tray_applets_known(const char *applet);
+/* The icon it shows now; "" before its first state. */
+const char *tray_applets_icon(const char *applet);
 /* Watch every known applet's state; changed runs on the main queue. */
 void tray_applets_watch(const char *artdir, void (*changed)(void *),
     void *context);

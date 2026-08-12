@@ -5,8 +5,8 @@
 // the tray expander for Control Center). One library, loaded into two processes:
 //   ControlCenter        sound, wifi, bluetooth, battery, nowplaying, controlcenter
 //   TextInputMenuAgent   keyboard
-// The state each icon shows is tracked here from the system's own events (CoreAudio
-// listeners, power-source notifications, a private CoreWLAN client and ControlCenter's
+// The state each icon shows is tracked from the system's own events (sound and
+// battery by the panel's C modules, a private CoreWLAN client and ControlCenter's
 // own Wi-Fi delegate callbacks, IOBluetooth
 // power and MediaRemote playback notifications), never by watching Apple's icon.
 // Owned views replace native icon renderers through NSStatusItem.view. The
@@ -20,16 +20,13 @@
 #include "../panel/clock-renderer.hpp"
 #include "../panel/icon-highlight.hpp"
 #include <Carbon/Carbon.h>
-#include <CoreAudio/CoreAudio.h>
 #include <CoreText/CoreText.h>
-#include <IOKit/ps/IOPSKeys.h>
-#include <IOKit/ps/IOPowerSources.h>
 #include <atomic>
 #include <dispatch/dispatch.h>
-#include <notify.h>
 #include <unordered_set>
 #include "status-activation.hpp"
-#include "battery-icon.h"
+#include "../panel/tray-battery.h"
+#include "../panel/tray-sound.h"
 
 namespace {
 enum Kind { Sound, Wifi, Bluetooth, Battery, NowPlaying, ControlCenter, Keyboard, Clock, KindCount };
@@ -374,7 +371,7 @@ void drawRect(id self, SEL, CGRect) {
 // The applet the panel draws from system state instead of this view (tray-applets.c).
 id trayApplet(id self,SEL){
   auto item=itemOf(self);
-  return item==&items[Battery]?(id)CFSTR("battery"):nil;
+  return item==&items[Battery]?(id)CFSTR("battery"):item==&items[Sound]?(id)CFSTR("sound"):nil;
 }
 void track(Kind k, bool start);
 void panelDraws(id self,SEL,BOOL drawn){
@@ -459,133 +456,12 @@ bool attached(const Item &item) {
 void show(Kind k, const std::string &icon, const std::string &label = {});
 void track(Kind k, bool start);
 
-// Sound: the default output device's volume and mute (CoreAudio listeners). A
-// notification only names the property that changed; reading it is a blocking round
-// trip to coreaudiod, which is busy applying that very change. So the listeners and
-// reads run on a private serial queue (as ControlCenter's own Sound module does), read
-// only the property that changed, and reach the main thread only when the icon's level
-// changes. plasma-pa's thresholds: muted or 0, up to 25%, up to 75%, the rest.
-dispatch_queue_t soundQueue = nullptr;
-AudioObjectID outputDevice = kAudioObjectUnknown; // soundQueue state from here on
-AudioObjectPropertyAddress volumeAddress{};
-bool volumeKnown = false, muteKnown = false;
-Float32 volume = 1;
-UInt32 muted = 0;
-const char *soundShown = nullptr;
-const AudioObjectPropertyAddress defaultOutput{kAudioHardwarePropertyDefaultOutputDevice, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain};
-const AudioObjectPropertyAddress muteAddress{kAudioDevicePropertyMute, kAudioDevicePropertyScopeOutput, kAudioObjectPropertyElementMain};
-void readSound(bool readVolume, bool readMute) {
-  UInt32 size = sizeof volume;
-  if (readVolume && volumeKnown) AudioObjectGetPropertyData(outputDevice, &volumeAddress, 0, nullptr, &size, &volume);
-  size = sizeof muted;
-  if (readMute && muteKnown) AudioObjectGetPropertyData(outputDevice, &muteAddress, 0, nullptr, &size, &muted);
-  int percent = int(std::lround(volume * 100));
-  const char *icon = muted || percent == 0 ? "audio-volume-muted" : percent <= 25 ? "audio-volume-low"
-                     : percent <= 75 ? "audio-volume-medium" : "audio-volume-high";
-  if (icon == soundShown) return;
-  soundShown = icon;
-  dispatch_async(dispatch_get_main_queue(), ^{ if (items[Sound].on) show(Sound, icon); });
-}
-AudioObjectPropertyListenerBlock soundChanged() {
-  static AudioObjectPropertyListenerBlock block = ^(UInt32 count, const AudioObjectPropertyAddress *changed) {
-    bool mute = false, other = false;
-    for (UInt32 i = 0; i < count; i++) (changed[i].mSelector == kAudioDevicePropertyMute ? mute : other) = true;
-    readSound(other, mute);
-  };
-  return block;
-}
-void bindOutput(bool bind) {
-  if (outputDevice != kAudioObjectUnknown) {
-    if (volumeKnown) AudioObjectRemovePropertyListenerBlock(outputDevice, &volumeAddress, soundQueue, soundChanged());
-    if (muteKnown) AudioObjectRemovePropertyListenerBlock(outputDevice, &muteAddress, soundQueue, soundChanged());
-    outputDevice = kAudioObjectUnknown; volumeKnown = muteKnown = false;
-  }
-  volume = 1; muted = 0; soundShown = nullptr;
-  if (!bind) return;
-  UInt32 size = sizeof outputDevice;
-  if (AudioObjectGetPropertyData(kAudioObjectSystemObject, &defaultOutput, 0, nullptr, &size, &outputDevice) || !outputDevice) {
-    outputDevice = kAudioObjectUnknown; return;
-  }
-  // The device's own main volume (one read) when it has one; the virtual main volume
-  // ('vmvc', which CoreAudio emulates from the channels, ~5x the cost) otherwise.
-  for (auto address : {AudioObjectPropertyAddress{kAudioDevicePropertyVolumeScalar, kAudioDevicePropertyScopeOutput, kAudioObjectPropertyElementMain},
-                       AudioObjectPropertyAddress{'vmvc', kAudioDevicePropertyScopeOutput, kAudioObjectPropertyElementMain},
-                       AudioObjectPropertyAddress{kAudioDevicePropertyVolumeScalar, kAudioDevicePropertyScopeOutput, 1}})
-    if (AudioObjectHasProperty(outputDevice, &address)) { volumeAddress = address; volumeKnown = true; break; }
-  muteKnown = AudioObjectHasProperty(outputDevice, &muteAddress);
-  if (volumeKnown) AudioObjectAddPropertyListenerBlock(outputDevice, &volumeAddress, soundQueue, soundChanged());
-  if (muteKnown) AudioObjectAddPropertyListenerBlock(outputDevice, &muteAddress, soundQueue, soundChanged());
-}
-AudioObjectPropertyListenerBlock outputChanged() {
-  static AudioObjectPropertyListenerBlock block = ^(UInt32, const AudioObjectPropertyAddress *) { bindOutput(true); readSound(true, true); };
-  return block;
-}
-void trackSound(bool start) {
-  if (!soundQueue) soundQueue = dispatch_queue_create("org.mak4.menubar-icons.sound", DISPATCH_QUEUE_SERIAL);
-  dispatch_sync(soundQueue, ^{
-    if (start) {
-      AudioObjectAddPropertyListenerBlock(kAudioObjectSystemObject, &defaultOutput, soundQueue, outputChanged());
-      bindOutput(true); readSound(true, true);
-    } else {
-      AudioObjectRemovePropertyListenerBlock(kAudioObjectSystemObject, &defaultOutput, soundQueue, outputChanged());
-      bindOutput(false);
-    }
-  });
-}
-
-// Battery: notify(3) posts only when the percentage, the power source or the
-// battery set changes; one change often posts several, read once together. The
-// icon names are Plasma's (battery-icon.c).
-std::vector<int> batteryTokens;
-bool batteryQueued = false; // main thread only
-bool batteryPercentShown() {
-  CFPreferencesAppSynchronize(CFSTR("com.apple.controlcenter"));
-  auto value = CFPreferencesCopyValue(CFSTR("BatteryShowPercentage"), CFSTR("com.apple.controlcenter"),
-                                      kCFPreferencesCurrentUser, kCFPreferencesCurrentHost);
-  bool shown = value && CFGetTypeID(value) == CFBooleanGetTypeID() && CFBooleanGetValue((CFBooleanRef)value);
-  if (value && CFGetTypeID(value) == CFNumberGetTypeID()) { int n = 0; CFNumberGetValue((CFNumberRef)value, kCFNumberIntType, &n); shown = n; }
-  if (value) CFRelease(value);
-  return shown;
-}
-void updateBattery() {
-  std::string icon = "battery-missing", label;
-  auto info = IOPSCopyPowerSourcesInfo();
-  auto list = info ? IOPSCopyPowerSourcesList(info) : nullptr;
-  for (CFIndex i = 0, n = list ? CFArrayGetCount(list) : 0; i < n; i++) {
-    auto source = IOPSGetPowerSourceDescription(info, CFArrayGetValueAtIndex(list, i));
-    if (!source || !CFEqual(CFDictionaryGetValue(source, CFSTR(kIOPSTypeKey)) ?: CFSTR(""), CFSTR(kIOPSInternalBatteryType))) continue;
-    int current = 0, max = 100;
-    if (auto v = (CFNumberRef)CFDictionaryGetValue(source, CFSTR(kIOPSCurrentCapacityKey))) CFNumberGetValue(v, kCFNumberIntType, &current);
-    if (auto v = (CFNumberRef)CFDictionaryGetValue(source, CFSTR(kIOPSMaxCapacityKey))) CFNumberGetValue(v, kCFNumberIntType, &max);
-    auto state = (CFStringRef)CFDictionaryGetValue(source, CFSTR(kIOPSPowerSourceStateKey));
-    bool plugged = state && CFEqual(state, CFSTR(kIOPSACPowerValue));
-    int percent = max > 0 ? int(std::lround(current * 100.0 / max)) : 0;
-    char name[32];
-    battery_icon(1, percent, plugged, name, sizeof name);
-    icon = name;
-    if (batteryPercentShown()) label = std::to_string(percent) + "%";
-    break;
-  }
-  if (list) CFRelease(list);
-  if (info) CFRelease(info);
-  show(Battery, icon, label);
-}
-void trackBattery(bool start) {
-  for (int token : batteryTokens) notify_cancel(token);
-  batteryTokens.clear();
-  if (!start) return;
-  // powerd's percentage key (IOKit's private kIOPSNotifyPercentChange), then the public ones.
-  for (auto name : {"com.apple.system.powersources.percent", kIOPSNotifyPowerSource, kIOPSNotifyAttach}) {
-    int token;
-    if (notify_register_dispatch(name, &token, dispatch_get_main_queue(), ^(int) {
-          if (batteryQueued) return;
-          batteryQueued = true;
-          dispatch_async(dispatch_get_main_queue(), ^{ batteryQueued = false; if (!batteryTokens.empty()) updateBattery(); });
-        }) == NOTIFY_STATUS_OK)
-      batteryTokens.push_back(token);
-  }
-  updateBattery();
-}
+// Sound and battery state come from the panel's C modules (tray-sound.c,
+// tray-battery.c), which report on the main queue only when the icon changes.
+void soundChanged(const char *icon, void *) { if (items[Sound].on) show(Sound, icon); }
+void trackSound(bool start) { if (start) tray_sound_start(soundChanged, nullptr); else tray_sound_stop(); }
+void batteryChanged(const char *icon, const char *label, void *) { show(Battery, icon, label); }
+void trackBattery(bool start) { if (start) tray_battery_start(batteryChanged, nullptr); else tray_battery_stop(); }
 
 // Wi-Fi: mak4's own CoreWLAN client (ControlCenter's shared one keeps its delegate).
 // plasma-nm's quarters (wifi::level); -disconnected when not joined, -off when the

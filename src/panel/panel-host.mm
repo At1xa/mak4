@@ -338,6 +338,7 @@ static NSString *const menuNotification=@"org.mak4.panel.menu";
     NSRect frame=[window convertRectToScreen:[child convertRect:child.bounds toView:nil]];
     CGFloat top=NSMaxY(NSScreen.screens.firstObject.frame);
     [trays appendFormat:@" %@={%g,%g %gx%g}",child.identifier,NSMinX(frame),top-NSMaxY(frame),NSWidth(frame),NSHeight(frame)];
+    if(NSString *applet=((MAK4RemoteSurfaceView *)child).applet)[trays appendFormat:@"=%s",tray_applets_icon(applet.UTF8String)];
    }else if([child.identifier isEqual:@"remote-menu"])++menuLayers;
   }
   // Top-left origin, like the tray rects.
