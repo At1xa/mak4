@@ -42,12 +42,11 @@ Working now, with the panel on:
 - Control Center's six Oxygen items and Caffeine's custom view are windowless,
   drawn as layers of the panel window and retired from WindowServer's status
   bar. They take input, menus, popovers and module placement from their slot.
-- Battery, Sound and Now Playing are drawn by the panel from its own state, and
-  Wi-Fi and Bluetooth from the icon Control Center reports
-  ([system icons](#system-icons-from-state)). Control Center renders and
-  publishes no pixels for them.
-- The expander is still rendered by Control Center and published as pixels.
-  The keyboard layout and the clock are not converted.
+- All six Control Center items are drawn by the panel: Battery, Sound and Now
+  Playing from its own state; Wi-Fi, Bluetooth and the expander from the icon
+  Control Center reports ([system icons](#system-icons-from-state)). Control
+  Center renders one frame per item at conversion and none after.
+- The keyboard layout and the clock are not converted.
 
 Still native: every converted item's NSStatusBarWindow (zero size, composited
 nowhere), SwiftUI status views, accessibility, ordering and drag removal, and
@@ -58,7 +57,7 @@ Status-item code by language:
 | Language | Files |
 |---|---|
 | C | status-pixels.c (surfaces, Mach transport), popup-place.c (popup placement), tray-applets.c, tray-art.c, tray-battery.c, tray-playing.c, tray-sound.c, battery-icon.c (system icons) |
-| Objective-C | status-view.m, status-views.m (AppKit answers for windowless views), status-registration.m (registration retirement) |
+| Objective-C | status-view.m, status-views.m (AppKit answers for windowless views), status-registration.m (registration retirement), tray-expander.m (expander animation) |
 | Objective-C++ | status.mm (owner runtime), panel-host.mm and remote-view.hpp (panel side) |
 | C++ | icons.cpp (Oxygen views; Wi-Fi, Bluetooth, expander, keyboard and clock state), tray-geometry.hpp, remote-surface.hpp |
 
@@ -425,9 +424,10 @@ layer contents, cache retirement and rejection of late frames. C tests and the
 receiver model and owner-runtime fixture pass. The process-exit check also
 passes in its own fixture.
 
-Installed, with the panel on: all six Control Center Oxygen items are raster,
-pixel-bound; each panel window holds six raster layers; no mak4
-source panel exists for them. Over 20 idle seconds the owner rendered and
+Installed, with the panel on: all six Control Center Oxygen items are raster and
+pixel-bound, and no mak4 source panel exists for them. The panel now draws
+their slots itself ([system icons](#system-icons-from-state)); Caffeine's is
+the raster layer left in each panel window. Over 20 idle seconds the owner rendered and
 published nothing; WindowServer used 3.0 %, Control Center 1.0 % and the panel
 0.0 %. Their zero-size NSStatusBarWindows remain: AppKit status registration
 is retired in stage 7. Stage 3 is complete.
@@ -565,9 +565,10 @@ Two sources of state:
 
 - Panel-tracked: battery, sound and nowplaying. The view stops tracking while
   the panel draws it; the host's C modules follow the system.
-- Owner-tracked: wifi and bluetooth. Their state needs Control Center's privacy
-  entitlements (CoreWLAN, IOBluetooth), so the view keeps tracking it and
-  reports only icon and label. A changed icon marks the item; its next layout
+- Owner-tracked: wifi, bluetooth and controlcenter. Wi-Fi and Bluetooth state
+  needs Control Center's privacy entitlements (CoreWLAN, IOBluetooth); the
+  expander's is whether Control Center's module is open. The view keeps
+  tracking it and reports only icon and label. A changed icon marks the item; its next layout
   publishes the metadata, which the runtime sends only when it differs.
 
 The panel side is C:
@@ -594,17 +595,24 @@ The panel side is C:
   in flight; a burst costs one more read. The registration is never undone,
   since in Control Center that would switch off its own.
 
+- tray-expander.m (Objective-C, for Core Animation): ExpanderArrow.qml's two
+  arrows, which turn half a turn and cross-fade linearly over 100 ms when the
+  reported icon flips between arrow-down and arrow-up, at a constant rate from
+  wherever a reversal stands. The animation runs in the panel window, so
+  neither process draws its frames.
+
 icons.cpp uses tray-battery.c, tray-sound.c and tray-playing.c for the same
 items when it draws them itself (menu-bar extras without the panel).
 
-`make test-tray-battery`, `test-tray-sound`, `test-tray-playing` and
-`test-tray-applets` check artwork, thresholds, one report per change, stopping,
-and that a cell draws only on a change. In the host status each applet slot
+`make test-tray-battery`, `test-tray-sound`, `test-tray-playing`,
+`test-tray-applets` and `test-tray-expander` check artwork, thresholds, one
+report per change, stopping, that a cell draws only on a change, and the
+expander's turn. In the host status each applet slot
 ends in the icon it shows (`tray/PID/WINDOW={...}=audio-volume-low`); the
 owner's `rasterItems` mark panel-drawn items `=panel`.
 
-Live: every panel window draws Wi-Fi, Battery, Bluetooth, Sound and Now
-Playing; Control Center renders only the expander. Volume and mute changes
+Live: every panel window draws all six Control Center items; Control Center
+renders none after the first frame. Volume and mute changes
 reach the slot icon (medium at 50 %, muted, low at 12 %).
 
 ## STAGES
@@ -640,8 +648,8 @@ keeps the current path; no stage adds a hidden or duplicate component.
 9. Global Menu model windows replaced by the same slot answer; accessibility of
    the panel-drawn titles.
 10. In progress: system icons from state in the panel, in C (icons.cpp logic
-    moved to the host). Battery, Sound, Now Playing, Wi-Fi and Bluetooth are
-    drawn by the panel; the expander, the keyboard layout and the clock remain.
+    moved to the host). Control Center's six items are drawn by the panel; the
+    keyboard layout and the clock remain.
 11. Removal of the interim paths: owner source windows (status.mm hostedInput,
     entry->host), DesktopCopies (space-windows.hpp), layer-context publication
     (remoteSurface::context) and MAK4RemoteSurfaceView slot geometry for the tray.
