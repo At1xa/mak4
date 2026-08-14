@@ -60,8 +60,8 @@ Status-item code by language:
 
 | Language | Files |
 |---|---|
-| C | status-pixels.c (surfaces, Mach transport, Icon.active), popup-place.c (popup placement), tray-applets.c, tray-art.c, tray-battery.c, tray-keyboard.c, tray-playing.c, tray-sound.c, battery-icon.c (system icons) |
-| Objective-C | status-view.m (rendering), status-views.m (AppKit answers for windowless views), status-registration.m (registration retirement), status-lifecycle.m (new item creation and restoration), tray-expander.m (expander animation) |
+| C | status-pixels.c (surfaces, Mach transport, Icon.active), status-contract.c (native admission), popup-place.c (popup placement), tray-applets.c, tray-art.c, tray-battery.c, tray-keyboard.c, tray-playing.c, tray-sound.c, battery-icon.c (system icons) |
+| Objective-C | status-view.m (rendering), status-views.m (AppKit answers for windowless views), status-registration.m (registration retirement), status-lifecycle.m (new item creation and restoration), icon-owner.m (weak item lookup), tray-expander.m (expander animation) |
 | Objective-C++ | status.mm (owner runtime), panel-host.mm and remote-view.hpp (panel side) |
 | C++ | icons.cpp (Oxygen views; Wi-Fi, Bluetooth and expander state), tray-geometry.hpp, remote-surface.hpp |
 
@@ -593,7 +593,9 @@ creation, replicants, menus, drag, autosave) from the slot; owner discovery
 also reads layer-25 windows after WindowServer's 0x335 notification. Migrating
 those existing items and initial owner discovery remain for stage 7.
 
-Items created after the integrated runtime starts use `status-lifecycle.m`.
+Main-thread base `NSStatusItem` instances created after the runtime starts use
+`status-lifecycle.m`. Subclass constructors retain their current path until
+their window-dependent initialization is covered by a fixture.
 On the admitted AppKit build it suppresses `NSStatusBarWindow` allocation only
 inside the status-item constructor and replaces wake, replication and metrics
 for those items. AppKit still owns the item, native button, menu, target/action
@@ -601,7 +603,11 @@ and visibility preference. The item has neither `_fWindow` nor `_cgsItem`.
 Its identity is a monotonic 64-bit value outside the native window-ID range;
 the host's slot and pixel protocol treat it as opaque data. Creation, content,
 length, visibility and removal notify the panel directly, without a native
-registration event. Older items retain their current path.
+registration event. Older items retain their current path. Icon ownership is a
+weak item reference in `icon-owner.m`, independent of the native window. Its
+admitted `_statusItems` inventory finds logical owners, including windowless
+items, and observes local item changes alongside the remaining native-window
+path. `status-contract.c` owns shared build and ivar admission checks.
 
 Restoration allocates the required native windows before moving any view. A
 failed allocation retains the windowless models and hooks for a later retry;
@@ -616,6 +622,9 @@ button identity, content/length/visibility, removal, failed restoration and
 wrapper rehooking. `make test-status-created` loads the runtime before creating
 an item and checks pixel publication, panel input, absence of a source window
 and restoration of the same native button.
+`make test-icon-owner` checks native inventory admission, windowless lookup,
+weak owner lifetime and observer retirement. Icon shutdown restores the clock's
+original requested length before clearing its weak owner reference.
 
 ### System icons from state
 

@@ -1,16 +1,13 @@
 #import <AppKit/AppKit.h>
-#include <dlfcn.h>
-#include <float.h>
-#include <mach-o/loader.h>
 #include <math.h>
 #include <objc/message.h>
 #include <objc/runtime.h>
-#include <ptrauth.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "status-lifecycle.h"
+#include "status-contract.h"
 
 @interface NSWindow (Mak4StatusLifecycle)
 - (instancetype)initForStatusItem:(NSStatusItem *)item;
@@ -48,7 +45,8 @@ static Ivar windowfield, viewfield, cgsfield;
 static NSHashTable *items;
 static NSMapTable *cells;
 static void (*changed)(void);
-static int active, constructing, sizing, customviews;
+static int active, sizing, customviews;
+static __thread int constructing;
 static int restoreitems(NSArray *restore);
 static id allocate(id self, SEL selector, NSZone *zone)
     __attribute__((ns_returns_retained));
@@ -88,57 +86,13 @@ state(id item)
 static int
 admitted(void)
 {
-	const uint8_t uuid[16] = {0x61, 0xf7, 0x10, 0xbe, 0x91, 0x32,
-	                          0x3c, 0xc2, 0x88, 0x3d, 0x06, 0x63,
-	                          0x65, 0xfb, 0xa1, 0xad};
-	const uint32_t words[] = {0xf9401000, 0xd65f03c0};
-	const struct mach_header_64 *header;
-	const struct load_command *command;
-	const char *end;
-	const void *code;
-	Method method;
-	Dl_info image;
-	uint32_t i;
-	int match = 0;
-
-	method = class_getInstanceMethod(NSStatusItem.class,
-	                                 sel_registerName("_window"));
-	if (!method || strcmp(method_getTypeEncoding(method), "@16@0:8"))
+	if (!mak4_status_contract())
 		return 0;
-	code = ptrauth_strip((void *)method_getImplementation(method),
-	                     ptrauth_key_function_pointer);
-	if (!dladdr(code, &image) || memcmp(code, words, sizeof(words)))
-		return 0;
-	header = image.dli_fbase;
-	if (!header || header->magic != MH_MAGIC_64)
-		return 0;
-	command = (const struct load_command *)(header + 1);
-	end = (const char *)command + header->sizeofcmds;
-	for (i = 0; i < header->ncmds; ++i) {
-		if ((const char *)(command + 1) > end ||
-		    command->cmdsize < sizeof(*command) ||
-		    command->cmdsize > (size_t)(end - (const char *)command))
-			return 0;
-		if (command->cmd == LC_UUID &&
-		    command->cmdsize >= sizeof(struct uuid_command))
-			match = !memcmp(
-			    ((const struct uuid_command *)command)->uuid, uuid,
-			    sizeof(uuid));
-		command = (const struct load_command *)((const char *)command +
-		                                        command->cmdsize);
-	}
 	windowfield =
 	    class_getInstanceVariable(NSStatusItem.class, "_fWindow");
 	viewfield = class_getInstanceVariable(NSStatusItem.class, "_fView");
 	cgsfield = class_getInstanceVariable(NSStatusItem.class, "_cgsItem");
-	return match && windowfield && viewfield && cgsfield &&
-	       ivar_getOffset(windowfield) == 32 &&
-	       ivar_getOffset(viewfield) == 40 &&
-	       ivar_getOffset(cgsfield) == 8 &&
-	       !strcmp(ivar_getTypeEncoding(windowfield),
-	               "@\"NSStatusBarWindow\"") &&
-	       !strcmp(ivar_getTypeEncoding(viewfield), "@\"NSView\"") &&
-	       !strcmp(ivar_getTypeEncoding(cgsfield), "@\"NSCGSStatusItem\"");
+	return 1;
 }
 
 static void
@@ -236,7 +190,7 @@ syncitem(NSStatusItem *item)
 static id
 allocate(id self, SEL selector, NSZone *zone)
 {
-	if (active && constructing)
+	if (constructing && active)
 		return nil;
 	return ((Alloc)hooks[ALLOC].original)(self, selector, zone);
 }
@@ -246,18 +200,16 @@ initialize(id __attribute__((ns_consumed)) self, SEL selector, id bar,
            double length, NSInteger priority, NSInteger order)
 {
 	id item;
-	int taking =
-	    active &&
-	    ![self isKindOfClass:objc_getClass("NSStatusItemReplicant")];
+	int previous = constructing;
+	int taking = NSThread.isMainThread && active &&
+	    object_getClass(self) == objc_getClass("NSStatusItem");
 
-	if (taking)
-		++constructing;
+	constructing = taking;
 	@try {
 		item = ((Init)hooks[INIT].original)(self, selector, bar,
 		                                    length, priority, order);
 	} @finally {
-		if (taking)
-			--constructing;
+		constructing = previous;
 	}
 	if (taking && item && !object_getIvar(item, windowfield))
 		track(item);
@@ -455,7 +407,7 @@ mak4_status_lifecycle_sync(Class class, NSArray *entries,
 	NSButton *button;
 	Class original, proxy, celloriginal, cellproxy;
 	id entry;
-	int found;
+	int found, modified = 0;
 
 	for (id candidate in [entries copy]) {
 		if (![[candidate valueForKey:@"lifecycle"] boolValue])
@@ -464,7 +416,10 @@ mak4_status_lifecycle_sync(Class class, NSArray *entries,
 		if (![snapshot
 		        containsObject:[candidate valueForKey:@"item"]] ||
 		    record[@"root"] != [candidate valueForKey:@"root"])
+		{
 			calls->remove(candidate);
+			modified = 1;
+		}
 	}
 	for (NSStatusItem *item in snapshot) {
 		record = (id)mak4_status_lifecycle_state(item);
@@ -520,7 +475,11 @@ mak4_status_lifecycle_sync(Class class, NSArray *entries,
 		    root, sel_registerName("mak4WindowlessTray"), @YES,
 		    OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 		calls->add(entry);
+		modified = 1;
 	}
+	if (modified)
+		[NSNotificationCenter.defaultCenter postNotificationName:
+		    @"org.mak4.status-items.changed" object:nil];
 }
 
 static int

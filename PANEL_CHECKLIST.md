@@ -32,7 +32,7 @@ Current functionality:
 | AppKit publication/presentation | Native menu data, actions and reveal machinery are reused | Separate required data/actions from native bar publication and recreation |
 | WindowServer outputs | `outputs-retire` gates the native output creator; panel lifecycle retires/restores outputs | Make the status lifecycle independent of native outputs |
 | Height/work area | Server display metric and client visible-frame adapters publish panel height | Verify placement, drag limits, title-bar clearance and notifications after retirement |
-| Status registration/cloning | Converted items are unregistered; new post-runtime items create no native window or registration | Retire pre-existing model windows; complete ordering, assignment, visibility and restoration without losing settings or actions |
+| Status registration/cloning | Converted items are unregistered; covered base constructors create no native window or registration | Retire pre-existing model windows; cover subclass constructors and complete ordering, assignment, visibility and restoration without losing settings or actions |
 | System menu owners | Control Center and keyboard icons are drawn from state by the panel | Remove retained native model windows; inventory SystemUIServer, Spotlight and AirPlay ownership and preserve required services |
 | Fullscreen reveal | Native reveal drives host and companion placement | Cover fullscreen Spaces created after startup, display changes and split-screen tiles |
 | Mission Control | Dock alpha transactions fade the panel with native outputs retired | Replace the separate overview blur producer |

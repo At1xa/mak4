@@ -7,6 +7,18 @@
 
 #include "../src/menubar/status-lifecycle.h"
 
+@interface NSStatusItem (LifecycleFixture)
+- (instancetype)_initWithStatusBar:(NSStatusBar *)bar
+                            length:(double)length
+                          priority:(NSInteger)priority
+                 systemInsertOrder:(NSInteger)order;
+@end
+
+@interface LifecycleSubclass : NSStatusItem
+@end
+@implementation LifecycleSubclass
+@end
+
 #define CHECK(x) check(!!(x), __LINE__, #x)
 
 static void
@@ -67,8 +79,18 @@ main(void)
 		    [NSStatusBar.systemStatusBar statusItemWithLength:30];
 		original = object_getIvar(existing, window);
 		CHECK(original);
-		windows = [NSSet setWithArray:NSApp.windows];
 		CHECK(mak4_status_lifecycle_hook(changed, 1));
+		@autoreleasepool {
+			NSStatusItem *subclass = [[LifecycleSubclass alloc]
+			    _initWithStatusBar:NSStatusBar.systemStatusBar
+			                length:22
+			              priority:1000
+			     systemInsertOrder:0];
+			CHECK(object_getIvar(subclass, window));
+			CHECK(!mak4_status_lifecycle_state(subclass));
+			[NSStatusBar.systemStatusBar removeStatusItem:subclass];
+		}
+		windows = [NSSet setWithArray:NSApp.windows];
 		item = [NSStatusBar.systemStatusBar statusItemWithLength:48];
 		CHECK(item && !object_getIvar(item, window) &&
 		      !object_getIvar(item, cgs));
