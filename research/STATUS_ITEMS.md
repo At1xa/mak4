@@ -703,6 +703,9 @@ keeps the current path; no stage adds a hidden or duplicate component.
 
 ## VERIFICATION
 
+Failure recovery, close handling, method-wrapper ownership and receive-port
+lifetime are specified in [runtime failures](RUNTIME_FAILURES.md).
+
 - Idle: quiet measurement as in the reasons above; WindowServer, the panel and
   every owner at or below Apple's bar; kawase-status blur renders 0 per second.
 - Window list: no owner window on screen, ordered out or off screen for a
