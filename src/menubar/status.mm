@@ -19,6 +19,7 @@
 #include "status-view.h"
 #include "status-views.h"
 #include "status-registration.h"
+#include "status-lifecycle.h"
 #include "popup-anchor.hpp"
 #include "native-events.hpp"
 #include "../panel/icon-highlight.hpp"
@@ -188,6 +189,8 @@ static void setCurrentEvent(NSEvent *event) {
 @interface MAK4_STATUS_ENTRY : NSObject {
 @public
     NSWindow *original;
+    uint64_t identity;
+    BOOL lifecycle;
     NSView *root, *placeholder;
     NSView *nativeParent;
     NSArray<NSLayoutConstraint *> *nativeConstraints;
@@ -336,6 +339,7 @@ std::optional<bool> flag(id object,const char *name){
 }
 void scheduleLayout();
 void unhost(MAK4_STATUS_ENTRY *entry);
+uint64_t itemIdentity(MAK4_STATUS_ENTRY *entry){return entry->identity ?: (uint64_t)entry->original.windowNumber;}
 const void *closedKey(){return (const void *)sel_registerName("mak4MenubarStatusClosedItems");}
 void nativeFrames(const std::vector<MAK4_STATUS_ENTRY *> &shown);
 // Popovers anchored to a hosted item are child windows of its host. On restore, move the open
@@ -1040,6 +1044,12 @@ void watchClose(MAK4_STATUS_ENTRY *entry,NSWindow *window){
         unhost(strong);[window orderOut:nil];
     }});
 }
+void lifecycleAdded(id value){
+    MAK4_STATUS_ENTRY *entry=value;[entries addObject:entry];
+    watch(entry,NSViewFrameDidChangeNotification,entry->root,^{if(!laying)scheduleLayout();});
+}
+void lifecycleRemoved(id value){unhost(value);}
+const struct Mak4StatusLifecycleCalls lifecycleCalls={proxyFor,cellProxyFor,lifecycleAdded,lifecycleRemoved};
 // A plain button, drawn by the panel with no window. The root is its wrapper, the view AppKit
 // sizes to the item's length (verified own-process, AppKit 14.5); detached, it keeps following
 // length and content changes. Its weak 22 pt height gets a required twin, so layout cannot
@@ -1390,7 +1400,7 @@ void panelLayout(std::vector<MAK4_STATUS_ENTRY *> &shown){
                 if(surface){
                     int published=0;
                     pixelLastResult=mak4_status_publish_pixels(remoteSurface::channel(@"org.mak4.panel.status-pixels").UTF8String,&pixelHost,
-                        (uint64_t)entry->original.windowNumber,surface,&entry->pixels,&published);
+                        itemIdentity(entry),surface,&entry->pixels,&published);
                     if(pixelLastResult==KERN_SUCCESS){entry->dirty=NO;if(published){++pixelPublishes;++entry->publishes;}else ++pixelUnchanged;}
                     else{
                         ++pixelFailures;
@@ -1404,7 +1414,7 @@ void panelLayout(std::vector<MAK4_STATUS_ENTRY *> &shown){
 
             }
             if(entry->panelDrawn)entry->dirty=NO;
-            NSMutableDictionary *surface=[@{@"window":@(entry->original.windowNumber),@"port":remoteSurface::ownPort(),@"raster":@YES,@"scale":@(scale),
+            NSMutableDictionary *surface=[@{@"window":@(itemIdentity(entry)),@"port":remoteSurface::ownPort(),@"raster":@YES,@"scale":@(scale),
                 @"x":@(x-panelRight),@"y":@(y-panelY),@"width":@(size.width),@"height":@(height)} mutableCopy];
             if(NSString *applet=viewString(entry->button?:entry->root,"mak4TrayApplet")){
                 surface[@"applet"]=applet;
@@ -1461,6 +1471,7 @@ void panelLayout(std::vector<MAK4_STATUS_ENTRY *> &shown){
 void layout(){
     layoutPending=false;
     if(!installed)return;
+    if(panelMode)mak4_status_lifecycle_sync(MAK4_STATUS_ENTRY.class,entries,&lifecycleCalls);
     ++layouts;laying=true;packedGroups=0;
     std::vector<MAK4_STATUS_ENTRY *> shown;
     for(MAK4_STATUS_ENTRY *entry in [entries copy]){
@@ -1548,11 +1559,12 @@ void scheduleLayout(){
     CFRunLoopPerformBlock(CFRunLoopGetMain(),kCFRunLoopCommonModes,^{if(scheduled==generation)layout();});
     CFRunLoopWakeUp(CFRunLoopGetMain());
 }
-void restore(bool keepPanelCache=false);
+bool restore(bool keepPanelCache=false);
 // Process-wide retire slot. Selectors are uniqued across images, so every build sees the same key.
 const void *retireKey(){return (const void *)sel_registerName("mak4MenubarStatusRetire");}
 void (^const retireBlock)(void)=^{restore();};
-void restore(bool keepPanelCache){
+bool restore(bool keepPanelCache){
+    if(!mak4_status_lifecycle_unhook())return false;
     ++generation;
     installed=false;layoutPending=false;
     for(NSArray *pair in observers)[pair[0] removeObserver:pair[1]];
@@ -1577,6 +1589,7 @@ void restore(bool keepPanelCache){
     if(!keepPanelCache)menuPanel::clear();
     if(objc_getAssociatedObject(NSApp,retireKey())==(id)retireBlock)
         objc_setAssociatedObject(NSApp,retireKey(),nil,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    return true;
 }
 void observe(NSNotificationCenter *center,NSString *name){
     id token=[center addObserverForName:name object:nil queue:nil usingBlock:^(NSNotification *note){
@@ -1615,7 +1628,7 @@ std::string status(){
         if(entry->retired)++retiredItems;
         if(entry->raster){
             ++raster;
-            [rasterItems appendFormat:@" %@:%lu/%lu%@",entry->item.autosaveName.length?entry->item.autosaveName:@(entry->original.windowNumber).stringValue,
+            [rasterItems appendFormat:@" %@:%lu/%lu%@",entry->item.autosaveName.length?entry->item.autosaveName:@(itemIdentity(entry)).stringValue,
                 entry->renders,entry->publishes,entry->panelDrawn?@"=panel":entry->dirty?@"*":@""];
         }
         if(entry->pixelBound)++boundPixels;
@@ -1733,7 +1746,7 @@ extern "C" const char *mak4_menubar_status_call(const char *command,const char *
         if(!strcmp(command,"remote-input")){
             NSArray<NSString *> *parts=[@(directory) componentsSeparatedByString:@" "];
             if(parts.count!=6){*response="ERROR: malformed remote-input.\n";return;}
-            if(installed && panelMode)for(MAK4_STATUS_ENTRY *entry in entries)if(entry->raster && entry->original.windowNumber==parts[0].integerValue){
+            if(installed && panelMode)for(MAK4_STATUS_ENTRY *entry in entries)if(entry->raster && itemIdentity(entry)==(uint64_t)parts[0].longLongValue){
                 deliverInput(entry,(NSEventType)parts[1].integerValue,NSMakePoint(parts[2].doubleValue,parts[3].doubleValue),parts[4].doubleValue,parts[5].doubleValue);
                 *response="PASS: input delivered.\n";return;
             }
@@ -1745,7 +1758,7 @@ extern "C" const char *mak4_menubar_status_call(const char *command,const char *
             if(installed && panelMode)for(MAK4_STATUS_ENTRY *entry in entries){
                 if(entry->raster){
                     entry->slotVisible=NO;
-                    for(NSDictionary *frame in frames)if([frame[@"window"] integerValue]==entry->original.windowNumber){
+                    for(NSDictionary *frame in frames)if([frame[@"window"] unsignedLongLongValue]==itemIdentity(entry)){
                         CGFloat scale=[frame[@"scale"] doubleValue];
                         if(std::isfinite(scale) && scale>0 && scale!=entry->slotScale){entry->slotScale=scale;entry->dirty=YES;}
                         entry->pixelBound=YES;entry->slotVisible=[frame[@"visible"] boolValue];setSlot(entry,NSRectFromString(frame[@"frame"]));
@@ -1778,7 +1791,7 @@ extern "C" const char *mak4_menubar_status_call(const char *command,const char *
             *response="PASS: source layout applied.\n";return;
         }
         if(!strcmp(command,"inspect")){*response=inventory();return;}
-        if(!strcmp(command,"restore")){restore();*response="PASS: status preview removed; native status items restored.\n";return;}
+        if(!strcmp(command,"restore")){*response=restore()?"PASS: status preview removed; native status items restored.\n":"ERROR: native status restoration failed; windowless items retained.\n";return;}
         if(!strcmp(command,"refresh")){
             if(!installed){*response="ERROR: status preview off.\n";return;}
             adopt();layout();*response=status();return;
@@ -1795,8 +1808,9 @@ extern "C" const char *mak4_menubar_status_call(const char *command,const char *
             // loaded image, which still covers builds that predate the slot.
             void (^live)(void)=objc_getAssociatedObject(NSApp,retireKey());
             if(live && live!=retireBlock)live();
+            if(live && live!=retireBlock && objc_getAssociatedObject(NSApp,retireKey())==(id)live){*response="ERROR: previous status runtime could not restore its items.\n";return;}
             if(previous && previous!=&mak4_menubar_status_call)previous("restore","");
-            restore(true);
+            if(!restore(true)){*response="ERROR: native status restoration failed.\n";return;}
             configuration=parsed;entries=[NSMutableArray new];observers=[NSMutableArray new];
             if(!proxies){
                 // Shared so a build can recognise and repair proxies an earlier build left behind.
@@ -1833,6 +1847,7 @@ extern "C" const char *mak4_menubar_status_call(const char *command,const char *
             }
             else if(hostCustom)moduleState="unavailable";
             installed=true;
+            if(panelMode && hostButtons)mak4_status_lifecycle_hook(scheduleLayout,hostCustom);
             objc_setAssociatedObject(NSApp,retireKey(),retireBlock,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
             observe(NSNotificationCenter.defaultCenter,NSApplicationDidChangeScreenParametersNotification);
             observe(NSWorkspace.sharedWorkspace.notificationCenter,NSWorkspaceActiveSpaceDidChangeNotification);

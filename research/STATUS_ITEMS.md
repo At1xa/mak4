@@ -61,7 +61,7 @@ Status-item code by language:
 | Language | Files |
 |---|---|
 | C | status-pixels.c (surfaces, Mach transport, Icon.active), popup-place.c (popup placement), tray-applets.c, tray-art.c, tray-battery.c, tray-keyboard.c, tray-playing.c, tray-sound.c, battery-icon.c (system icons) |
-| Objective-C | status-view.m (rendering), status-views.m (AppKit answers for windowless views), status-registration.m (registration retirement), tray-expander.m (expander animation) |
+| Objective-C | status-view.m (rendering), status-views.m (AppKit answers for windowless views), status-registration.m (registration retirement), status-lifecycle.m (new item creation and restoration), tray-expander.m (expander animation) |
 | Objective-C++ | status.mm (owner runtime), panel-host.mm and remote-view.hpp (panel side) |
 | C++ | icons.cpp (Oxygen views; Wi-Fi, Bluetooth and expander state), tray-geometry.hpp, remote-surface.hpp |
 
@@ -582,15 +582,40 @@ hide/show and restoration; the status report counts `retired` items. Live, the
 seven converted items (six Control Center, Caffeine) are retired; `panel off`
 lays all native items out in Apple's bar in their order.
 
-The converted items' NSStatusBarWindows still exist. With native outputs retired
+For items created before the runtime starts, the converted items'
+NSStatusBarWindows still exist. With native outputs retired
 WindowServer gives a status window zero size at the display edge and reports it
 off screen from creation (own-process probe: x 1440, 0 by 0, onscreen 0), so it
 is composited nowhere; ordering it out changes nothing server-side. It remains
 AppKit's item object and the item identity of the panel protocol (its window
 number). Removing it means answering every AppKit reader of `_fWindow` (button
 creation, replicants, menus, drag, autosave) from the slot; owner discovery
-also reads layer-25 windows after WindowServer's 0x335 notification. Both remain
-for stage 7.
+also reads layer-25 windows after WindowServer's 0x335 notification. Migrating
+those existing items and initial owner discovery remain for stage 7.
+
+Items created after the integrated runtime starts use `status-lifecycle.m`.
+On the admitted AppKit build it suppresses `NSStatusBarWindow` allocation only
+inside the status-item constructor and replaces wake, replication and metrics
+for those items. AppKit still owns the item, native button, menu, target/action
+and visibility preference. The item has neither `_fWindow` nor `_cgsItem`.
+Its identity is a monotonic 64-bit value outside the native window-ID range;
+the host's slot and pixel protocol treat it as opaque data. Creation, content,
+length, visibility and removal notify the panel directly, without a native
+registration event. Older items retain their current path.
+
+Restoration allocates the required native windows before moving any view. A
+failed allocation retains the windowless models and hooks for a later retry;
+partial attachment is rolled back. Restoring assigns AppKit's manually managed
+object ivars with `object_setIvarWithStrongDefault`, restores the original button
+or custom view, then wakes the native item. Later method wrappers keep their
+predecessor across unhook/rehook. Views requiring `NSHostingView` retain the
+hosted path until their windowless rendering and input contract is covered.
+
+`make test-status-lifecycle` checks native-window-free construction, stable
+button identity, content/length/visibility, removal, failed restoration and
+wrapper rehooking. `make test-status-created` loads the runtime before creating
+an item and checks pixel publication, panel input, absence of a source window
+and restoration of the same native button.
 
 ### System icons from state
 
