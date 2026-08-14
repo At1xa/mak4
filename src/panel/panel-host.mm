@@ -4,6 +4,7 @@
 #import "preview.hpp"
 #include "ready.h"
 #include "status-record.h"
+#include "tray-layout.h"
 #include <atomic>
 #import <ApplicationServices/ApplicationServices.h>
 #import <QuartzCore/QuartzCore.h>
@@ -265,6 +266,8 @@ static NSString *drawnApplet(NSDictionary *item){
  std::vector<pid_t> _statusOrder;
  std::map<pid_t,double> _statusWidths;
  std::map<pid_t,bool> _statusTrayGrid;
+ NSArray *_trayLayout;
+ double _trayWidth;
  std::map<pid_t,std::string> _statusSent;
  id _statusObserver;
  id _trayObserver;
@@ -691,7 +694,15 @@ static NSString *drawnApplet(NSDictionary *item){
  _frontsSent=message;
  [NSDistributedNotificationCenter.defaultCenter postNotificationName:@"org.mak4.panel.fronts" object:message userInfo:nil deliverImmediately:YES];
 }
-- (double)statusTotal{double total=0;for(auto &entry:_statusWidths)total+=entry.second;return total;}
+- (NSArray *)trayLayout {
+ if(!_trayLayout){
+  NSMutableArray *groups=[NSMutableArray new];
+  for(pid_t pid:_statusOrder)[groups addObject:@{@"pid":@(pid),@"width":@(_statusWidths[pid]),@"surfaces":_traySurfaces[@(pid)]?:@[]}];
+  _trayLayout=mak4_tray_layout(groups,&_trayWidth);
+ }
+ return _trayLayout;
+}
+- (double)statusTotal{[self trayLayout];return _trayWidth;}
 - (void)remoteChanged:(NSString *)message kind:(NSString *)kind {
  NSDictionary *data=remoteSurface::decode(message);
  if(![data isKindOfClass:NSDictionary.class] || ![data[@"pid"] isKindOfClass:NSNumber.class] ||
@@ -699,6 +710,7 @@ static NSString *drawnApplet(NSDictionary *item){
  pid_t pid=[data[@"pid"] intValue];if(pid<=0)return;
  if([kind isEqual:@"tray"]){if(self.coordinatesStatus){
   _traySurfaces[@(pid)]=data[@"surfaces"];
+  _trayLayout=nil;
   NSMutableSet *wanted=[NSMutableSet new];
   for(NSDictionary *item in data[@"surfaces"])if([item[@"raster"] boolValue])[wanted addObject:item[@"window"]];
   for(NSNumber *key in [_trayPixels[@(pid)].allKeys copy])if(![wanted containsObject:key])[_trayPixels[@(pid)] removeObjectForKey:key];
@@ -734,8 +746,8 @@ static NSString *drawnApplet(NSDictionary *item){
  double bottom=0;
  auto target=menuSpaces::target(window);
  if(!_spaceTargets.empty() && target.display==_spaceTargets.front().display && view.contentFits)
- for(pid_t pid:_statusOrder){
-  for(NSDictionary *item in _traySurfaces[@(pid)]){
+ for(NSDictionary *item in [self trayLayout]){
+   pid_t pid=[item[@"pid"] intValue];
    NSString *key=[NSString stringWithFormat:@"tray/%d/%@",pid,item[@"window"]];[wanted addObject:key];
    MAK4RemoteSurfaceView *remote=nil;
    for(NSView *candidate in [self compositionIn:window].subviews)
@@ -752,8 +764,6 @@ static NSString *drawnApplet(NSDictionary *item){
    if(applet)[_trayPixels[@(pid)] removeObjectForKey:item[@"window"]];
    remote.frame=NSMakeRect(right+[item[@"x"] doubleValue],bottom+[item[@"y"] doubleValue],[item[@"width"] doubleValue],[item[@"height"] doubleValue]);
    if(applet){remote.appletColor=[self fallbackIn:window].foreground;[remote drawApplet];}
-  }
-  right-=_statusWidths[pid];
  }
  for(NSView *candidate in [[self compositionIn:window].subviews copy])
   if([candidate.identifier hasPrefix:@"tray/"] && ![wanted containsObject:candidate.identifier])[candidate removeFromSuperview];
@@ -841,6 +851,7 @@ static NSString *drawnApplet(NSDictionary *item){
  NSArray<NSString *> *parts=[object componentsSeparatedByString:@" "];if(parts.count!=2 && parts.count!=3)return;
  pid_t pid=(pid_t)parts[0].intValue;double width=parts[1].doubleValue;if(pid<=0 || !std::isfinite(width))return;
  auto known=std::find(_statusOrder.begin(),_statusOrder.end(),pid);
+ _trayLayout=nil;
  if(width<0){
   if(known!=_statusOrder.end())_statusOrder.erase(known);
   _statusWidths.erase(pid);_statusTrayGrid.erase(pid);_statusSent.erase(pid);
@@ -1114,6 +1125,7 @@ static void appletsChanged(void *context){
  if(_statusObserver)[NSDistributedNotificationCenter.defaultCenter removeObserver:_statusObserver];_statusObserver=nil;
  if(_trayObserver)[NSDistributedNotificationCenter.defaultCenter removeObserver:_trayObserver];_trayObserver=nil;
  [_traySurfaces removeAllObjects];
+ _trayLayout=nil;
  if(_remoteMenuObserver)[NSDistributedNotificationCenter.defaultCenter removeObserver:_remoteMenuObserver];_remoteMenuObserver=nil;
  [_menuSurfaces removeAllObjects];
  if(_menuObserver)[NSDistributedNotificationCenter.defaultCenter removeObserver:_menuObserver];_menuObserver=nil;

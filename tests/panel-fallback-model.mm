@@ -20,6 +20,17 @@ static AXError fixtureAttribute(AXUIElementRef element,CFStringRef attribute,CFT
 }
 int main(){@autoreleasepool{
     [NSApplication sharedApplication];[NSApp setActivationPolicy:NSApplicationActivationPolicyProhibited];
+    double width=0;
+    NSArray *ordered=mak4_tray_layout(@[
+        @{@"pid":@10,@"width":@20,@"surfaces":@[@{@"window":@1,@"x":@-20,@"width":@20,@"height":@48}]},
+        @{@"pid":@20,@"width":@60,@"surfaces":@[
+            @{@"window":@2,@"x":@-30,@"width":@30,@"height":@48,@"applet":@"wifi"},
+            @{@"window":@3,@"x":@-60,@"width":@30,@"height":@48,@"applet":@"controlcenter",@"port":@"fixture"}]}],&width);
+    check::that(width==80 && [ordered[2][@"x"] doubleValue]==-30 &&
+        [ordered[0][@"x"] doubleValue]==-50 && [ordered[1][@"x"] doubleValue]==-80,
+        "Control Centre follows every owner's tray items immediately before the clock");
+    check::that([ordered[2][@"pid"] intValue]==20 && [ordered[2][@"window"] intValue]==3 &&
+        [ordered[2][@"port"] isEqual:@"fixture"],"Reordered slots retain their owner and input destination");
     fixtureItems=@[@{@"title":@"Apple",@"enabled":@YES},@{@"title":@"File",@"enabled":@YES},@{@"title":@"Edit",@"enabled":@NO}];
     MAK4AXMenuView *view=[[MAK4AXMenuView alloc] initWithFrame:NSMakeRect(0,0,800,48)];
     view.font=[NSFont menuBarFontOfSize:14];view.contentLeft=10;

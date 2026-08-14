@@ -436,7 +436,23 @@ test: test-preview-capture
 TRAY_APPLETS := build/tray-applets.o build/tray-battery.o build/tray-keyboard.o build/tray-playing.o build/tray-sound.o build/tray-art.o build/battery-icon.o
 TRAY_APPLET_LIBS := -framework Carbon -framework CoreAudio -framework CoreText -framework ImageIO -framework IOKit
 # The panel side adds the Core Animation expander (src/panel/tray-expander.m).
-PANEL_TRAY := $(TRAY_APPLETS) build/tray-expander.o build/status-record.o
+PANEL_TRAY := $(TRAY_APPLETS) build/tray-expander.o build/status-record.o build/tray-order.o build/tray-layout.o
+
+build/tray-order.o: src/panel/tray-order.c src/panel/tray-order.h
+	@mkdir -p build
+	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -c $< -o $@
+
+build/tray-layout.o: src/panel/tray-layout.m src/panel/tray-layout.h src/panel/tray-order.h
+	@mkdir -p build
+	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc -c $< -o $@
+
+build/tray-order-test: tests/tray-order.c build/tray-order.o
+	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra $< build/tray-order.o -o $@
+
+.PHONY: test-tray-order
+test-tray-order: build/tray-order-test
+	./build/tray-order-test
+test: test-tray-order
 
 build/status-record.o: src/panel/status-record.c src/panel/status-record.h
 	@mkdir -p build

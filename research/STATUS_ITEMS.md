@@ -110,6 +110,11 @@ Panel side (panel-host.mm):
 
 - One layer per item in the panel window, its contents the owner's IOSurface,
   placed by the KDE tray geometry (tray-geometry.hpp).
+- The Control Centre expander occupies the rightmost tray slot, immediately
+  left of the clock, across all owners. `tray-order.c` moves its slot while
+  preserving the order of other items; a shared grid column keeps its remaining
+  cells and reserves a separate full-height expander slot. `tray-layout.m`
+  caches the arranged metadata until owner widths or item metadata change.
 - Presses, releases, hover and scrolling go to the owner with their timestamps
   and are judged as the owner's own events, as remote-open is for the Global Menu.
 - Accessibility is exposed by the panel and forwards actions to the owner.
