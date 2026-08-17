@@ -222,6 +222,8 @@ static void setCurrentEvent(NSEvent *event) {
     BOOL highlighted;
     uint8_t pressedButton; // the press in flight: 0 none, 1 left, 2 right
     NSSize rendered; // the cell size of the last render
+    NSSize cell; // the host's tray cell, zero until it sends one
+    NSPoint drawnOrigin; // where the root's pixels lie in the cell
     IOSurfaceRef pixels;
     CGFloat pixelScale,slotScale;
     unsigned long renders,publishes;
@@ -390,6 +392,14 @@ Class base(id object){
 void forward(id self,SEL selector,id argument){
     ((void(*)(id,SEL,id))class_getMethodImplementation(base(self),selector))(self,selector,argument);
 }
+// A raster root's popover anchor: the columns its pixels are drawn in, the cell's full
+// height, so a popover meets the panel's edge as an applet popup does.
+NSRect drawnSlot(MAK4_STATUS_ENTRY *entry){
+    if(NSIsEmptyRect(entry->panelSlot))return entry->panelSlot;
+    NSRect slot=entry->panelSlot;
+    slot.origin.x+=entry->drawnOrigin.x;slot.size.width=NSWidth(entry->root.bounds);
+    return slot;
+}
 // Converted items for status-views.m, which answers AppKit for their windowless views.
 MAK4_STATUS_ENTRY *rasterOwner(NSView *view){
     if(!installed)return nil;
@@ -401,7 +411,7 @@ unsigned long displayRequests,rasterMarks;
 NSView *rasterRoot(NSView *view,NSRect *slot){
     ++displayRequests;
     MAK4_STATUS_ENTRY *entry=rasterOwner(view);
-    if(entry && slot)*slot=entry->panelSlot;
+    if(entry && slot)*slot=drawnSlot(entry);
     return entry?entry->root:nil;
 }
 void rasterMark(NSView *root){
@@ -430,7 +440,7 @@ void setSlot(MAK4_STATUS_ENTRY *entry,NSRect frame){
     if(NSIsEmptyRect(frame))return;
     entry->panelSlot=frame;
     if([entry->host isKindOfClass:MAK4_STATUS_PANEL.class])((MAK4_STATUS_PANEL *)entry->host).composedFrame=frame;
-    if(entry->raster)mak4_status_views_slot(entry->root,frame);
+    if(entry->raster)mak4_status_views_slot(entry->root,drawnSlot(entry));
 }
 // StatusNotifierItem.qml binds Icon.active to the pointer; the Global Menu keeps its open
 // title active too. A native status button gets that Kirigami highlight as a copy drawn
@@ -1384,12 +1394,24 @@ void panelLayout(std::vector<MAK4_STATUS_ENTRY *> &shown){
         CGFloat y=ownGrid?panelY+panelHeight-(gridIndex%grid.rows+1)*height:panelY;
         ++gridIndex;
         if(entry->raster){
-            NSRect frame=NSMakeRect(0,0,size.width,height);
+            NSSize cell=entry->cell.width>0?entry->cell:NSMakeSize(size.width,height);
+            NSRect frame=NSMakeRect(0,0,cell.width,cell.height);
             CGFloat scale=entry->slotScale>0?entry->slotScale:entry->original.backingScaleFactor;
             if(scale<=0)scale=1;
             // A windowless button keeps the size its constraints give it and is drawn centred in the cell.
             if(entry->button){if(!NSEqualSizes(entry->rendered,frame.size)){entry->rendered=frame.size;entry->dirty=YES;}}
-            else if(!NSEqualRects(entry->root.frame,frame)){entry->root.frame=frame;entry->dirty=YES;}
+            else{
+                // A custom view keeps its width; an owned view is the whole cell.
+                NSRect placed=ownTray(entry)?frame:NSMakeRect(0,0,size.width,cell.height);
+                if(!NSEqualRects(entry->root.frame,placed)){entry->root.frame=placed;entry->dirty=YES;}
+            }
+            // Where mak4_status_render_cell centres the drawn view, as root coordinates in the cell.
+            // A parentless root keeps a zero origin: AppKit draws nothing for one moved off it.
+            NSView *drawn=entry->button?:entry->root;
+            NSPoint inRoot=drawn==entry->root?NSZeroPoint:[drawn convertRect:drawn.bounds toView:entry->root].origin;
+            NSPoint origin=NSMakePoint(round((cell.width-NSWidth(drawn.bounds))/2*scale)/scale-inRoot.x,
+                round((cell.height-NSHeight(drawn.bounds))/2*scale)/scale-inRoot.y);
+            if(!NSEqualPoints(origin,entry->drawnOrigin)){entry->drawnOrigin=origin;mak4_status_views_slot(entry->root,drawnSlot(entry));}
             if(entry->pixelScale!=scale){entry->pixelScale=scale;entry->dirty=YES;}
             if(entry->dirty && entry->pixelBound && !entry->panelDrawn){
                 IOSurfaceRef surface=nullptr;
@@ -1415,7 +1437,7 @@ void panelLayout(std::vector<MAK4_STATUS_ENTRY *> &shown){
             }
             if(entry->panelDrawn)entry->dirty=NO;
             NSMutableDictionary *surface=[@{@"window":@(itemIdentity(entry)),@"port":remoteSurface::ownPort(),@"raster":@YES,@"scale":@(scale),
-                @"x":@(x-panelRight),@"y":@(y-panelY),@"width":@(size.width),@"height":@(height)} mutableCopy];
+                @"x":@(x-panelRight),@"y":@(y-panelY),@"width":@(size.width),@"height":@(height),@"length":@(ownTray(entry)?22:size.width)} mutableCopy];
             if(NSString *applet=viewString(entry->button?:entry->root,"mak4TrayApplet")){
                 surface[@"applet"]=applet;
                 if(NSString *icon=viewString(entry->button?:entry->root,"mak4TrayAppletIcon"))surface[@"icon"]=icon;
@@ -1424,27 +1446,29 @@ void panelLayout(std::vector<MAK4_STATUS_ENTRY *> &shown){
             [surfaces addObject:surface];
             continue;
         }
-        NSRect sourceFrame=entry->nativeInput && !NSIsEmptyRect(entry->panelSlot)?entry->panelSlot:NSMakeRect(-20000-(CGFloat)gridIndex*1000,-20000,size.width,height);
-        sourceFrame.size=NSMakeSize(size.width,height);
+        // A placed source takes its whole host cell; its content is centred in it.
+        bool placed=entry->nativeInput && !NSIsEmptyRect(entry->panelSlot);
+        NSRect sourceFrame=placed?entry->panelSlot:NSMakeRect(-20000-(CGFloat)gridIndex*1000,-20000,size.width,height);
+        if(!placed)sourceFrame.size=NSMakeSize(size.width,height);
         if(!NSEqualRects(entry->host.frame,sourceFrame))[entry->host setFrame:sourceFrame display:NO];
         // Standard status buttons own their whole KDE slot, including the top
         // and bottom edge. Custom native view trees retain their measured height.
         NSView *ownView=getter(entry->item,"view");
         bool own=flag(ownView,"mak4OwnTrayView").value_or(false);
-        CGFloat innerHeight=(entry->button || own)?height:size.height;
-        NSRect inner=NSMakeRect(0,round((height-innerHeight)/2),size.width,innerHeight);
+        CGFloat innerHeight=(entry->button || own)?NSHeight(sourceFrame):size.height;
+        NSRect inner=NSMakeRect(round((NSWidth(sourceFrame)-size.width)/2),round((NSHeight(sourceFrame)-innerHeight)/2),size.width,innerHeight);
         if(!NSEqualRects(entry->root.frame,inner))entry->root.frame=inner;
         if(own && ownView!=entry->root){
             NSView *wrapper=ownView.superview;
-            if(wrapper!=entry->root)wrapper.frame=NSMakeRect((size.width-22)/2,0,22,height);
-            ownView.frame=NSMakeRect(0,0,22,height);
+            if(wrapper!=entry->root)wrapper.frame=NSMakeRect((size.width-22)/2,0,22,innerHeight);
+            ownView.frame=NSMakeRect(0,0,22,innerHeight);
         }
         // Only a button that is the slot's direct child takes the full slot. Some owners
         // wrap it (Qt: a 22x22 container centred in the slot); resizing such a button to
         // the slot moved its image up by the container's offset. It keeps its own frame;
         // the container's hitTest still routes the whole slot to it.
         if(entry->button){
-            NSRect frame=entry->button.superview==entry->root?NSMakeRect(0,0,size.width,panelHeight):entry->savedButtonFrame;
+            NSRect frame=entry->button.superview==entry->root?NSMakeRect(0,0,size.width,innerHeight):entry->savedButtonFrame;
             if(!NSEqualRects(entry->button.frame,frame))entry->button.frame=frame;
         }
         entry->host.alphaValue=1;
@@ -1689,6 +1713,8 @@ void buttonInput(MAK4_STATUS_ENTRY *entry,NSEventType type,NSEvent *event){
 }
 void deliverInput(MAK4_STATUS_ENTRY *entry,NSEventType type,NSPoint point,NSTimeInterval time,CGFloat delta){
     NSView *root=entry->root;
+    point.x-=entry->drawnOrigin.x;point.y-=entry->drawnOrigin.y; // cell to root
+    if(!std::isfinite(point.x) || !std::isfinite(point.y))return;
     NSView *view=[root hitTest:point] ?: root;
     NSEvent *event=nil;
     switch(type){
@@ -1761,6 +1787,9 @@ extern "C" const char *mak4_menubar_status_call(const char *command,const char *
                     for(NSDictionary *frame in frames)if([frame[@"window"] unsignedLongLongValue]==itemIdentity(entry)){
                         CGFloat scale=[frame[@"scale"] doubleValue];
                         if(std::isfinite(scale) && scale>0 && scale!=entry->slotScale){entry->slotScale=scale;entry->dirty=YES;}
+                        // A host without cells leaves the owner's own sizes.
+                        NSSize cell=[frame[@"cell"] isKindOfClass:NSString.class]?NSSizeFromString(frame[@"cell"]):NSZeroSize;
+                        if(std::isfinite(cell.width) && std::isfinite(cell.height) && cell.width>0 && cell.height>0 && !NSEqualSizes(cell,entry->cell)){entry->cell=cell;entry->dirty=YES;}
                         entry->pixelBound=YES;entry->slotVisible=[frame[@"visible"] boolValue];setSlot(entry,NSRectFromString(frame[@"frame"]));
                         entry->popupEdge=[frame[@"popup"] isKindOfClass:NSNumber.class]?[frame[@"popup"] doubleValue]:NAN;
                         entry->popupSpacing=[frame[@"popupSpacing"] doubleValue];

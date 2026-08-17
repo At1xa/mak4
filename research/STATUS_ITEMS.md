@@ -60,7 +60,7 @@ Status-item code by language:
 
 | Language | Files |
 |---|---|
-| C | status-pixels.c (surfaces, Mach transport, Icon.active), status-contract.c (native admission), popup-place.c (popup placement), tray-applets.c, tray-art.c, tray-battery.c, tray-keyboard.c, tray-playing.c, tray-sound.c, battery-icon.c (system icons) |
+| C | status-pixels.c (surfaces, Mach transport, Icon.active), status-contract.c (native admission), popup-place.c (popup placement), tray-grid.c (tray cells), tray-applets.c, tray-art.c, tray-battery.c, tray-keyboard.c, tray-playing.c, tray-sound.c, battery-icon.c (system icons) |
 | Objective-C | status-view.m (rendering), status-views.m (AppKit answers for windowless views), status-registration.m (registration retirement), status-lifecycle.m (new item creation and restoration), icon-owner.m (weak item lookup), tray-expander.m (expander animation) |
 | Objective-C++ | status.mm (owner runtime), panel-host.mm and remote-view.hpp (panel side) |
 | C++ | icons.cpp (Oxygen views; Wi-Fi, Bluetooth and expander state), tray-geometry.hpp, remote-surface.hpp |
@@ -108,13 +108,21 @@ Owner side, in the status runtime injected into each owner (status.mm):
 
 Panel side (panel-host.mm):
 
-- One layer per item in the panel window, its contents the owner's IOSurface,
-  placed by the KDE tray geometry (tray-geometry.hpp).
-- The Control Centre expander occupies the rightmost tray slot, immediately
-  left of the clock, across all owners. `tray-order.c` moves its slot while
-  preserving the order of other items; a shared grid column keeps its remaining
-  cells and reserves a separate full-height expander slot. `tray-layout.m`
-  caches the arranged metadata until owner widths or item metadata change.
+- One layer per item in the panel window, its contents the owner's IOSurface.
+  The host lays every owner's items out as one Plasma system tray
+  (`tray-grid.c`, [KDE geometry](TRAY.md#kde-geometry)): a cell per item, the
+  Control Centre expander as the tray's own column immediately left of the
+  clock, and the tray's smallSpacing surplus. `tray-layout.m` caches the cells
+  until item metadata, owners or the panel thickness change.
+- Each raster placement carries its `cell`, also for a hidden slot. The owner
+  renders the whole cell with its view centred, as mak4_status_render_cell
+  draws it, and keeps the view's own width. Input and popover anchors are
+  offset to where the view is drawn; the root's own origin stays zero, since
+  AppKit draws nothing for a parentless view moved off it. An owner reports
+  each item's content width as `length` (22 for an owned Oxygen view).
+  Malformed cells are ignored; an owner keeps the last valid one. A host
+  without cells leaves owners at their own sizes, and the panel shows a
+  surface of another size centred, unscaled.
 - Presses, releases, hover and scrolling go to the owner with their timestamps
   and are judged as the owner's own events, as remote-open is for the Global Menu.
 - Accessibility is exposed by the panel and forwards actions to the owner.
