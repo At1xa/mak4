@@ -156,7 +156,7 @@ build/menubar.dylib: src/menubar/runtime.cpp $(SERVER_BLUR) src/menubar/server-k
 
 # Oxygen status icons, loaded into ControlCenter and TextInputMenuAgent.
 ICON_OWNER := build/icon-owner.o build/status-contract.o
-STATUS_MODELS := build/status-lifecycle.o build/status-contract.o build/status-order.o
+STATUS_MODELS := build/status-lifecycle.o build/status-contract.o build/status-order.o build/status-accessibility.o
 
 build/status-order.o: src/menubar/status-order.c src/menubar/status-order.h
 	@mkdir -p build
@@ -468,7 +468,23 @@ test: test-preview-capture
 TRAY_APPLETS := build/tray-applets.o build/tray-battery.o build/tray-keyboard.o build/tray-playing.o build/tray-sound.o build/tray-art.o build/battery-icon.o
 TRAY_APPLET_LIBS := -framework Carbon -framework CoreAudio -framework CoreText -framework ImageIO -framework IOKit
 # The panel side adds the Core Animation expander (src/panel/tray-expander.m).
-PANEL_TRAY := $(TRAY_APPLETS) build/tray-expander.o build/status-record.o build/tray-grid.o build/status-order.o build/tray-layout.o
+PANEL_TRAY := $(TRAY_APPLETS) build/tray-expander.o build/status-record.o build/tray-grid.o build/status-order.o build/tray-layout.o build/tray-accessibility.o
+
+build/status-accessibility.o: src/menubar/status-accessibility.m src/menubar/status-accessibility.h
+	@mkdir -p build
+	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc -c $< -o $@
+
+build/tray-accessibility.o: src/panel/tray-accessibility.m src/panel/tray-accessibility.h
+	@mkdir -p build
+	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc -c $< -o $@
+
+build/tray-accessibility-test: tests/tray-accessibility.m build/status-accessibility.o build/tray-accessibility.o
+	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc $< build/status-accessibility.o build/tray-accessibility.o -framework AppKit -o $@
+
+.PHONY: test-tray-accessibility
+test-tray-accessibility: build/tray-accessibility-test
+	./build/tray-accessibility-test
+test: test-tray-accessibility
 
 build/tray-grid.o: src/panel/tray-grid.c src/panel/tray-grid.h
 	@mkdir -p build
@@ -584,7 +600,7 @@ build/status-pixels.o: src/menubar/status-pixels.c src/menubar/status-pixels.h
 	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -c $< -o $@
 
 build/panel-items build/panel-host-test build/panel-fallback-test build/panel-fallback-model-test: build/status-pixels.o src/menubar/status-pixels.h src/panel/remote-view.hpp $(PANEL_TRAY) src/panel/tray-applets.h src/panel/tray-expander.h
-build/menubar-status.dylib build/menubar-status-test.dylib build/menubar-status-second.dylib: build/status-pixels.o build/status-view.o build/status-views.o build/status-registration.o build/status-lifecycle.o build/popup-place.o src/menubar/popup-place.h src/menubar/status-views.h src/menubar/status-registration.h src/menubar/status-view.h src/menubar/status-pixels.h src/menubar/status-lifecycle.h src/menubar/status-contract.h src/menubar/status-order.h
+build/menubar-status.dylib build/menubar-status-test.dylib build/menubar-status-second.dylib: build/status-pixels.o build/status-view.o build/status-views.o build/status-registration.o build/status-lifecycle.o build/popup-place.o src/menubar/popup-place.h src/menubar/status-views.h src/menubar/status-registration.h src/menubar/status-view.h src/menubar/status-pixels.h src/menubar/status-lifecycle.h src/menubar/status-contract.h src/menubar/status-order.h src/menubar/status-accessibility.h
 
 build/status-lifecycle.o: src/menubar/status-lifecycle.m src/menubar/status-lifecycle.h src/menubar/status-contract.h
 	@mkdir -p build

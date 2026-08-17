@@ -22,6 +22,7 @@
 #include "status-lifecycle.h"
 #include "status-contract.h"
 #include "status-order.h"
+#include "status-accessibility.h"
 #include "popup-anchor.hpp"
 #include "native-events.hpp"
 #include "../panel/icon-highlight.hpp"
@@ -1480,6 +1481,7 @@ void panelLayout(std::vector<MAK4_STATUS_ENTRY *> &shown){
             if(entry->panelDrawn)entry->dirty=NO;
             NSMutableDictionary *surface=[@{@"window":@(itemIdentity(entry)),@"port":remoteSurface::ownPort(),@"raster":@YES,@"scale":@(scale),
                 @"x":@(x-panelRight),@"y":@(y-panelY),@"width":@(size.width),@"height":@(height),@"length":@(ownTray(entry)?22:size.width)} mutableCopy];
+            [surface addEntriesFromDictionary:mak4_status_accessibility(entry->button?:entry->root,entry->item.menu!=nil)];
             double position=mak4_status_preferred_position((__bridge void *)entry->item);
             if(std::isfinite(position))surface[@"position"]=@(position);
             if(NSString *applet=viewString(entry->button?:entry->root,"mak4TrayApplet")){
@@ -1847,6 +1849,16 @@ extern "C" const char *mak4_menubar_status_call(const char *command,const char *
     std::string *response=&threadReply;
     auto action=^{
         if(!strcmp(command,"remote-status-layout")){applyPanelLayout(@(directory));*response="PASS: panel layout applied.\n";return;}
+        if(!strcmp(command,"remote-ax")){
+            *response="ERROR: no accessible status item.\n";
+            if(installed && panelMode)for(MAK4_STATUS_ENTRY *entry in [entries copy])if(entry->raster && entry->item.visible && slotShown(entry) && [@(itemIdentity(entry)).stringValue isEqual:@(directory)]){
+                NSView *view=entry->button?:entry->root;
+                *response="ERROR: accessibility action unavailable.\n";
+                if(mak4_status_accessibility_activate(view,entry->item.menu!=nil,^BOOL{return present(entry);}))*response="PASS: accessibility press delivered.\n";
+                return;
+            }
+            return;
+        }
         // "WINDOW TYPE X Y TIMESTAMP DELTA" from the host's raster slot (remote-view.hpp).
         if(!strcmp(command,"remote-input")){
             NSArray<NSString *> *parts=[@(directory) componentsSeparatedByString:@" "];
