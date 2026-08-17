@@ -60,7 +60,7 @@ Status-item code by language:
 
 | Language | Files |
 |---|---|
-| C | status-pixels.c (surfaces, Mach transport, Icon.active), status-contract.c (native admission), popup-place.c (popup placement), tray-grid.c (tray cells), tray-applets.c, tray-art.c, tray-battery.c, tray-keyboard.c, tray-playing.c, tray-sound.c, battery-icon.c (system icons) |
+| C | status-pixels.c (surfaces, Mach transport, Icon.active), status-contract.c (native admission, saved positions), status-order.c (Apple's item order), popup-place.c (popup placement), tray-grid.c (tray cells), tray-applets.c, tray-art.c, tray-battery.c, tray-keyboard.c, tray-playing.c, tray-sound.c, battery-icon.c (system icons) |
 | Objective-C | status-view.m (rendering), status-views.m (AppKit answers for windowless views), status-registration.m (registration retirement), status-lifecycle.m (new item creation and restoration), icon-owner.m (weak item lookup), tray-expander.m (expander animation) |
 | Objective-C++ | status.mm (owner runtime), panel-host.mm and remote-view.hpp (panel side) |
 | C++ | icons.cpp (Oxygen views; Wi-Fi, Bluetooth and expander state), tray-geometry.hpp, remote-surface.hpp |
@@ -220,6 +220,7 @@ _wakeStatusItem; every reader above answers from the windowless host and slot.
 | -[NSStatusItem _uninstall] | 0x1845712f8 | d503237f a9be4ff4 a9017bfd 910043fd | v16@0:8 |
 | -[NSStatusItem _startStatusItemDrag:] | 0x184571918 | d503237f a9be4ff4 a9017bfd 910043fd | v20@0:8B16 |
 | -[NSStatusItem _autosavePosition] | 0x1845715c0 | d503237f 6dbd23e9 a9014ff4 a9027bfd | v16@0:8 |
+| -[NSStatusItem _preferredPosition] | 0x18457137c | d503237f a9be4ff4 a9017bfd 910043fd | f16@0:8 |
 | -[NSStatusBar removeStatusItem:] | 0x183f9c2d0 | 1440f04c (tail branch) | v24@0:8@16 |
 | -[NSStatusItem _updateReplicants] | 0x183f9d028 | d503237f d10443ff a90d5ff8 a90e57f6 | v16@0:8 |
 | -[NSStatusItem _removeAllReplicants] | 0x184572908 | d503237f d10483ff a90d6ffc a90e5ff8 | v16@0:8 |
@@ -642,6 +643,27 @@ and restoration of the same native button.
 weak owner lifetime and observer retirement. Icon shutdown restores the clock's
 original requested length before clearing its weak owner reference.
 
+### Ordering
+
+Tray items keep Apple's order, whose input is AppKit's saved position:
+`-[NSStatusItem _preferredPosition]` (`f16@0:8`) reads the item's
+`NSStatusItem Preferred Position NAME` default, the distance from the bar's
+trailing edge, or answers FLT_MAX without one; `_wakeStatusItem` registers it
+with WindowServer. Retired native windows all stand at the display edge, so
+their frames carry no order. `mak4_status_preferred_position`
+(status-contract.c) calls the method on the admitted AppKit build only.
+
+Owners order their items and report each saved position as `position` and
+the item's identity as `sequence` (a hosted item's `window` is its later
+host); the host orders every owner's items together before the tray grid
+(status-order.c): saved positions from the clock, then items without one by
+identity, oldest first, as WindowServer adds each new item at the far end.
+Native window numbers grow over time; items created windowless after the
+runtime started have larger identities. `make test-status-order` checks the
+order, `make test-status-lifecycle` the contract read with and without a
+saved position. Live: Control Centre's six items follow their saved
+positions, then Caffeine and ProtonVPN in creation order.
+
 ### System icons from state
 
 A converted view that answers `mak4TrayApplet` (`@16@0:8`) with an applet name
@@ -748,6 +770,8 @@ keeps the current path; no stage adds a hidden or duplicate component.
    announce themselves to the host instead of WindowServer's 0x335 notification.
    `panel off` re-creates the native items exactly (order, visibility, autosave).
 8. Accessibility, drag removal, ordering and visibility from the panel.
+   Ordering from saved positions is in place ([ordering](#ordering)); drag
+   reordering, which saves new positions, is not.
 9. Global Menu model windows replaced by the same slot answer; accessibility of
    the panel-drawn titles.
 10. Complete: system icons from state in the panel, in C: Control Center's six
