@@ -658,6 +658,12 @@ int main(int argc,char **argv){@autoreleasepool{
         require(NSEqualRects(host.frame,slot) && host.visible,"native source did not move to its composed slot");
         require(host.alphaValue==1 && !host.hasShadow,"native source changed client-context alpha or enabled a shadow");
         require(NSEqualRects([host convertRectToScreen:host.contentView.bounds],slot),"AppKit reports a different native source frame");
+        {NSRect cellSlot=NSMakeRect(NSMinX(slot)+200,NSMinY(slot),NSWidth(menuHost.frame)-8,NSHeight(slot));
+        call("remote-layout",remoteSurface::encode(@[@{@"window":@(menuHost.windowNumber),@"frame":NSStringFromRect(cellSlot),@"visible":@YES}]).UTF8String);settle();
+        // A cell narrower than the status window's padded content: the window takes the cell, the button centred.
+        NSRect shown=[menuItem.button convertRect:menuItem.button.bounds toView:nil];
+        require(NSEqualRects(menuHost.frame,cellSlot) && fabs(NSMidX(shown)-NSWidth(cellSlot)/2)<=1,"a hosted item did not centre in its narrower cell");
+        call("remote-layout",remoteSurface::encode(@[@{@"window":@(menuHost.windowNumber),@"frame":NSStringFromRect(slot),@"visible":@YES}]).UTF8String);settle();}
         call("remote-layout","[]");
         require(host.ignoresMouseEvents,"a source without a visible slot still receives input");
         require([[host.contentView.layer valueForKey:@"context"] valueForKey:@"contextId"]!=nil,"hiding input discarded the hosted context");

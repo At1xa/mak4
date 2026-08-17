@@ -725,6 +725,8 @@ static NSString *drawnApplet(NSDictionary *item){
  if([kind isEqual:@"tray"]){if(self.coordinatesStatus){
   _traySurfaces[@(pid)]=data[@"surfaces"];
   _trayLayout=nil;
+  // A publishing owner is listening: its next layout is sent again, however the last one went.
+  for(NSDictionary *item in data[@"surfaces"])if([item isKindOfClass:NSDictionary.class] && [item[@"port"] isKindOfClass:NSString.class])[_sourceLayouts removeObjectForKey:item[@"port"]];
   NSMutableSet *wanted=[NSMutableSet new];
   for(NSDictionary *item in data[@"surfaces"])if([item[@"raster"] boolValue])[wanted addObject:item[@"window"]];
   for(NSNumber *key in [_trayPixels[@(pid)].allKeys copy])if(![wanted containsObject:key])[_trayPixels[@(pid)] removeObjectForKey:key];
@@ -820,9 +822,18 @@ static NSString *drawnApplet(NSDictionary *item){
    @"scale":@(_windows.count?_windows.firstObject.backingScaleFactor:NSScreen.mainScreen.backingScaleFactor),
    @"drawn":@(drawnApplet(item)!=nil),@"cell":NSStringFromSize(NSMakeSize([item[@"width"] doubleValue],[item[@"height"] doubleValue]))}];
  }
+ NSMutableSet *trayPorts=[NSMutableSet new];
+ for(NSNumber *pid in _traySurfaces)for(NSDictionary *item in _traySurfaces[pid])if([item[@"port"] isKindOfClass:NSString.class])[trayPorts addObject:item[@"port"]];
  for(NSString *port in layouts){
   NSString *encoded=remoteSurface::encode(layouts[port]);
-  if(![_sourceLayouts[port] isEqual:encoded] && remoteSurface::layout(port,layouts[port]))_sourceLayouts[port]=encoded;
+  if([_sourceLayouts[port] isEqual:encoded])continue;
+  if(remoteSurface::layout(port,layouts[port]))_sourceLayouts[port]=encoded;
+  // A sandboxed tray owner registers no control port; it hears its layout as a notification.
+  else if([trayPorts containsObject:port]){
+   [NSDistributedNotificationCenter.defaultCenter postNotificationName:remoteSurface::channel(@"org.mak4.panel.source-layout")
+    object:remoteSurface::encode(@{@"port":port,@"frames":layouts[port]}) userInfo:nil deliverImmediately:YES];
+   _sourceLayouts[port]=encoded;
+  }
  }
 }
 // Producer dimensions and lifecycle stay separate from pushed input frames.

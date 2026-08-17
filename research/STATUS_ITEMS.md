@@ -123,6 +123,14 @@ Panel side (panel-host.mm):
   Malformed cells are ignored; an owner keeps the last valid one. A host
   without cells leaves owners at their own sizes, and the panel shows a
   surface of another size centred, unscaled.
+- A sandboxed owner (App Sandbox, e.g. ProtonVPN) registers no control port,
+  and the sandbox refuses it the pixel service (`BOOTSTRAP_NOT_PRIVILEGED`,
+  `mak4_status_pixels_denied`). Its items keep the hosted path, and the status
+  report shows `restricted=1`. The host sends such an owner its slots as the
+  `org.mak4.panel.source-layout` distributed notification, naming the
+  owner's port. The source window then takes its cell, content centred, and
+  its own clicks. An owner that publishes surfaces again gets its layout sent
+  again, so one that was not yet listening is not left unplaced.
 - Presses, releases, hover and scrolling go to the owner with their timestamps
   and are judged as the owner's own events, as remote-open is for the Global Menu.
 - Accessibility is exposed by the panel and forwards actions to the owner.

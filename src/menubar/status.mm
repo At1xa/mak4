@@ -1060,6 +1060,17 @@ void lifecycleAdded(id value){
 }
 void lifecycleRemoved(id value){unhost(value);}
 const struct Mak4StatusLifecycleCalls lifecycleCalls={proxyFor,cellProxyFor,lifecycleAdded,lifecycleRemoved};
+// A sandboxed owner registers no control port and is refused the pixel service, so the
+// host could neither place nor show a windowless item: its items keep the hosted path.
+bool restrictedOwner(){
+    static int restricted=-1;
+    if(restricted<0){
+        CFMessagePortRef own=CFMessagePortCreateRemote(nullptr,(__bridge CFStringRef)remoteSurface::ownPort());
+        restricted=!own || mak4_status_pixels_denied(remoteSurface::channel(@"org.mak4.panel.status-pixels").UTF8String);
+        if(own)CFRelease(own);
+    }
+    return restricted;
+}
 // A plain button, drawn by the panel with no window. The root is its wrapper, the view AppKit
 // sizes to the item's length (verified own-process, AppKit 14.5); detached, it keeps following
 // length and content changes. Its weak 22 pt height gets a required twin, so layout cannot
@@ -1126,7 +1137,7 @@ void host(NSWindow *window){
     entry->spaceCopies.viewClass=MAK4_STATUS_COPY.class;
     NSView *owned=getter(item,"view");
     NSView *wrapper=button.superview;
-    if(panelMode && hostButtons && button && proxy && !owned && mak4_status_views_hooked() && wrapper.superview &&
+    if(panelMode && hostButtons && button && proxy && !owned && mak4_status_views_hooked() && !restrictedOwner() && wrapper.superview &&
        wrapper.subviews.count==1 && wrapper.subviews.firstObject==button){
         hostButton(entry,window,item,button,proxy);
         return;
@@ -1134,7 +1145,7 @@ void host(NSWindow *window){
     bool own=panelMode && flag(owned,"mak4OwnTrayView").value_or(false);
     // The panel draws owned views that declare it and third-party custom views.
     bool candidate=own?flag(owned,"mak4WindowlessTrayView").value_or(false):panelMode && hostCustom && !button && owned;
-    bool rasterize=candidate && mak4_status_views_hooked();
+    bool rasterize=candidate && mak4_status_views_hooked() && !restrictedOwner();
     NSView *root=own || rasterize?owned:window.contentView;
     entry->original=window;entry->root=root;entry->button=button;entry->item=item;
     entry->buttonClass=button?object_getClass(button):Nil;entry->proxy=proxy;
@@ -1351,6 +1362,31 @@ void nativeFrames(const std::vector<MAK4_STATUS_ENTRY *> &shown){
     }
     if(list)CFRelease(list);
 }
+// A source window takes its whole cell, its content centred in it, both where panelLayout
+// places it and where only the host's layout reaches the owner (applySourceLayout).
+void placeSource(MAK4_STATUS_ENTRY *entry,NSRect frame,NSSize size){
+    if(!NSEqualRects(entry->host.frame,frame))[entry->host setFrame:frame display:NO];
+    // Standard status buttons own their whole KDE slot, including the top
+    // and bottom edge. Custom native view trees retain their measured height.
+    NSView *ownView=getter(entry->item,"view");
+    bool own=flag(ownView,"mak4OwnTrayView").value_or(false);
+    CGFloat innerHeight=(entry->button || own)?NSHeight(frame):size.height;
+    NSRect inner=NSMakeRect(round((NSWidth(frame)-size.width)/2),round((NSHeight(frame)-innerHeight)/2),size.width,innerHeight);
+    if(!NSEqualRects(entry->root.frame,inner))entry->root.frame=inner;
+    if(own && ownView!=entry->root){
+        NSView *wrapper=ownView.superview;
+        if(wrapper!=entry->root)wrapper.frame=NSMakeRect((size.width-22)/2,0,22,innerHeight);
+        ownView.frame=NSMakeRect(0,0,22,innerHeight);
+    }
+    // Only a button that is the slot's direct child takes the full slot. Some owners
+    // wrap it (Qt: a 22x22 container centred in the slot); resizing such a button to
+    // the slot moved its image up by the container's offset. It keeps its own frame;
+    // the container's hitTest still routes the whole slot to it.
+    if(entry->button){
+        NSRect button=entry->button.superview==entry->root?NSMakeRect(0,0,size.width,innerHeight):entry->savedButtonFrame;
+        if(!NSEqualRects(entry->button.frame,button))entry->button.frame=button;
+    }
+}
 void announceWidth(CGFloat width,bool trayGrid){
     if(width==announcedWidth && trayGrid==announcedTrayGrid)return;
     announcedWidth=width;announcedTrayGrid=trayGrid;
@@ -1450,27 +1486,9 @@ void panelLayout(std::vector<MAK4_STATUS_ENTRY *> &shown){
         bool placed=entry->nativeInput && !NSIsEmptyRect(entry->panelSlot);
         NSRect sourceFrame=placed?entry->panelSlot:NSMakeRect(-20000-(CGFloat)gridIndex*1000,-20000,size.width,height);
         if(!placed)sourceFrame.size=NSMakeSize(size.width,height);
-        if(!NSEqualRects(entry->host.frame,sourceFrame))[entry->host setFrame:sourceFrame display:NO];
-        // Standard status buttons own their whole KDE slot, including the top
-        // and bottom edge. Custom native view trees retain their measured height.
+        placeSource(entry,sourceFrame,size);
         NSView *ownView=getter(entry->item,"view");
         bool own=flag(ownView,"mak4OwnTrayView").value_or(false);
-        CGFloat innerHeight=(entry->button || own)?NSHeight(sourceFrame):size.height;
-        NSRect inner=NSMakeRect(round((NSWidth(sourceFrame)-size.width)/2),round((NSHeight(sourceFrame)-innerHeight)/2),size.width,innerHeight);
-        if(!NSEqualRects(entry->root.frame,inner))entry->root.frame=inner;
-        if(own && ownView!=entry->root){
-            NSView *wrapper=ownView.superview;
-            if(wrapper!=entry->root)wrapper.frame=NSMakeRect((size.width-22)/2,0,22,innerHeight);
-            ownView.frame=NSMakeRect(0,0,22,innerHeight);
-        }
-        // Only a button that is the slot's direct child takes the full slot. Some owners
-        // wrap it (Qt: a 22x22 container centred in the slot); resizing such a button to
-        // the slot moved its image up by the container's offset. It keeps its own frame;
-        // the container's hitTest still routes the whole slot to it.
-        if(entry->button){
-            NSRect frame=entry->button.superview==entry->root?NSMakeRect(0,0,size.width,innerHeight):entry->savedButtonFrame;
-            if(!NSEqualRects(entry->button.frame,frame))entry->button.frame=frame;
-        }
         entry->host.alphaValue=1;
         // The live context keeps updating; only a new or hidden source needs one.
         uint32_t live=[[[entry->host.contentView.layer valueForKey:@"context"] valueForKey:@"contextId"] unsignedIntValue];
@@ -1480,8 +1498,12 @@ void panelLayout(std::vector<MAK4_STATUS_ENTRY *> &shown){
         }
         uint32_t context=entry->context;
         if(entry->nativeInput)entry->host.ignoresMouseEvents=!entry->slotVisible;
+        // The tray cell holds the item's content: its own view, or the wrapper AppKit sizes to its
+        // length, not the status window's padded content view.
+        NSView *content=own?ownView:ownView?:entry->button.superview!=entry->root?entry->button.superview:entry->button;
+        CGFloat length=own?22:content?NSWidth(content.frame):size.width;
         if(context)[surfaces addObject:@{@"window":@(entry->host.windowNumber),@"context":@(context),@"port":remoteSurface::ownPort(),
-            @"x":@(x-panelRight),@"y":@(y-panelY),@"width":@(size.width),@"height":@(height)}];
+            @"x":@(x-panelRight),@"y":@(y-panelY),@"width":@(size.width),@"height":@(height),@"length":@(length)}];
     }
     NSString *message=remoteSurface::encode(@{@"pid":@(getpid()),@"surfaces":surfaces});
     if(![publishedSurfaces isEqual:message]){
@@ -1667,7 +1689,7 @@ std::string status(){
     for(NSDictionary *clock in inertClocks)if([clock[@"window"] ignoresMouseEvents] && [clock[@"root"] isAccessibilityHidden])++inert;
     return (installed?"PASS: ":"ERROR: ")+std::string("status preview ")+(installed?"on":"off")+", hosted="+std::to_string(entries.count)+", custom="+std::to_string(customs)+
         ", raster="+std::to_string(raster)+", rasterItems="+rasterItems.UTF8String+", retired="+std::to_string(retiredItems)+", displayRequests="+std::to_string(displayRequests)+", rasterMarks="+std::to_string(rasterMarks)+", pixelRenders="+std::to_string(pixelRenders)+", pixelPublishes="+std::to_string(pixelPublishes)+", pixelUnchanged="+std::to_string(pixelUnchanged)+", pixelFailures="+std::to_string(pixelFailures)+
-        ", integrated="+std::to_string(panelMode)+", pixelBound="+std::to_string(boundPixels)+", pixelCapable="+std::to_string(capable)+", announcedWidth="+std::to_string(announcedWidth)+
+        ", integrated="+std::to_string(panelMode)+", pixelBound="+std::to_string(boundPixels)+", pixelCapable="+std::to_string(capable)+", restricted="+std::to_string(restrictedOwner())+", announcedWidth="+std::to_string(announcedWidth)+
         ", pixelLastResult="+std::to_string(pixelLastResult)+
         ", nativeInputs="+std::to_string(nativeInputs)+", visibleInputs="+std::to_string(visibleInputs)+", inputFrames="+sourceFrames.UTF8String+
         ", inertClocks="+std::to_string(inert)+", trayRight="+std::to_string((long long)llround(panelRight))+", panelSpace="+std::to_string(panelSpace)+
@@ -1761,6 +1783,50 @@ void deliverInput(MAK4_STATUS_ENTRY *entry,NSEventType type,NSPoint point,NSTime
     }
     setCurrentEvent(previous);
 }
+// The host's slot for each item, from the control port or, for an owner without one, a notification.
+void applySourceLayout(NSArray *frames){
+    if(installed && panelMode)for(MAK4_STATUS_ENTRY *entry in entries){
+        if(entry->raster){
+            entry->slotVisible=NO;
+            for(NSDictionary *frame in frames)if([frame[@"window"] unsignedLongLongValue]==itemIdentity(entry)){
+                CGFloat scale=[frame[@"scale"] doubleValue];
+                if(std::isfinite(scale) && scale>0 && scale!=entry->slotScale){entry->slotScale=scale;entry->dirty=YES;}
+                // A host without cells leaves the owner's own sizes.
+                NSSize cell=[frame[@"cell"] isKindOfClass:NSString.class]?NSSizeFromString(frame[@"cell"]):NSZeroSize;
+                if(std::isfinite(cell.width) && std::isfinite(cell.height) && cell.width>0 && cell.height>0 && !NSEqualSizes(cell,entry->cell)){entry->cell=cell;entry->dirty=YES;}
+                entry->pixelBound=YES;entry->slotVisible=[frame[@"visible"] boolValue];setSlot(entry,NSRectFromString(frame[@"frame"]));
+                entry->popupEdge=[frame[@"popup"] isKindOfClass:NSNumber.class]?[frame[@"popup"] doubleValue]:NAN;
+                entry->popupSpacing=[frame[@"popupSpacing"] doubleValue];
+                setPanelDrawn(entry,[frame[@"drawn"] boolValue]);break;
+            }
+            if(entry->dirty)scheduleLayout();
+            continue;
+        }
+        entry->nativeInput=YES;
+        ((MAK4_STATUS_PANEL *)entry->host).hostedInput=YES;
+        [entry->host _setOcclusionStateIsVisible:YES];
+        NSDictionary *placement=nil;
+        for(NSDictionary *frame in frames)if([frame[@"window"] integerValue]==entry->host.windowNumber){placement=frame;break;}
+        entry->slotVisible=placement && [placement[@"visible"] boolValue];
+        entry->popupEdge=[placement[@"popup"] isKindOfClass:NSNumber.class]?[placement[@"popup"] doubleValue]:NAN;
+        entry->popupSpacing=[placement[@"popupSpacing"] doubleValue];
+        if(placement){
+            setSlot(entry,NSRectFromString(placement[@"frame"]));
+            if(entry->nativeInput){
+                NSView *ownView=getter(entry->item,"view");
+                bool own=flag(ownView,"mak4OwnTrayView").value_or(false);
+                placeSource(entry,entry->panelSlot,own?entry->panelSlot.size:entry->root.frame.size);
+            }
+
+        }
+        // A source without a slot (hidden panel, other display) is off screen.
+        if(entry->nativeInput){
+            entry->host.ignoresMouseEvents=!entry->slotVisible;
+            if(!entry->slotVisible){if(entry->host.visible)[entry->host orderOut:nil];}
+            else if(!entry->host.visible)[entry->host orderFrontRegardless];
+        }
+    }
+}
 extern "C" const char *mak4_menubar_status_call(const char *command,const char *directory){
     static thread_local std::string threadReply;
     // Each native injector worker copies its own response after main-queue delivery.
@@ -1781,43 +1847,7 @@ extern "C" const char *mak4_menubar_status_call(const char *command,const char *
         if(!strcmp(command,"remote-layout")){
             NSArray *frames=remoteSurface::decode(@(directory));
             if(![frames isKindOfClass:NSArray.class]){*response="ERROR: malformed source layout.\n";return;}
-            if(installed && panelMode)for(MAK4_STATUS_ENTRY *entry in entries){
-                if(entry->raster){
-                    entry->slotVisible=NO;
-                    for(NSDictionary *frame in frames)if([frame[@"window"] unsignedLongLongValue]==itemIdentity(entry)){
-                        CGFloat scale=[frame[@"scale"] doubleValue];
-                        if(std::isfinite(scale) && scale>0 && scale!=entry->slotScale){entry->slotScale=scale;entry->dirty=YES;}
-                        // A host without cells leaves the owner's own sizes.
-                        NSSize cell=[frame[@"cell"] isKindOfClass:NSString.class]?NSSizeFromString(frame[@"cell"]):NSZeroSize;
-                        if(std::isfinite(cell.width) && std::isfinite(cell.height) && cell.width>0 && cell.height>0 && !NSEqualSizes(cell,entry->cell)){entry->cell=cell;entry->dirty=YES;}
-                        entry->pixelBound=YES;entry->slotVisible=[frame[@"visible"] boolValue];setSlot(entry,NSRectFromString(frame[@"frame"]));
-                        entry->popupEdge=[frame[@"popup"] isKindOfClass:NSNumber.class]?[frame[@"popup"] doubleValue]:NAN;
-                        entry->popupSpacing=[frame[@"popupSpacing"] doubleValue];
-                        setPanelDrawn(entry,[frame[@"drawn"] boolValue]);break;
-                    }
-                    if(entry->dirty)scheduleLayout();
-                    continue;
-                }
-                entry->nativeInput=YES;
-                ((MAK4_STATUS_PANEL *)entry->host).hostedInput=YES;
-                [entry->host _setOcclusionStateIsVisible:YES];
-                NSDictionary *placement=nil;
-                for(NSDictionary *frame in frames)if([frame[@"window"] integerValue]==entry->host.windowNumber){placement=frame;break;}
-                entry->slotVisible=placement && [placement[@"visible"] boolValue];
-                entry->popupEdge=[placement[@"popup"] isKindOfClass:NSNumber.class]?[placement[@"popup"] doubleValue]:NAN;
-                entry->popupSpacing=[placement[@"popupSpacing"] doubleValue];
-                if(placement){
-                    setSlot(entry,NSRectFromString(placement[@"frame"]));
-                    if(entry->nativeInput && !NSEqualRects(entry->host.frame,entry->panelSlot))[entry->host setFrame:entry->panelSlot display:NO];
-                }
-                // A source without a slot (hidden panel, other display) is off screen.
-                if(entry->nativeInput){
-                    entry->host.ignoresMouseEvents=!entry->slotVisible;
-                    if(!entry->slotVisible){if(entry->host.visible)[entry->host orderOut:nil];}
-                    else if(!entry->host.visible)[entry->host orderFrontRegardless];
-                }
-            }
-            *response="PASS: source layout applied.\n";return;
+            applySourceLayout(frames);*response="PASS: source layout applied.\n";return;
         }
         if(!strcmp(command,"inspect")){*response=inventory();return;}
         if(!strcmp(command,"restore")){*response=restore()?"PASS: status preview removed; native status items restored.\n":"ERROR: native status restoration failed; windowless items retained.\n";return;}
@@ -1855,6 +1885,12 @@ extern "C" const char *mak4_menubar_status_call(const char *command,const char *
             if(panelMode){
                 NSDistributedNotificationCenter *center=NSDistributedNotificationCenter.defaultCenter;
                 [panelObservers addObject:[center addObserverForName:remoteSurface::channel(@"org.mak4.panel.status-layout") object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note){applyPanelLayout(note.object);}]];
+                // An owner without a control port hears its slots here (panel-host.mm postSourceLayouts).
+                [panelObservers addObject:[center addObserverForName:remoteSurface::channel(@"org.mak4.panel.source-layout") object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note){
+                    NSDictionary *layout=[note.object isKindOfClass:NSString.class]?remoteSurface::decode(note.object):nil;
+                    if([layout isKindOfClass:NSDictionary.class] && [layout[@"port"] isEqual:remoteSurface::ownPort()] && [layout[@"frames"] isKindOfClass:NSArray.class])
+                        applySourceLayout(layout[@"frames"]);
+                }]];
                 // A (re)started panel host asks every owner for its width again.
                 [panelObservers addObject:[center addObserverForName:remoteSurface::channel(@"org.mak4.panel.status-request") object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *){
                     if(installed){
