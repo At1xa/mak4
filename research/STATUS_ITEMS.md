@@ -93,29 +93,10 @@ smaller type.
 
 ### Hot-path worklist
 
-The implementation order is reveal/layout, panel raster memory, WindowServer
-hooks, status rendering, then task/model and snapshot work. These are performance
-changes with the existing feature set retained.
-
-| Path | Current implementation | Remaining work |
-|---|---|---|
-| Fullscreen reveal | The owner callback only signals owner/Space identity. It performs no topology query, geometry gate, model-window layout or menu JSON publication. A retained endpoint and reusable binary buffer serve the common path; restricted delivery falls back to an amount-free notice. The host reads SLSGetSpaceMenuBarReveal and compares actual frame/visibility before movement or anchor publication, without a full measure. | Validate an independent fractional event source in the host before removing the coordinated owner callback. A probe finding no callbacks does not establish that no reliable notification exists. Owner popup anchors still follow changed point geometry. |
-| Composition/layout | Popup edge/spacing are computed once per window from its resolved surface. Active panels and tray identifiers are cached; tray views use an index. Source placements compare typed fields before rect strings or JSON. Failed sends remain uncommitted, owner churn prunes cache entries, and canceled publication cannot repopulate them. | Reduce transient placement dictionaries/boxing and remove source-window/frame protocols after their replacements cover all owners. |
-| Panel raster memory | raster-cache.c bounds panel cache ownership to 64 MiB/64 entries and WindowServer to 8 MiB/eight entries. Panel blur masks use exact repeated-column compaction and NSVisualEffectView capInsets; nonuniform masks fall back intact. Frame artwork and preparation of every pose remain full-width. | Compact translucent/opaque frames in both consumers, preserving exact border/mask semantics; retain necessary endpoint/in-flight poses. Measure physical/dirty memory and rendering cost. A single contentsCenter is not admitted for the current nonuniform frame. |
-| WindowServer root discovery and hooks | runtime.cpp scans all CAContexts and layer trees on reattachment and materializes layer names; the global setName: hook inspects named mutations. | Retain discovered roots and use consistency checks; rediscover on topology change or failed validation. Use native string equality and a cheap common-path gate. Establish the actual root-depth bound before reducing it. Keep CG/SLS client display calls out of WindowServer. |
-| Status rendering | Dirty renders allocate and clear a surface/context, then compare complete pixels to suppress unchanged publication. Published IOSurfaces remain immutable; owner and host references share backing storage. | Reduce allocation/clear/comparison work while preserving immutable in-flight frames. Surface reuse needs an explicit receiver/queue lifetime contract; an unchecked hash cannot replace exact equality. Measure dirty-region approaches against these small cells. |
-| Legacy desktop copies | No mak4 desktop capture/copy producer or per-item copy registry remains. Hosted sources retain their live view/context path. | Retire the remaining hosted source windows and contexts when windowless coverage is complete. |
-| Task model and artwork | Activation-only events update selection records without application enumeration or deep comparison. Structural events and unknown/replaced PID identities retain full reconciliation. Theme prefixes/margins are resolved once; integer prefix identities key a 32-image LRU. Buttons retain normal/hover images and skip image requests for unchanged theme/state/size/scale/direction. Rendering and artwork are unchanged. | Preserve event coverage and failure recovery. |
-| Preview/clock metrics | Intrinsic size and layout both evaluate metrics; height changes can rebuild clock drawing. Task counts/launcher presence follow item changes, avoiding repeated item walks in sizing/layout. Clock accessibility text is cached by its date/time inputs, and task-button arrays are cached per item revision. | Cache resolved geometry/metrics and invalidate from the relevant size, configuration, font, locale and content setters. Check other owner-churn retention. |
-| Window snapshots | Native frame discovery, source validation and coverage have separate snapshots; source validation already reuses unchanged membership. | Share compatible snapshots per event batch or query exact IDs. Preserve off-screen discovery and ownership validation: OnScreenOnly is not valid for every caller. Keep coverage invalidation separate from reveal-only movement. |
-
-The existing status-owner removal path erases `_statusSent`. Placement-port
-snapshots are pruned from the set of currently published owners. No performance
-claim should count those entries as an unbounded cache without checking their
-current cleanup paths.
-
-Raster byte measurements and the compact-artwork boundary are in
-[panel rasters](PANEL_RASTERS.md).
+The numbered [remaining optimization work](../PANEL_CHECKLIST.md#optimization)
+is maintained in PANEL_CHECKLIST.md. It covers metrics, retained state,
+window snapshots, raster artwork, WindowServer discovery/hooks, status rendering,
+runtime orchestration, blur and independent reveal notifications.
 
 ### Registration
 
