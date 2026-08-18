@@ -468,7 +468,46 @@ test: test-preview-capture
 TRAY_APPLETS := build/tray-applets.o build/tray-battery.o build/tray-keyboard.o build/tray-playing.o build/tray-sound.o build/tray-art.o build/battery-icon.o
 TRAY_APPLET_LIBS := -framework Carbon -framework CoreAudio -framework CoreText -framework ImageIO -framework IOKit
 # The panel side adds the Core Animation expander (src/panel/tray-expander.m).
-PANEL_TRAY := $(TRAY_APPLETS) build/tray-expander.o build/status-record.o build/tray-grid.o build/status-order.o build/tray-layout.o build/tray-accessibility.o build/fade-sources.o
+PANEL_TRAY := $(TRAY_APPLETS) build/tray-expander.o build/status-record.o build/tray-grid.o build/status-order.o build/tray-layout.o build/tray-accessibility.o build/fade-sources.o build/source-layout.o build/composition-cache.o build/menu-notice.o build/menu-signal.o
+
+build/menu-notice.o: src/menubar/menu-notice.c src/menubar/menu-notice.h
+	@mkdir -p build
+	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -c $< -o $@
+
+build/source-layout.o: src/panel/source-layout.m src/panel/source-layout.h
+	@mkdir -p build
+	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc -c $< -o $@
+
+build/composition-cache.o: src/panel/composition-cache.m src/panel/composition-cache.h
+	@mkdir -p build
+	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc -c $< -o $@
+
+build/menu-signal.o: src/menubar/menu-signal.c src/menubar/menu-signal.h
+	@mkdir -p build
+	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -c $< -o $@
+
+build/panel-items build/panel-host-test build/panel-fallback-test build/panel-fallback-model-test: build/menu-signal.o
+build/menubar-bar.dylib: build/menu-signal.o src/menubar/menu-signal.h
+
+build/menu-notice-test: tests/menu-notice.c build/menu-notice.o
+	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra $< build/menu-notice.o -o $@
+
+build/source-layout-test: tests/source-layout.m build/source-layout.o build/composition-cache.o
+	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc $< build/source-layout.o build/composition-cache.o -framework AppKit -o $@
+
+.PHONY: test-menu-notice test-source-layout
+test-menu-notice: build/menu-notice-test
+	./build/menu-notice-test
+test-source-layout: build/source-layout-test
+	./build/source-layout-test
+test: test-menu-notice test-source-layout
+
+build/menu-signal-test: tests/menu-signal.c build/menu-signal.o
+	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra $< build/menu-signal.o -framework CoreFoundation -o $@
+.PHONY: test-menu-signal
+test-menu-signal: build/menu-signal-test
+	./build/menu-signal-test
+test: test-menu-signal
 
 build/fade-sources.o: src/panel/fade-sources.m src/panel/fade-sources.h
 	@mkdir -p build
@@ -536,7 +575,7 @@ test-remote-surface: build/remote-surface-test
 test: test-remote-surface
 build/menubar-bar.dylib: src/menubar/bar.mm src/menubar/work-area.hpp src/menubar/native-title-owner.hpp src/menubar/popup-menu.hpp src/menubar/reveal-state.hpp src/menubar/clock.hpp src/panel/clock-renderer.hpp src/panel/row-geometry.hpp src/menubar/native-events.hpp src/menubar/surface-config.hpp $(MENU_PANEL_DEPS) | build/mak4-hash
 	@mkdir -p build
-	$(CXX) $(DYLIB) -fobjc-arc -DMAK4_BAR_VIEW=MAK4BarView_$$(build/mak4-hash -a 256 $^ | build/mak4-hash -a 256 | cut -c1-16) $< build/menu-panel.o $(filter-out -lobjc,$(CACHE_LIBS)) -framework AppKit -framework QuartzCore -framework CoreText -o $@
+	$(CXX) $(DYLIB) -fobjc-arc -DMAK4_BAR_VIEW=MAK4BarView_$$(build/mak4-hash -a 256 $^ | build/mak4-hash -a 256 | cut -c1-16) $< build/menu-panel.o build/menu-signal.o $(filter-out -lobjc,$(CACHE_LIBS)) -framework AppKit -framework QuartzCore -framework CoreText -o $@
 
 build/cache-publish.o: src/cache-publish.c src/cache-publish.h
 	@mkdir -p build
