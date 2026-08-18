@@ -257,7 +257,9 @@ task-applet.mm shares icon/frame caches and stable item views.
 margins once per shared theme. Integer identities share aliased prefixes in
 the existing 32-image LRU. `presentation-cache.m` retains each button's image
 wrappers until theme, state, dimensions, scale or direction changes. Failed
-wrapper preparation preserves the previous pair for retry. Item revisions
+wrapper preparation preserves the previous pair for retry. Task counts and
+launcher presence are cached when items change, avoiding item walks in width
+queries and layout. Item revisions
 replace the cached task-button accessibility array; clock date/time changes
 replace its cached accessibility string. Each button/preview clears its own
 retained presentation state on destruction. Artwork and rendering paths are
