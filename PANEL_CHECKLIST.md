@@ -195,6 +195,14 @@ measure end-to-end latency and child-process counts before and after each port.
 
 Source inspection identifies these candidates; speedups require measurement.
 
+The [hot-path worklist](research/STATUS_ITEMS.md#hot-path-worklist) orders the
+remaining work: panel raster memory, WindowServer root discovery/name hooks,
+status allocation/copy work, task-model/theme/metrics caches and compatible
+window snapshots. Reveal uses amount-free owner wake-ups and host-owned amount
+reads/window movement; a host-only fractional event source still needs validation.
+Popup geometry, tray-child lookup and placement-field comparison are cached.
+Retain immutable published surfaces and off-screen discovery where required.
+
 1. [x] **Production install manifest.** `make production` writes
    `build/.production-manifest`; the installer copies only those entries. Probes,
    benchmarks and test dylibs stay in `build/`, so earlier development builds do

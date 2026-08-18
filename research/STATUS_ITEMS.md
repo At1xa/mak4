@@ -44,7 +44,7 @@ services is not a valid substitute.
 | System state | Panel tracks battery, sound, playing state and keyboard; owner reports Wi-Fi, Bluetooth and expander state | One necessary subscription per state source; move remaining state into the panel where access and equivalent behavior are established |
 | Third-party pixels | Converted custom views and plain buttons render IOSurfaces in their owners on change | Change-driven, immutable surfaces with minimal metadata and no redundant rendering or copies |
 | Sandboxed owners | Owners refused bootstrap lookup/control registration retain hosted source windows and notification-based slot delivery | Direct capability transport for pixels, input and control; windowless rendering in the panel |
-| Geometry and animation | Host caches tray cells; pushes slots and popup anchors to owners; hosted sources follow pushed frames | Panel movement, reveal, fade, hover and cell placement require no owner round trip; owners receive only geometry needed for a genuine owner action or content-size change |
+| Geometry and animation | Host reads reveal, moves its windows directly, caches popup geometry and compares source placements before serialization; an owner supplies amount-free wake-ups | Establish a host-only fractional event source, retire hosted sources and reduce owner geometry updates to genuine popup/content needs |
 | Status lifecycle | Covered base constructors create no native status window; pre-existing items and uncovered subclasses retain model windows | Logical item identity and inventory independent of native windows and WindowServer registration |
 | Global Menu | Host draws titles; owner retains native menu models and closed anchor windows | Windowless anchors and direct actions, retaining menu behavior |
 | Mission Control | Dock's native transaction applies the same alpha to panel windows and verified hosted tray sources | Every tray item is part of the panel composition; no separate source membership or owner disappearance step |
@@ -90,6 +90,29 @@ Use compact storage only where bounds are established. Native window IDs are
 eliminating windows, allocations, work and messages before tuning scalar sizes.
 Do not trade overflow safety, identity integrity or equivalent behavior for a
 smaller type.
+
+### Hot-path worklist
+
+The implementation order is reveal/layout, panel raster memory, WindowServer
+hooks, status rendering, then task/model and snapshot work. These are performance
+changes with the existing feature set retained.
+
+| Path | Current implementation | Remaining work |
+|---|---|---|
+| Fullscreen reveal | The owner callback only signals owner/Space identity. It performs no topology query, geometry gate, model-window layout or menu JSON publication. A retained endpoint and reusable binary buffer serve the common path; restricted delivery falls back to an amount-free notice. The host reads SLSGetSpaceMenuBarReveal and compares actual frame/visibility before movement or anchor publication, without a full measure. | Validate an independent fractional event source in the host before removing the coordinated owner callback. A probe finding no callbacks does not establish that no reliable notification exists. Owner popup anchors still follow changed point geometry. |
+| Composition/layout | Popup edge/spacing are computed once per window from its resolved surface. Active panels and tray identifiers are cached; tray views use an index. Source placements compare typed fields before rect strings or JSON. Failed sends remain uncommitted, owner churn prunes cache entries, and canceled publication cannot repopulate them. | Reduce transient placement dictionaries/boxing and remove source-window/frame protocols after their replacements cover all owners. |
+| Panel raster memory | panel-image.cpp retains up to 64 full-size images without a byte budget; background preparation warms all gap poses with frame, opaque frame and mask. WindowServer also retains full-width bar art. | Render compact stretchable/tiled theme assets with exact border/mask semantics, add a byte budget, and retain only necessary endpoint/in-flight poses. Verify pixel equivalence and measure physical/dirty memory before and after. |
+| WindowServer root discovery and hooks | runtime.cpp scans all CAContexts and layer trees on reattachment and materializes layer names; the global setName: hook inspects named mutations. | Retain discovered roots and use consistency checks; rediscover on topology change or failed validation. Use native string equality and a cheap common-path gate. Establish the actual root-depth bound before reducing it. Keep CG/SLS client display calls out of WindowServer. |
+| Status rendering | Dirty renders allocate and clear a surface/context, then compare complete pixels to suppress unchanged publication. Published IOSurfaces remain immutable; owner and host references share backing storage. | Reduce allocation/clear/comparison work while preserving immutable in-flight frames. Surface reuse needs an explicit receiver/queue lifetime contract; an unchecked hash cannot replace exact equality. Measure dirty-region approaches against these small cells. |
+| Legacy desktop copies | DesktopCopies can recapture normal-desktop content on each present(). | Use explicit redraw/appearance/size invalidation only while this path remains necessary; delete capture/copy production once all owners use windowless publication. |
+| Task model and artwork | Model snapshots rebuild application records and deep-compare them. Theme lookups rebuild prefixes and retain/release images during layout. | Separate active-PID changes from structural revisions, cache resolved theme prefixes/margins with integer keys, and retain each button's current images until its state changes. |
+| Preview/clock metrics | Intrinsic size and layout both evaluate metrics; height changes can rebuild clock drawing. | Cache one resolved geometry/metrics value and invalidate it from the relevant size, configuration, font, locale and content setters. Cache accessibility labels and task-button arrays by revision. |
+| Window snapshots | Native frame discovery, source validation and coverage have separate snapshots; source validation already reuses unchanged membership. | Share compatible snapshots per event batch or query exact IDs. Preserve off-screen discovery and ownership validation: OnScreenOnly is not valid for every caller. Keep coverage invalidation separate from reveal-only movement. |
+
+The existing status-owner removal path erases `_statusSent`. Placement-port
+snapshots are pruned from the set of currently published owners. No performance
+claim should count those entries as an unbounded cache without checking their
+current cleanup paths.
 
 ### Registration
 
@@ -305,6 +328,10 @@ acceptance remain separate from fixture and transaction validation.
 `tray-battery.c`, `tray-sound.c`, `tray-playing.c`, `tray-keyboard.c`,
 `tray-expander.m`, `tray-accessibility.m`, `fade-sources.m` - panel composition,
 state and hosted-source transition handling.
+
+`src/menubar/menu-notice.c`, `menu-signal.c`, `src/panel/source-layout.m`,
+`src/panel/composition-cache.m` - amount-free reveal wake-ups, notice compatibility,
+typed placement delivery/cleanup, indexed children and cached popup geometry.
 
 `research/local/decompiled`, `research/local/status-item-rea`,
 `research/local/plasma-6.8.2` - exact-build REA and KDE source inputs. Private
