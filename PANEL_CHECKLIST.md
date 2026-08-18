@@ -205,7 +205,9 @@ Retain immutable published surfaces and off-screen discovery where required.
 Task artwork now resolves prefixes/margins once, shares integer-keyed cached
 images, and skips unchanged per-button frame requests. Task accessibility
 arrays follow item revisions; clock accessibility labels follow date/time
-content. Model rebuilding and preview geometry/metrics remain open.
+content. Activation-only model updates copy only changed selection records;
+structural events retain full snapshots and exact comparison. Preview
+geometry/metrics remain open.
 The legacy mak4 desktop capture/copy producer and per-status-item copy
 registries are absent. Hosted source windows/contexts remain retirement work.
 Panel raster cache ownership is bounded to 64 MiB/64 entries; WindowServer's

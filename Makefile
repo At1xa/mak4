@@ -366,7 +366,19 @@ test-task-theme: build/task-theme-test
 	./build/task-theme-test
 test: test-task-theme
 
-build/menu-panel.o: build/panel-image.o build/raster-cache.o build/raster-stretch.o build/mask-image.o build/presentation-cache.o build/task-theme.o
+build/task-model.o: src/panel/task-model.m src/panel/task-model.h
+	@mkdir -p build
+	$(CC) -arch $(ARCH) -fobjc-arc -O2 -Wall -Wextra -fvisibility=hidden -c $< -o $@
+
+build/task-model-test: tests/task-model.m build/task-model.o
+	$(CC) -arch $(ARCH) -fobjc-arc -O2 -Wall -Wextra $^ -framework AppKit -o $@
+
+.PHONY: test-task-model
+test-task-model: build/task-model-test
+	./build/task-model-test
+test: test-task-model
+
+build/menu-panel.o: build/panel-image.o build/raster-cache.o build/raster-stretch.o build/mask-image.o build/presentation-cache.o build/task-theme.o build/task-model.o
 	ld -arch $(ARCH) -r -keep_private_externs $^ -o $@
 
 build/presentation-cache-test: tests/presentation-cache.m build/presentation-cache.o
@@ -1052,9 +1064,9 @@ build/panel-items: src/panel/items-cli.mm src/panel/panel-host.mm src/menubar/su
 	$(CXX) -arch $(ARCH) $(CXXFLAGS) -fobjc-arc src/panel/items-cli.mm src/panel/panel-host.mm src/panel/preview.mm src/panel/dock-items.mm src/panel/task-applet.mm build/menu-panel.o -framework AppKit -framework ApplicationServices -framework QuartzCore -framework UniformTypeIdentifiers $(filter-out -lobjc,$(CACHE_LIBS)) build/status-pixels.o $(PANEL_TRAY) -framework IOSurface $(TRAY_APPLET_LIBS) -lbsm -o $@
 	codesign --force --sign - --entitlements src/inject/entitlements.plist $@
 
-build/panel-items-test: tests/panel-items.mm tests/check.hpp src/panel/dock-items.mm src/panel/dock-items.hpp
+build/panel-items-test: tests/panel-items.mm tests/check.hpp src/panel/dock-items.mm src/panel/dock-items.hpp build/task-model.o
 	@mkdir -p build
-	$(CXX) $(CXXFLAGS) -fobjc-arc tests/panel-items.mm src/panel/dock-items.mm -framework AppKit -o $@
+	$(CXX) -arch $(ARCH) $(CXXFLAGS) -fobjc-arc tests/panel-items.mm src/panel/dock-items.mm build/task-model.o -framework AppKit -o $@
 
 build/panel-host-test: tests/panel-host.mm tests/check.hpp src/panel/panel-host.mm src/panel/preview.mm src/panel/preview.hpp src/menubar/surface-config.hpp src/panel/dock-items.mm $(TASK_APPLET_DEPS) $(MENU_PANEL_DEPS)
 	$(CXX) -arch $(ARCH) $(CXXFLAGS) -fobjc-arc tests/panel-host.mm src/panel/preview.mm src/panel/dock-items.mm src/panel/task-applet.mm build/menu-panel.o -framework AppKit -framework ApplicationServices -framework QuartzCore -framework UniformTypeIdentifiers $(filter-out -lobjc,$(CACHE_LIBS)) build/status-pixels.o $(PANEL_TRAY) -framework IOSurface $(TRAY_APPLET_LIBS) -lbsm -o $@
@@ -1121,9 +1133,9 @@ assets/oxygen-tasks/pieces.tsv: build/tasks-export | kde-sources
 	QT_QPA_PLATFORM=offscreen ./build/tasks-export oxygen/desktoptheme/oxygen/widgets/tasks.svg assets/oxygen-tasks
 	QT_QPA_PLATFORM=offscreen ./build/tasks-export --frames oxygen/desktoptheme/oxygen/widgets/tasks.svg assets/oxygen-tasks 16 96
 
-build/task-applet-test: tests/task-applet.mm tests/check.hpp src/panel/dock-items.mm src/panel/dock-items.hpp $(TASK_APPLET_DEPS) build/presentation-cache.o build/task-theme.o build/raster-cache.o
+build/task-applet-test: tests/task-applet.mm tests/check.hpp src/panel/dock-items.mm src/panel/dock-items.hpp $(TASK_APPLET_DEPS) build/presentation-cache.o build/task-theme.o build/raster-cache.o build/task-model.o
 	@mkdir -p build
-	$(CXX) -arch $(ARCH) $(CXXFLAGS) -fobjc-arc tests/task-applet.mm src/panel/dock-items.mm src/panel/task-applet.mm build/presentation-cache.o build/task-theme.o build/raster-cache.o -framework AppKit -framework ApplicationServices -framework QuartzCore -framework UniformTypeIdentifiers $(filter-out -lobjc,$(CACHE_LIBS)) -o $@
+	$(CXX) -arch $(ARCH) $(CXXFLAGS) -fobjc-arc tests/task-applet.mm src/panel/dock-items.mm src/panel/task-applet.mm build/presentation-cache.o build/task-theme.o build/raster-cache.o build/task-model.o -framework AppKit -framework ApplicationServices -framework QuartzCore -framework UniformTypeIdentifiers $(filter-out -lobjc,$(CACHE_LIBS)) -o $@
 
 # Foreground integration: only this signed windowless fixture is opened/terminated.
 build/PanelReopen.app/Contents/MacOS/PanelReopen: tests/panel-reopen-fixture.mm

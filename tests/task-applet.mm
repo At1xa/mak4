@@ -205,7 +205,7 @@ int main(int argc,char **argv){@autoreleasepool{try{
  [displayA start];[displayB start];
  check::that(shared.reads==1 && [displayA.items isEqual:displayB.items],"Two displays share one initial model read");
  shared.fixture=@[second];
- for(int i=0;i<4;++i)[NSWorkspace.sharedWorkspace.notificationCenter postNotificationName:NSWorkspaceDidActivateApplicationNotification object:nil];
+ for(int i=0;i<4;++i)[NSWorkspace.sharedWorkspace.notificationCenter postNotificationName:NSWorkspaceDidLaunchApplicationNotification object:nil];
  pump();check::that(shared.reads==2 && [displayA.items isEqual:shared.fixture] && displayA.items==displayB.items,"Shared event bursts update both applets with one snapshot");
  [displayA stop];shared.fixture=@[first,second];[NSWorkspace.sharedWorkspace.notificationCenter postNotificationName:NSWorkspaceDidLaunchApplicationNotification object:nil];pump();
  check::that(displayA.items.count==1 && displayB.items.count==2,"Stopping one display preserves collection for another");

@@ -245,6 +245,13 @@ release. This preserves custom controls that dequeue events in their own loop.
 
 src/panel/dock-items.mm collects pinned/running targets through preferences and
 Workspace events. Open/reveal uses LaunchServices and bookmark resolution.
+`task-model.m` separates activation from structural invalidation. Known active
+PID/bundle identities update only selection fields without enumerating apps or
+deep-comparing the model. Launch/termination, hide/unhide, preferences, badges
+and unknown or replaced PID identities retain full snapshot reconciliation.
+The model owns committed arrays; failed snapshots preserve them and structural
+dirty state for the next event. Revision checks reject a snapshot superseded by
+a nested publication. Scheduling and structural dirtiness remain independent.
 task-applet.mm shares icon/frame caches and stable item views.
 `task-theme.c` resolves the finite state/direction/hover prefix table and fixed
 margins once per shared theme. Integer identities share aliased prefixes in
