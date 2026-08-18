@@ -338,11 +338,19 @@ build/raster-cache.o: src/menubar/raster-cache.c src/menubar/raster-cache.h
 	@mkdir -p build
 	$(CC) -arch $(ARCH) -std=c99 -D_POSIX_C_SOURCE=200809L -O2 -Wall -Wextra -fvisibility=hidden -c $< -o $@
 
-build/panel-image.o: src/menubar/panel-image.cpp src/menubar/panel-image.hpp src/menubar/raster-cache.h src/dock/frame.hpp src/iconcache.hpp
+build/panel-image.o: src/menubar/panel-image.cpp src/menubar/panel-image.hpp src/menubar/raster-cache.h src/menubar/raster-stretch.h src/dock/frame.hpp src/iconcache.hpp
 	@mkdir -p build
 	$(CXX) -arch $(ARCH) $(CXXFLAGS) -fvisibility=hidden -fvisibility-inlines-hidden -c $< -o $@
 
-build/menu-panel.o: build/panel-image.o build/raster-cache.o
+build/raster-stretch.o: src/menubar/raster-stretch.c src/menubar/raster-stretch.h
+	@mkdir -p build
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fvisibility=hidden -c $< -o $@
+
+build/mask-image.o: src/menubar/mask-image.m src/menubar/mask-image.h
+	@mkdir -p build
+	$(CC) -arch $(ARCH) -fobjc-arc -O2 -Wall -Wextra -fvisibility=hidden -c $< -o $@
+
+build/menu-panel.o: build/panel-image.o build/raster-cache.o build/raster-stretch.o build/mask-image.o
 	ld -arch $(ARCH) -r -keep_private_externs $^ -o $@
 
 build/raster-cache-test: tests/raster-cache.c build/raster-cache.o
@@ -353,16 +361,38 @@ test-raster-cache: build/raster-cache-test
 	./build/raster-cache-test
 test: test-raster-cache
 
+build/raster-stretch-test: tests/raster-stretch.c build/raster-stretch.o
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra $^ -framework CoreGraphics -framework CoreFoundation -o $@
+
+.PHONY: test-raster-stretch
+test-raster-stretch: build/raster-stretch-test
+	./build/raster-stretch-test
+test: test-raster-stretch
+
+build/panel-mask-stretch.o: research/tools/panel-mask-stretch.m src/menubar/mask-image.h src/menubar/raster-stretch.h
+	@mkdir -p build
+	$(CC) -arch $(ARCH) -fobjc-arc -O2 -Wall -Wextra -c $< -o $@
+
+build/panel-mask-stretch: research/tools/panel-raster-render.cpp build/panel-mask-stretch.o build/menu-panel.o
+	$(CXX) -arch $(ARCH) $(CXXFLAGS) $^ $(CACHE_LIBS) -framework AppKit -framework QuartzCore -framework Metal -o $@
+
+.PHONY: probe-panel-mask-stretch
+probe-panel-mask-stretch: build/panel-mask-stretch
+	./build/panel-mask-stretch assets/oxygen-panel
+
 build/panel-raster-probe.o: research/tools/panel-raster.c
 	@mkdir -p build
 	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -c $< -o $@
 
 build/panel-raster-probe: research/tools/panel-raster-render.cpp build/panel-raster-probe.o build/menu-panel.o
-	$(CXX) -arch $(ARCH) $(CXXFLAGS) -DMAK4_RASTER_STATS $^ $(CACHE_LIBS) -o $@
+	$(CXX) -arch $(ARCH) $(CXXFLAGS) -DMAK4_RASTER_STATS $^ $(CACHE_LIBS) -framework AppKit -o $@
+
+build/panel-raster-compact-probe: research/tools/panel-raster-render.cpp build/panel-raster-probe.o build/menu-panel.o
+	$(CXX) -arch $(ARCH) $(CXXFLAGS) -DMAK4_RASTER_STATS -DMAK4_COMPACT_MASKS $^ $(CACHE_LIBS) -framework AppKit -o $@
 
 build/panel-test: tests/panel.cpp tests/check.hpp build/menu-panel.o src/menubar/panel-geometry.hpp src/menubar/panel-image.hpp src/dock/frame.hpp src/iconcache.hpp
 	@mkdir -p build
-	$(CXX) -arch $(ARCH) $(CXXFLAGS) $< build/menu-panel.o $(CACHE_LIBS) -o $@
+	$(CXX) -arch $(ARCH) $(CXXFLAGS) $< build/menu-panel.o $(CACHE_LIBS) -framework AppKit -o $@
 
 
 build/panel-background-test: tests/panel-background.mm tests/check.hpp src/menubar/panel-geometry.hpp src/menubar/panel-background.hpp src/menubar/panel-appearance.hpp src/menubar/panel-covered.hpp src/menubar/surface-config.hpp src/menubar/panel-image.hpp build/menu-panel.o

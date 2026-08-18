@@ -183,6 +183,13 @@ Failed rendering or admission leaves displayed images valid; an image larger
 than the budget is returned without cache ownership. Clear releases only cache
 references. The panel serializes calls with its existing asset lock;
 WindowServer uses its serialized layer/control path.
+Panel blur masks use `raster-stretch.c`: an exact repeated middle becomes two
+constant columns between symmetric retained caps, with a constant-pixel filter
+guard. The compact image has power-of-two width. `mask-image.m` supplies its
+point-sized caps to NSVisualEffectView; full-width fallback keeps the ordinary
+image size and no caps. A host whose backing scale has not yet matched its
+target display uses the ordinary mask. Cache identity distinguishes compact from ordinary
+masks. Full-size masks used temporarily to render frame artwork are unchanged.
 The clock has a small text backing under the shared body, rather
 than forcing a full-width bitmap to resize on every animation step.
 

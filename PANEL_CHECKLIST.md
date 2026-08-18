@@ -203,8 +203,10 @@ reads/window movement; a host-only fractional event source still needs validatio
 Popup geometry, tray-child lookup and placement-field comparison are cached.
 Retain immutable published surfaces and off-screen discovery where required.
 Panel raster cache ownership is bounded to 64 MiB/64 entries; WindowServer's
-cache is bounded to 8 MiB/eight entries. Full-width rendering and warming every
-gap pose remain. Compact artwork and endpoint/in-flight retention are next;
+cache is bounded to 8 MiB/eight entries. Blur masks use compact exact repeated
+columns with resizable NSVisualEffectView caps. Full-width frame rendering and
+warming every gap pose remain. Compact frame artwork and endpoint/in-flight
+retention are next;
 the existing nonuniform frame cannot use an unverified single contentsCenter.
 
 1. [x] **Production install manifest.** `make production` writes
