@@ -203,8 +203,9 @@ Native parents, constraints and classes are saved for restoration. The staged
 validation and remaining input/lifecycle work are in
 [status items](STATUS_ITEMS.md).
 
-For unconverted items, status.mm moves native status roots into source panels. Standard buttons
-retain actions; custom views retain their native class. Distributed layout
+For unconverted items, status.mm moves native status roots into live source
+panels, without a mak4 desktop capture/copy registry. Standard buttons retain
+actions; custom views retain their native class. Distributed layout
 messages carry destination Space and overview state. Integrated mode publishes
 one live context per item instead of creating per-Space tray windows. The host
 packs application applets to the left of system tray grids, using the grid flag
