@@ -202,6 +202,10 @@ window snapshots. Reveal uses amount-free owner wake-ups and host-owned amount
 reads/window movement; a host-only fractional event source still needs validation.
 Popup geometry, tray-child lookup and placement-field comparison are cached.
 Retain immutable published surfaces and off-screen discovery where required.
+Panel raster cache ownership is bounded to 64 MiB/64 entries; WindowServer's
+cache is bounded to 8 MiB/eight entries. Full-width rendering and warming every
+gap pose remain. Compact artwork and endpoint/in-flight retention are next;
+the existing nonuniform frame cannot use an unverified single contentsCenter.
 
 1. [x] **Production install manifest.** `make production` writes
    `build/.production-manifest`; the installer copies only those entries. Probes,

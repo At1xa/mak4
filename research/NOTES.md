@@ -174,8 +174,16 @@ constant local content geometry and take their screen frame from their own
 source window, which sits at its slot. Tray dimension/lifecycle broadcasts are
 separate from the frame push. Menus and tray items switch in one click, in either
 direction.
-The nine rounded Oxygen poses are prepared at setup and retained in the bounded
-artwork cache. The clock has a small text backing under the shared body, rather
+The nine rounded Oxygen poses are prepared at setup. `raster-cache.c` owns the
+rendered-image LRU, bounded by 64 MiB and 64 entries in the panel, and 8 MiB and
+eight entries in WindowServer. Accounting uses CGImage row bytes times height;
+decoded assets, layer backing and caller-held images are outside that budget.
+Successful admission retains the image and copies its key before eviction.
+Failed rendering or admission leaves displayed images valid; an image larger
+than the budget is returned without cache ownership. Clear releases only cache
+references. The panel serializes calls with its existing asset lock;
+WindowServer uses its serialized layer/control path.
+The clock has a small text backing under the shared body, rather
 than forcing a full-width bitmap to resize on every animation step.
 
 status.mm detaches owned views declaring `mak4WindowlessTrayView` without
