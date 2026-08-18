@@ -48,10 +48,10 @@ Contracts and implementation boundaries:
    `make test-panel-fade` checks it live.
 2. [ ] Replace status registration, ordering, assignment, replication and wake/
    recreation handling with windowless status items drawn by the panel, in the
-   stages of [status items](research/STATUS_ITEMS.md#stages): REA and
-   fixture, IOSurface transport, owned Oxygen views, input, third-party items,
-   Control Center modules, registration, accessibility and ordering, Global Menu
-   model windows, system icons from state, removal of interim paths. Preserve
+   remaining stages of [status items](research/STATUS_ITEMS.md#stages): sandboxed
+   transport, model-window retirement, remaining third-party content, tray
+   containment geometry, owner/state work, Global Menu anchors, interim-path
+   cleanup and compatibility acceptance. Preserve
    item APIs, settings, custom views, actions, drag/hold semantics, accessibility
    and owner restart behaviour. Converted slots expose accessibility labels and
    presses. Current priorities are sandboxed pixel/control transport,

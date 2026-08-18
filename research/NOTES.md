@@ -104,8 +104,8 @@ UUID, getter instructions, ivar layouts and hook encodings before interception. 
 have no native window or WindowServer registration; opaque identities address
 their published pixels and input slots. Existing items still use the conversion
 path in `status.mm`. Allocation failure during restoration retains windowless
-state and supports retry. Coverage is specified in
-[status lifecycle](STATUS_ITEMS.md#registration).
+state and supports retry. Remaining lifecycle work is listed in the
+[status-item stages](STATUS_ITEMS.md#stages).
 
 `status-contract.c` checks the native build and layout for status consumers.
 `icon-owner.m` finds logical items in AppKit's admitted inventory and keeps weak
