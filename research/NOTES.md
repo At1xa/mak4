@@ -13,11 +13,12 @@ writes cover newly cached variants before retrying. Preparation, cache coverage
 and size audits run with bounded parallelism. Foreign applied backups retain
 ownership of their targets.
 
-The C command executes `src/cmd/appicon.sh` and `src/cmd/foldericon.sh` for
-single-icon operations; both source `src/cli.sh` for elevation. C elevation and
-the shell helper use `src/askpass.sh` for sudo's graphical password prompt.
-`src/report.c:rss()` uses a shell-backed `ps` fallback when libproc cannot read
-resident memory. These are the remaining active shell boundaries.
+The C command runs `build/appicon-core` and `build/foldericon-core` for
+single-icon operations through `src/icons.c`; argument parsing, backup
+discovery and lifecycle stay in C, and privileged writes use the same C broker.
+`src/askpass.sh` supplies sudo's graphical password prompt. `src/report.c:rss()`
+uses a shell-backed `ps` fallback when libproc cannot read resident memory.
+These are the remaining active shell boundaries.
 
 `windowserver()` runs `build/mak4-windowserver` (`src/windowserver.c`) through
 `mak4-root`, whose executable allowlist admits that path. The controller finds

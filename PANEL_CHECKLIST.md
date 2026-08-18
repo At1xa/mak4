@@ -150,33 +150,26 @@ The installed dispatcher and theme controller are `src/mak4.c` and
 1. [x] **WindowServer controller.** `src/windowserver.c` replaces the shell
    controller; `mak4-root` admits `build/mak4-windowserver`. Installed on/off
    replaced a stale image, reapplied its height record and restored the bar.
-2. [ ] **Single app icons: `src/cmd/appicon.sh`.** The C dispatcher's
-   `app-icon` branch executes this script. Move argument parsing and lifecycle
-   into C, reusing `appicon-core`, `src/command.h` and the root broker.
-   Preserve small/large/match modes, size profiles, bundle IDs and paths,
-   default and explicit backups, login-user preparation, privileged writes,
-   verification, reset-list handling, refresh and update status 3 as a no-op.
-   Check every subcommand, malformed arguments, paths with spaces, failed
-   writes and restoration with disposable fixtures before live acceptance.
-3. [ ] **Single folder icons: `src/cmd/foldericon.sh`.** The `folder-icon`
-   branch executes it. Move dispatch and backup discovery into C, retaining
-   `foldericon-core`. Preserve match/canvas fitting, default folder artwork,
-   `--for` targets, the explicit-image requirement for other targets, applied
-   backup conflict checks, user/root separation, verification, update status
-   3 and refresh/restoration. Cover target aliases, argument errors, existing
-   backups and partial failure without changing shared-cache ownership.
-4. [ ] **Password prompt: `src/askpass.sh`.** Both C elevation and
-   `src/cli.sh` supply it as `SUDO_ASKPASS`. Replace it with a native askpass
-   executable; keep broker reuse, noninteractive sudo first, cancellation
-   and the per-run refusal flag. Objective-C is appropriate only for the Cocoa
-   secure-input dialog; keep broker/process logic in C. Preserve sudo's stdout
-   contract, keep passwords out of logs and command arguments, and verify
-   success, cancellation, no-GUI failure and subsequent broker reuse.
-5. [ ] **Shared elevation: `src/cli.sh`.** App-icon and folder-icon scripts
-   source it. Reuse C elevation
-   instead of porting another copy. Preserve source-checkout build checks,
-   the root/UID-derived socket identity, broker argument handling and refused
-   authorization behaviour. Remove it after its remaining consumers migrate.
+2. [x] **Single app icons: `src/icons.c`.** The `app-icon` branch runs
+   `build/appicon-core` through the C root broker. It preserves small/large/match
+   modes, size profiles, bundle IDs and paths, default and explicit backups,
+   login-user preparation, privileged writes, verification, reset-list handling,
+   refresh and update status 3 as a no-op.
+3. [x] **Single folder icons: `src/icons.c`.** The `folder-icon` branch runs
+   `build/foldericon-core`. It preserves match/canvas fitting, default folder
+   artwork, `--for` targets, the explicit-image requirement for other targets,
+   applied backup conflict checks, user/root separation, verification, update
+   status 3 and refresh/restoration.
+4. [ ] **Password prompt: `src/askpass.sh`.** C elevation supplies it as
+   `SUDO_ASKPASS`. Replace it with a native askpass executable; keep broker
+   reuse, noninteractive sudo first, cancellation and the per-run refusal flag.
+   Objective-C is appropriate only for the Cocoa secure-input dialog; keep
+   broker/process logic in C. Preserve sudo's stdout contract, keep passwords
+   out of logs and command arguments, and verify success, cancellation, no-GUI
+   failure and subsequent broker reuse.
+5. [x] **Shared elevation: `src/cli.sh`.** Removed. App and folder icons reuse
+   C elevation with the root/UID-derived socket identity, broker argument
+   handling and refused authorization behaviour.
 6. [x] **Unused shell copies.** The theme and window-buttons shell copies are
    removed; theme orchestration and `buttons_service()` run in C.
 7. [ ] **Shell inside C: `src/report.c:rss()`.** `popen()` runs `/bin/ps`
