@@ -132,7 +132,9 @@ int main(int argc,char **argv){@autoreleasepool{try{
  NSUInteger ownedAreas=0;for(NSTrackingArea *area in firstButton.trackingAreas)if(area.owner==firstButton)++ownedAreas;
  check::that(tracking && ownedAreas==1 && [firstButton.trackingAreas containsObject:tracking] && (tracking.options&NSTrackingInVisibleRect),"Task tracking updates reuse one area that follows the visible bounds");
  NSImage *normalFrame=[firstButton valueForKey:@"frameImage"],*hoverFrame=[firstButton valueForKey:@"hoverImage"];
+ NSArray *buttonArray=view.taskButtons;
  view.needsLayout=YES;[view layoutSubtreeIfNeeded];
+ check::that(view.taskButtons==buttonArray && view.accessibilityChildren==buttonArray,"Unchanged layouts and accessibility queries reuse the item-revision button array");
  check::that(normalFrame && hoverFrame && [firstButton valueForKey:@"frameImage"]==normalFrame && [firstButton valueForKey:@"hoverImage"]==hoverFrame,"Unchanged layouts reuse normal and hover NSImage wrappers");
  NSMutableDictionary *inactive=[first mutableCopy];inactive[@"active"]=@NO;
  view.items=@[inactive,second];[view layoutSubtreeIfNeeded];

@@ -244,8 +244,18 @@ release. This preserves custom controls that dequeue events in their own loop.
 
 src/panel/dock-items.mm collects pinned/running targets through preferences and
 Workspace events. Open/reveal uses LaunchServices and bookmark resolution.
-task-applet.mm shares icon/frame caches and stable item views. DigitalClock.hpp
-and clock-renderer.hpp implement KDE clock geometry and cached text drawing.
+task-applet.mm shares icon/frame caches and stable item views.
+`task-theme.c` resolves the finite state/direction/hover prefix table and fixed
+margins once per shared theme. Integer identities share aliased prefixes in
+the existing 32-image LRU. `presentation-cache.m` retains each button's image
+wrappers until theme, state, dimensions, scale or direction changes. Failed
+wrapper preparation preserves the previous pair for retry. Item revisions
+replace the cached task-button accessibility array; clock date/time changes
+replace its cached accessibility string. Each button/preview clears its own
+retained presentation state on destruction. Artwork and rendering paths are
+unchanged.
+DigitalClock.hpp and clock-renderer.hpp implement KDE clock geometry and cached
+text drawing.
 Clock changes are event-driven with a timer to the next minute.
 Dock compatibility is defined in [DOCK_COMPATIBILITY.md](DOCK_COMPATIBILITY.md).
 
