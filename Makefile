@@ -241,6 +241,14 @@ build/mak4-windowserver: src/windowserver.c src/util.c src/util.h
 build/mak4-report: src/report.c src/util.c src/util.h src/arg.h
 	@mkdir -p build
 	$(CC) -std=c99 -O2 -Wall -Wextra src/report.c src/util.c -o $@
+build/report-test: tests/report.c src/report.c src/util.c src/util.h
+	@mkdir -p build
+	$(CC) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement tests/report.c src/util.c -o $@
+.PHONY: test-report
+test-report: build/report-test build/mak4-report
+	./build/report-test
+	/bin/bash tests/report.sh
+test: test-report
 
 # Talks to the Dock runtimes once they are loaded (no lldb).
 build/dock-call: src/dock/call.cpp
@@ -511,7 +519,6 @@ test: all build/mak4 build/panel-preview-test build/panel-row-test build/task-ap
 	bash tests/menubar-control-port.sh
 	./build/backup-test
 	./build/preview-test
-	/bin/bash tests/report.sh
 
 # Live checks: foreground windows, real menus and signed disposable owners. Run alone, with the
 # native bar visible.

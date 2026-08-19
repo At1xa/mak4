@@ -16,9 +16,9 @@ ownership of their targets.
 The C command runs `build/appicon-core` and `build/foldericon-core` for
 single-icon operations through `src/icons.c`; argument parsing, backup
 discovery and lifecycle stay in C, and privileged writes use the same C broker.
-`src/askpass.sh` supplies sudo's graphical password prompt. `src/report.c:rss()`
-uses a shell-backed `ps` fallback when libproc cannot read resident memory.
-These are the remaining active shell boundaries.
+`src/askpass.sh` supplies sudo's graphical password prompt, the remaining active
+shell boundary. `src/report.c:rss()` uses direct `/bin/ps` execution and pipe
+capture when libproc cannot read resident memory, including privileged tasks.
 
 `windowserver()` runs `build/mak4-windowserver` (`src/windowserver.c`) through
 `mak4-root`, whose executable allowlist admits that path. The controller finds
