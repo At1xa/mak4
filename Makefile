@@ -582,9 +582,16 @@ build/menu-notice.o: src/menubar/menu-notice.c src/menubar/menu-notice.h
 	@mkdir -p build
 	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -c $< -o $@
 
-build/source-layout.o: src/panel/source-layout.m src/panel/source-layout.h
+build/source-layout-bridge.o: src/panel/source-layout.m src/panel/source-layout.h src/panel/source-layout-state.h
 	@mkdir -p build
 	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc -c $< -o $@
+
+build/source-layout-state.o: src/panel/source-layout-state.c src/panel/source-layout-state.h
+	@mkdir -p build
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -c $< -o $@
+
+build/source-layout.o: build/source-layout-bridge.o build/source-layout-state.o
+	ld -arch $(ARCH) -r -keep_private_externs $^ -o $@
 
 build/composition-cache.o: src/panel/composition-cache.m src/panel/composition-cache.h
 	@mkdir -p build
@@ -606,8 +613,12 @@ build/source-layout-test: tests/source-layout.m build/source-layout.o build/comp
 .PHONY: test-menu-notice test-source-layout
 test-menu-notice: build/menu-notice-test
 	./build/menu-notice-test
-test-source-layout: build/source-layout-test
+build/source-layout-state-test: tests/source-layout-state.c src/panel/source-layout-state.c src/panel/source-layout-state.h
+	@mkdir -p build
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement $< -framework CoreFoundation -o $@
+test-source-layout: build/source-layout-test build/source-layout-state-test
 	./build/source-layout-test
+	./build/source-layout-state-test
 test: test-menu-notice test-source-layout
 
 build/menu-signal-test: tests/menu-signal.c build/menu-signal.o

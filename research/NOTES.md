@@ -155,8 +155,13 @@ reads the native amount, compares its actual frame/visibility and updates popup
 anchors only on geometry changes. Steady-state wake-ups do not run a full
 measure; a target-array mismatch schedules cold topology reconciliation.
 `composition-cache.m` indexes tray children and retains per-window popup geometry;
-`source-layout.m` commits typed placement snapshots only after successful delivery
-and prunes retired ports. A host-only fractional event source remains unverified.
+`source-layout.m` commits placement snapshots only after successful delivery
+and prunes retired ports. `source-layout-state.c` stores each owner's frame
+counts and retained key/value pairs in one allocation, without copied placement
+dictionaries. All keys and full-width numeric identities retain Foundation
+equality semantics. Snapshot allocation failure preserves the prior committed
+state; cancellation or reentrant publication prevents stale commit. A host-only
+fractional event source remains unverified.
 `fade-sources.m` adds hosted tray windows after validating their declared PID
 against WindowServer. Membership queries run only on source changes or a later
 metadata retry; Dock animation frames use the cached registry without IPC.
