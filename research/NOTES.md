@@ -217,8 +217,10 @@ than forcing a full-width bitmap to resize on every animation step.
 
 status.mm detaches owned views declaring `mak4WindowlessTrayView` without
 creating a source window. `status-pixels.c` handles IOSurface allocation, locks,
-comparison and audited Mach delivery; `status-view.m` bridges Cocoa layer drawing
-to that C core. Dirty view notifications coalesce, unchanged pixels send
+comparison and audited Mach delivery. Rendering clears image rows, including row
+padding, without touching allocation padding after the last row.
+`status-view.m` bridges Cocoa layer drawing to that C core. Dirty view
+notifications coalesce, unchanged pixels send
 nothing, and the panel changes only the matching layer's contents. Accepted
 item metadata bounds the host's surface cache; retired items reject late frames.
 Native parents, constraints and classes are saved for restoration. The staged

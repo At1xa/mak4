@@ -198,8 +198,9 @@ performance claims. Keep native producer retirement as the architectural goal.
    absence recovery. Never call CG/SLS client display APIs from WindowServer.
 5. [ ] **Status rendering.** Review `src/menubar/status-view.m`,
    `status-pixels.c` and per-entry publication state in `status.mm`. Reduce
-   surface/context allocation, clearing and full-buffer comparison while keeping
-   published frames immutable. Owner and host IOSurface references share backing
+   surface/context allocation, image-row clearing and full-buffer comparison
+   while keeping published frames immutable. Owner and host IOSurface references
+   share backing
    storage. Reuse requires a proven receiver/queue lifetime or acknowledgement
    contract; do not blindly alternate two surfaces. Pooling, dirty regions or
    hash-assisted exact comparison are options; unchecked hashes cannot suppress
