@@ -107,13 +107,6 @@ mak4_status_pixels_equal(IOSurfaceRef a, IOSurfaceRef b)
 
 kern_return_t
 mak4_status_send_pixels(mach_port_t host, uint64_t identity,
-    IOSurfaceRef surface)
-{
-	return mak4_status_send_frame(host, identity, surface, MACH_PORT_NULL);
-}
-
-kern_return_t
-mak4_status_send_frame(mach_port_t host, uint64_t identity,
     IOSurfaceRef surface, mach_port_t control)
 {
 	struct Mak4StatusPixels message;
@@ -175,7 +168,8 @@ mak4_status_publish_pixels(const char *service, mach_port_t *host,
 		if (result != KERN_SUCCESS)
 			return result;
 	}
-	result = mak4_status_send_pixels(*host, identity, candidate);
+	result = mak4_status_send_pixels(*host, identity, candidate,
+	    MACH_PORT_NULL);
 	if (result == KERN_SUCCESS) {
 		CFRetain(candidate);
 		if (*current)
@@ -191,20 +185,6 @@ mak4_status_publish_pixels(const char *service, mach_port_t *host,
 
 kern_return_t
 mak4_status_receive_pixels(mach_port_t port, mach_msg_timeout_t timeout,
-    pid_t *owner, uint64_t *identity, IOSurfaceRef *surface)
-{
-	mach_port_t control;
-	kern_return_t result;
-
-	result = mak4_status_receive_frame(port, timeout, owner, identity,
-	    surface, &control);
-	if (MACH_PORT_VALID(control))
-		mach_port_deallocate(mach_task_self(), control);
-	return result;
-}
-
-kern_return_t
-mak4_status_receive_frame(mach_port_t port, mach_msg_timeout_t timeout,
     pid_t *owner, uint64_t *identity, IOSurfaceRef *surface,
     mach_port_t *control)
 {
@@ -220,7 +200,8 @@ mak4_status_receive_frame(mach_port_t port, mach_msg_timeout_t timeout,
 	*surface = NULL;
 	*owner = 0;
 	*identity = 0;
-	*control = MACH_PORT_NULL;
+	if (control)
+		*control = MACH_PORT_NULL;
 	result = mach_msg(&message.header, MACH_RCV_MSG | MACH_RCV_TIMEOUT |
 	    MACH_RCV_TRAILER_TYPE(MACH_MSG_TRAILER_FORMAT_0) |
 	    MACH_RCV_TRAILER_ELEMENTS(MACH_RCV_TRAILER_AUDIT), 0,
@@ -257,8 +238,10 @@ mak4_status_receive_frame(mach_port_t port, mach_msg_timeout_t timeout,
 	}
 	*owner = audit_token_to_pid(audit->msgh_audit);
 	*identity = frame->identity;
-	*control = message.header.msgh_remote_port;
-	message.header.msgh_remote_port = MACH_PORT_NULL;
+	if (control) {
+		*control = message.header.msgh_remote_port;
+		message.header.msgh_remote_port = MACH_PORT_NULL;
+	}
 	result = KERN_SUCCESS;
 done:
 	mach_msg_destroy(&message.header);

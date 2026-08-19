@@ -161,15 +161,17 @@ owner(const char *name)
 	    "drop fixture enrollment capability");
 	for (round = 1; round <= 2; round++) {
 		host = (mach_port_t)receivecommand(control, OFFER);
-		check(mak4_status_send_frame(host, round, surface, control),
+		check(mak4_status_send_pixels(host, round, surface, control),
 		    "publish through injected capability");
 		require(receivecommand(control, LAYOUT) == round,
 		    "receive layout/input through return capability");
-		check(mak4_status_send_pixels(host, round + 10, surface),
+		check(mak4_status_send_pixels(host, round + 10, surface,
+		    MACH_PORT_NULL),
 		    "acknowledge applied control");
 		require(receivecommand(control, RECONNECT) == round,
 		    "host retirement command");
-		require(mak4_status_send_pixels(host, round + 20, surface) ==
+		require(mak4_status_send_pixels(host, round + 20, surface,
+		    MACH_PORT_NULL) ==
 		    MACH_SEND_INVALID_DEST, "dead host must fail delivery");
 		check(mach_port_deallocate(mach_task_self(), host),
 		    "drop retired capability");
@@ -229,7 +231,7 @@ receivepixels(mach_port_t port, pid_t child, uint64_t expected)
 	unsigned char *pixels;
 	mach_port_t control;
 
-	check(mak4_status_receive_frame(port, 3000, &pid, &identity,
+	check(mak4_status_receive_pixels(port, 3000, &pid, &identity,
 	    &surface, &control), "receive sandbox pixels");
 	require(pid == child && identity == expected,
 	    "pixel owner and identity");
@@ -283,9 +285,10 @@ session(const char *program, unsigned generation)
 		sendcommand(control, OFFER, remote);
 		returned = receivepixels(host, child, round);
 		require(MACH_PORT_VALID(returned), "pixel return capability");
-		sendcommand(returned, LAYOUT, round);
-		check(mach_port_deallocate(mach_task_self(), returned),
-		    "release pixel return capability");
+		check(mach_port_deallocate(mach_task_self(), control),
+		    "replace prior control capability");
+		control = returned;
+		sendcommand(control, LAYOUT, round);
 		returned = receivepixels(host, child, round + 10);
 		require(returned == MACH_PORT_NULL,
 		    "legacy packet has no control capability");
