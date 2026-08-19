@@ -71,6 +71,8 @@ main(void)
 	mach_port_urefs_t before, after, host_before, host_after;
 	IOSurfaceRef current = NULL, candidate;
 	mach_port_t cached;
+	mach_port_t control, returned;
+	mach_port_type_t type;
 	int published;
 	unsigned char px[12] = {64, 128, 255, 255, 10, 20, 30, 40, 9, 9, 9, 0};
 	double e;
@@ -141,6 +143,31 @@ main(void)
 	CHECK(owner == getpid() && identity == 1128);
 	CHECK(received && mak4_status_pixels_equal(a, received) == 1);
 	CFRelease(received);
+	CHECK(mach_port_allocate(mach_task_self(), MACH_PORT_RIGHT_RECEIVE,
+	    &control) == KERN_SUCCESS);
+	CHECK(mak4_status_send_frame(port, 1129, a, control) == KERN_SUCCESS);
+	CHECK(mak4_status_receive_frame(port, 1000, &owner, &identity,
+	    &received, &returned) == KERN_SUCCESS);
+	CHECK(owner == getpid() && identity == 1129 && returned == control);
+	CHECK(mach_port_get_refs(mach_task_self(), control,
+	    MACH_PORT_RIGHT_SEND, &after) == KERN_SUCCESS && after == 1);
+	CHECK(mach_port_deallocate(mach_task_self(), returned) ==
+	    KERN_SUCCESS);
+	CFRelease(received);
+	CHECK(mak4_status_send_frame(port, 1130, a, control) == KERN_SUCCESS);
+	CHECK(mak4_status_receive_pixels(port, 1000, &owner, &identity,
+	    &received) == KERN_SUCCESS);
+	CHECK(mach_port_type(mach_task_self(), control, &type) ==
+	    KERN_SUCCESS);
+	CHECK(type == MACH_PORT_TYPE_RECEIVE);
+	CHECK(mak4_status_send_frame(MACH_PORT_NULL, 2, a, control) ==
+	    MACH_SEND_INVALID_DEST);
+	CHECK(mach_port_type(mach_task_self(), control, &type) ==
+	    KERN_SUCCESS);
+	CHECK(type == MACH_PORT_TYPE_RECEIVE);
+	CHECK(mak4_status_send_frame(port, 2, a, MACH_PORT_DEAD) ==
+	    KERN_INVALID_RIGHT);
+	CFRelease(received);
 	CHECK(mak4_status_receive_pixels(port, 0, &owner, &identity,
 	    &received) == MACH_RCV_TIMED_OUT);
 	CHECK(mach_port_mod_refs(mach_task_self(), port,
@@ -190,9 +217,16 @@ main(void)
 	    &current, &published) == MACH_SEND_TIMED_OUT);
 	CHECK(published == 0 && current == candidate);
 	for (i = 0; i < 8; i++) {
-		kern_return_t result = mak4_status_send_pixels(port, 2, a);
+		kern_return_t result;
+		result = mak4_status_send_frame(port, 2, a, control);
 		CHECK(result == MACH_SEND_TIMED_OUT);
 	}
+	CHECK(mach_port_type(mach_task_self(), control, &type) ==
+	    KERN_SUCCESS);
+	CHECK(type == MACH_PORT_TYPE_RECEIVE);
+	CHECK(mak4_status_receive_frame(MACH_PORT_NULL, 0, &owner, &identity,
+	    &received, &returned) != KERN_SUCCESS);
+	CHECK(!owner && !identity && !received && returned == MACH_PORT_NULL);
 	CHECK(mak4_status_send_pixels(MACH_PORT_NULL, 2, a) ==
 	    MACH_SEND_INVALID_DEST);
 	CHECK(mach_port_get_refs(mach_task_self(), exported,
@@ -207,7 +241,9 @@ main(void)
 	CFRelease(candidate);
 	CFRelease(a);
 	CHECK(mak4_status_pixels_close(port) == KERN_SUCCESS);
-	puts("PASS: C IOSurface allocation, comparison, BGRA pixels, "
-	    "Mach packet and queued surface lifetime");
+	CHECK(mach_port_mod_refs(mach_task_self(), control,
+	    MACH_PORT_RIGHT_RECEIVE, -1) == KERN_SUCCESS);
+	puts("PASS: C IOSurface pixels, return capabilities, legacy packets, "
+	    "failed-send cleanup and queued surface lifetime");
 	return 0;
 }

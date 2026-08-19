@@ -31,6 +31,9 @@ int mak4_status_pixels_unlock(IOSurfaceRef surface,
 int mak4_status_pixels_equal(IOSurfaceRef a, IOSurfaceRef b);
 kern_return_t mak4_status_send_pixels(mach_port_t host, uint64_t identity,
     IOSurfaceRef surface);
+/* control is an optional receive right; the receiver gets a send right. */
+kern_return_t mak4_status_send_frame(mach_port_t host, uint64_t identity,
+    IOSurfaceRef surface, mach_port_t control);
 /* Retains sent frames in current; published is zero for identical pixels. */
 kern_return_t mak4_status_publish_pixels(const char *service,
     mach_port_t *host, uint64_t identity, IOSurfaceRef candidate,
@@ -39,6 +42,10 @@ kern_return_t mak4_status_publish_pixels(const char *service,
 kern_return_t mak4_status_receive_pixels(mach_port_t port,
     mach_msg_timeout_t timeout, pid_t *owner, uint64_t *identity,
     IOSurfaceRef *surface);
+/* On success, the caller owns control's send right when nonnull. */
+kern_return_t mak4_status_receive_frame(mach_port_t port,
+    mach_msg_timeout_t timeout, pid_t *owner, uint64_t *identity,
+    IOSurfaceRef *surface, mach_port_t *control);
 /*
  * Nonzero when the sandbox refuses this process the service. An absent
  * service is not a refusal: the host may not be running yet.

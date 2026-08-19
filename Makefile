@@ -903,6 +903,14 @@ test-status-pixels: build/status-pixels-test
 	./build/status-pixels-test
 test: test-status-pixels
 
+build/status-capability-probe: research/tools/status-capability-probe.c src/menubar/status-pixels.h build/status-pixels.o
+	@mkdir -p build
+	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement $< build/status-pixels.o -framework IOSurface -framework CoreGraphics -framework CoreFoundation -lbsm -o $@
+
+.PHONY: probe-status-capability
+probe-status-capability: build/status-capability-probe
+	./build/status-capability-probe
+
 build/status-surface-probe: research/tools/status-surface-probe.m src/menubar/status-pixels.h build/status-pixels.o
 	@mkdir -p build
 	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc $< build/status-pixels.o -framework AppKit -framework IOSurface -framework QuartzCore -lbsm -o $@

@@ -20,6 +20,15 @@ discovery and lifecycle stay in C, and privileged writes use the same C broker.
 shell boundary. `src/report.c:rss()` uses direct `/bin/ps` execution and pipe
 capture when libproc cannot read resident memory, including privileged tasks.
 
+`src/menubar/status-pixels.c` transports immutable IOSurface frames with an
+optional owner control receive port. The host receives an owned send right;
+legacy receivers release it. Failed sends release any reply right returned by
+Mach's pseudo-receive without consuming the owner's receive right.
+`make probe-status-capability` tests task-inserted host send rights and the
+pixel-carried return capability with lookup and registration denied in an
+isolated owner. Production capability wiring remains in
+[status transport](STATUS_ITEMS.md#stages).
+
 `windowserver()` runs `build/mak4-windowserver` (`src/windowserver.c`) through
 `mak4-root`, whose executable allowlist admits that path. The controller finds
 WindowServer in the kernel process table, stages the content-hashed runtime and
