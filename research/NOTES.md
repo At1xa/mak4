@@ -259,6 +259,13 @@ release. This preserves custom controls that dequeue events in their own loop.
 
 ## Tasks and clock
 
+`src/panel/clock-line.c` owns bounded CoreText line preparation for panel, menu
+surface and native-slot clock renderers. Each caller owns its returned line;
+clearing or replacing the cache leaves held lines valid. Text, current locale,
+font, colour, pixel size and fitting height form the key. Failed preparation
+preserves the prior cached line for retry. Renderer disable/clear releases its
+three cache entries.
+
 src/panel/dock-items.mm collects pinned/running targets through preferences and
 Workspace events. Open/reveal uses LaunchServices and bookmark resolution.
 `task-model.m` separates activation from structural invalidation. Known active

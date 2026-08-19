@@ -197,6 +197,11 @@ performance claims. Keep native producer retirement as the architectural goal.
    size, surface configuration, font, locale and content changes. Avoid duplicate
    layout calculations and unnecessary clock drawing rebuilds. Preserve
    intrinsic sizing, resizing and accessibility values.
+
+   Shared clock line preparation is in `src/panel/clock-line.c`. Each renderer
+   retains at most its time, date and spacing lines, keyed by text, locale,
+   font, colour, size and vertical fit. Preview geometry caching and avoiding
+   redundant redraw requests remain.
 2. [ ] **Retained state and transient allocations.** Check owner churn,
    replacement, restart and PID reuse for other retained state. Reduce remaining
    placement dictionaries/boxing in `src/panel/source-layout.m` where useful.
