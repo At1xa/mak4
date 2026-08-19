@@ -17,8 +17,11 @@ The C command runs `build/appicon-core` and `build/foldericon-core` for
 single-icon operations through `src/icons.c`; argument parsing, backup
 discovery and lifecycle stay in C, and privileged writes use the same C broker.
 `src/askpass.sh` supplies sudo's graphical password prompt, the remaining active
-shell boundary. `src/report.c:rss()` uses direct `/bin/ps` execution and pipe
-capture when libproc cannot read resident memory, including privileged tasks.
+shell boundary. `src/report.c:rss()` reads resident memory through libproc
+without starting a process. Direct `/bin/ps` execution is required when access
+is denied, including for the root helper; the system's setuid executable can
+read those tasks. Ordinary reads and missing tasks start no child process;
+only permission denial enters the `ps` path.
 
 `src/menubar/status-pixels.c` transports immutable IOSurface frames with an
 optional owner control receive port through one C send/receive API. The host

@@ -174,9 +174,9 @@ The installed dispatcher and theme controller are `src/mak4.c` and
    removed; theme orchestration and `buttons_service()` run in C.
 7. [x] **Shell inside C: `src/report.c:rss()`.** Native task inspection falls
    back to direct `/bin/ps` execution and pipe capture in C, including for the
-   root helper. KiB conversion and unavailable-value handling are preserved;
-   `make test-report` checks capture and child cleanup. No reporting speedup is
-   claimed.
+   root helper, only after permission denial. KiB conversion and unavailable
+   values are preserved. `make test-report` checks capture, child cleanup and
+   zero subprocesses for ordinary reads and exited or invalid processes.
 
 Bash remains build/asset/test glue: asset exporters,
 tests and research probes are outside runtime migration. LuaJIT runtime and
