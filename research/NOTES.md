@@ -56,7 +56,7 @@ Menu runtimes use src/menubar/control-port.hpp on the owner's main run loop;
 WindowServer uses an event-driven request file. Replaced WindowServer runtimes
 stay loaded, so menubar.dylib exports only menubar_run: weak header definitions
 would otherwise be coalesced with an older image's state. Runtime records
-include process birth time. scripts/install.sh installs binaries from the explicit
+include process birth time. build/mak4-install installs binaries from the explicit
 production manifest and runtime assets by replacement.
 
 `src/panel-process` exposes `alive FILE`, `stop FILE`, `legacy ROOT` and

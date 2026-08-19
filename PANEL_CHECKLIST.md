@@ -178,7 +178,7 @@ The installed dispatcher and theme controller are `src/mak4.c` and
    privileged-process fallback, KiB conversion and unavailable-value handling;
    measure invocation counts before claiming a reporting speedup.
 
-Bash remains build/install/test glue: `scripts/install.sh`, asset exporters,
+Bash remains build/asset/test glue: asset exporters,
 tests and research probes are outside runtime migration. LuaJIT runtime and
 process modules already run without Bash and are not replacement candidates.
 Keep complete theme application, verification and restoration in on/off;
