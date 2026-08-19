@@ -43,10 +43,7 @@ Contracts and implementation boundaries:
 
 ## RETIREMENT
 
-1. [x] Give the Mission Control fade an output-independent contract. The Dock's
-   transaction fades the panel with every native output retired;
-   `make test-panel-fade` checks it live.
-2. [ ] Replace status registration, ordering, assignment, replication and wake/
+1. [ ] Replace status registration, ordering, assignment, replication and wake/
    recreation handling with windowless status items drawn by the panel, in the
    remaining stages of [status items](research/STATUS_ITEMS.md#stages): sandboxed
    transport, model-window retirement, remaining third-party content, tray
@@ -61,18 +58,15 @@ Contracts and implementation boundaries:
    performance priorities. Plasma Desktop 6.8.2 source is in
    research/local/plasma-6.8.2/plasma-desktop; port its panel containment margins
    and CanFillArea handling before changing the tray's effective thickness.
-3. [ ] Retire remaining app-side bar publication and the WindowServer producer;
+2. [ ] Retire remaining app-side bar publication and the WindowServer producer;
    prevent recreation on new desktop, fullscreen, display and appearance events.
-4. [x] Isolate native styling/suppression commands from the replacement path.
-   WindowServer refuses styling while outputs are retired and retirement while
-   styling is applied; `mak4` refuses either start over the other.
-5. [ ] Validate retirement and restoration together: no native outputs or slots,
+3. [ ] Validate retirement and restoration together: no native outputs or slots,
    no producer recreation, preserved settings/order, owner restart recovery and
    exact `mak4 off` restoration.
-6. [ ] Measure installed interactions against 50 ms and on/off against 0.5 s each.
+4. [ ] Measure installed interactions against 50 ms and on/off against 0.5 s each.
    Report password-entry time separately. Cached layout timing alone does not
    establish complete interaction or animation timing.
-7. [ ] Verify hosted source placement through Space switches, fullscreen reveal,
+5. [ ] Verify hosted source placement through Space switches, fullscreen reveal,
    Mission Control, popup anchoring and restoration.
 
 ## DOCK RETIREMENT
@@ -147,36 +141,13 @@ Panel blur is visually accepted. The implementation and regression probes are in
 The installed dispatcher and theme controller are `src/mak4.c` and
 `src/theme.c`. Remaining replacements, in implementation order:
 
-1. [x] **WindowServer controller.** `src/windowserver.c` replaces the shell
-   controller; `mak4-root` admits `build/mak4-windowserver`. Installed on/off
-   replaced a stale image, reapplied its height record and restored the bar.
-2. [x] **Single app icons: `src/icons.c`.** The `app-icon` branch runs
-   `build/appicon-core` through the C root broker. It preserves small/large/match
-   modes, size profiles, bundle IDs and paths, default and explicit backups,
-   login-user preparation, privileged writes, verification, reset-list handling,
-   refresh and update status 3 as a no-op.
-3. [x] **Single folder icons: `src/icons.c`.** The `folder-icon` branch runs
-   `build/foldericon-core`. It preserves match/canvas fitting, default folder
-   artwork, `--for` targets, the explicit-image requirement for other targets,
-   applied backup conflict checks, user/root separation, verification, update
-   status 3 and refresh/restoration.
-4. [ ] **Password prompt: `src/askpass.sh`.** C elevation supplies it as
+1. [ ] **Password prompt: `src/askpass.sh`.** C elevation supplies it as
    `SUDO_ASKPASS`. Replace it with a native askpass executable; keep broker
    reuse, noninteractive sudo first, cancellation and the per-run refusal flag.
    Objective-C is appropriate only for the Cocoa secure-input dialog; keep
    broker/process logic in C. Preserve sudo's stdout contract, keep passwords
    out of logs and command arguments, and verify success, cancellation, no-GUI
    failure and subsequent broker reuse.
-5. [x] **Shared elevation: `src/cli.sh`.** Removed. App and folder icons reuse
-   C elevation with the root/UID-derived socket identity, broker argument
-   handling and refused authorization behaviour.
-6. [x] **Unused shell copies.** The theme and window-buttons shell copies are
-   removed; theme orchestration and `buttons_service()` run in C.
-7. [x] **Shell inside C: `src/report.c:rss()`.** Native task inspection falls
-   back to direct `/bin/ps` execution and pipe capture in C, including for the
-   root helper, only after permission denial. KiB conversion and unavailable
-   values are preserved. `make test-report` checks capture, child cleanup and
-   zero subprocesses for ordinary reads and exited or invalid processes.
 
 Bash remains build/asset/test glue: asset exporters,
 tests and research probes are outside runtime migration. LuaJIT runtime and
@@ -192,16 +163,10 @@ benchmark every change or require a significant measured uplift. Use targeted
 measurement when it resolves an implementation choice; report only verified
 performance claims. Keep native producer retirement as the architectural goal.
 
-1. [ ] **Preview and clock metrics.** Cache resolved geometry and metrics in
+1. [ ] **Preview row allocation.** Share row width/allocation calculations in
    `src/panel/preview.mm` across intrinsic sizing and layout. Invalidate from
-   size, surface configuration, font, locale and content changes. Avoid duplicate
-   layout calculations and unnecessary clock drawing rebuilds. Preserve
-   intrinsic sizing, resizing and accessibility values.
-
-   Shared clock line preparation is in `src/panel/clock-line.c`. Each renderer
-   retains at most its time, date and spacing lines, keyed by text, locale,
-   font, colour, size and vertical fit. Preview geometry caching and avoiding
-   redundant redraw requests remain.
+   size, menu/status edges and task/clock content changes. Preserve intrinsic
+   sizing, overflow compression, resizing and accessibility values.
 2. [ ] **Retained state and transient allocations.** Check owner churn,
    replacement, restart and PID reuse for other retained state. Reduce remaining
    placement dictionaries/boxing in `src/panel/source-layout.m` where useful.

@@ -399,7 +399,7 @@ test-task-model: build/task-model-test
 	./build/task-model-test
 test: test-task-model
 
-build/menu-panel.o: build/panel-image.o build/raster-cache.o build/raster-stretch.o build/mask-image.o build/presentation-cache.o build/task-theme.o build/task-model.o build/clock-line.o
+build/menu-panel.o: build/panel-image.o build/raster-cache.o build/raster-stretch.o build/mask-image.o build/presentation-cache.o build/task-theme.o build/task-model.o build/clock-line.o build/preview-metrics.o
 	ld -arch $(ARCH) -r -keep_private_externs $^ -o $@
 
 build/presentation-cache-test: tests/presentation-cache.m build/presentation-cache.o
@@ -1189,6 +1189,18 @@ build/panel-session: src/panel/session.c
 build/clock-line.o: src/panel/clock-line.c src/panel/clock-line.h
 	@mkdir -p build
 	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -c $< -o $@
+
+build/preview-metrics.o: src/panel/preview-metrics.c src/panel/preview-metrics.h
+	@mkdir -p build
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -c $< -o $@
+
+build/preview-metrics-test: tests/preview-metrics.c build/preview-metrics.o
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement $< build/preview-metrics.o -framework CoreText -framework CoreFoundation -o $@
+.PHONY: test-preview-metrics
+test-preview-metrics: build/preview-metrics-test build/panel-preview-test
+	./build/preview-metrics-test
+	./build/panel-preview-test "$(CURDIR)"
+test: test-preview-metrics
 
 build/clock-line-test: tests/clock-line.c src/panel/clock-line.h build/clock-line.o
 	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement $< build/clock-line.o -framework CoreText -framework CoreGraphics -framework CoreFoundation -o $@

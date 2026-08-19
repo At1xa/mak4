@@ -2,6 +2,7 @@
 #include "clock-renderer.hpp"
 #include "row-geometry.hpp"
 #include "presentation-cache.h"
+#include "preview-metrics.h"
 #include "../menubar/panel-image.hpp"
 #include "../menubar/panel-geometry.hpp"
 #include "../menubar/surface-config.hpp"
@@ -19,6 +20,14 @@
 - (void)drawRect:(NSRect)dirty{if(renderer)renderer->draw(NSGraphicsContext.currentContext.CGContext,self.bounds,dirty);}
 @end
 
+@interface MAK4PanelPreview (Metrics)
+- (void)resolveGeometry:(struct mak4_preview_geometry *)out width:(double)width height:(double)height;
+@end
+
+static void resolveGeometry(void *context,double width,double height,struct mak4_preview_geometry *out){
+ [(__bridge MAK4PanelPreview *)context resolveGeometry:out width:width height:height];
+}
+
 @implementation MAK4PanelPreview {
  MAK4DockItems *_model;
  MAK4TaskApplet *_tasks;
@@ -34,6 +43,8 @@
  CGFloat _backgroundScale,_clockEnd,_menuStart;
  NSAccessibilityElement *_clockElement;
  mak4_clock_label _clockLabel;
+ mak4_preview_metrics _metrics;
+ mak4_preview_clock _clockPaint;
  id _subscription;
  NSMutableArray *_observers;
  id _wakeObserver;
@@ -82,14 +93,14 @@
  _tasks.assetsDirectory=value[@"taskAssets"] ?: _defaultTaskAssets;
  _assets=panel.UTF8String;
  _margins={(int)std::lround(fixed[0]),(int)std::lround(fixed[1]),(int)std::lround(fixed[2]),(int)std::lround(fixed[3])};
- _surfaceConfiguration=[value copy];_background=nil;self.needsLayout=YES;self.needsDisplay=YES;
+ _surfaceConfiguration=[value copy];_metrics.valid=0;_background=nil;[self invalidateIntrinsicContentSize];self.needsLayout=YES;self.needsDisplay=YES;
 }
 - (void)setMenuEnd:(CGFloat)value{if(_menuEnd==value)return;_menuEnd=value;self.needsLayout=YES;}
 - (void)setStatusStart:(CGFloat)value{if(_statusStart==value)return;_statusStart=value;self.needsLayout=YES;}
 - (void)setStatusWidth:(CGFloat)value{if(_statusWidth==value)return;_statusWidth=value;self.needsLayout=YES;}
 // Row widths in content coordinates. Measured menu/status edges become slots so
 // the shared allocator never places tasks under another owner's applets.
-- (panelRow::Widths)widths:(const kdePanel::Geometry &)geometry {
+- (panelRow::Widths)widths:(const mak4_preview_geometry &)geometry {
  double width=NSWidth(self.bounds),left=geometry.content.left,right=width-geometry.content.right;
  panelRow::Widths w;w.tasks=_tasks.intrinsicContentSize.width;
  if(_drawsChrome)w.clock=_clock.content.width;
@@ -100,15 +111,24 @@
 }
 - (void)setFrameSize:(NSSize)size {[super setFrameSize:size];self.needsLayout=YES;}
 - (void)viewDidChangeBackingProperties {[super viewDidChangeBackingProperties];self.needsLayout=YES;}
-- (kdePanel::Geometry)updateMetrics {
- double width=NSWidth(self.bounds),height=NSHeight(self.bounds);
+- (void)resolveGeometry:(struct mak4_preview_geometry *)out width:(double)width height:(double)height {
  kdePanel::Config config=menuSurface::panelConfig(_surfaceConfiguration ?: @{});
  config.thickness=(int)std::lround(height)-(config.floating?2*int(std::round(kdePanel::floatingGap*config.floatingness)):0);
  auto geometry=kdePanel::layout(config,{0,0,(int)std::lround(width),std::max(900,(int)height*2)},0,_margins);
+ out->frame={geometry.frame.x,geometry.frame.y,geometry.frame.w,geometry.frame.h};
+ out->content={geometry.content.left,geometry.content.top,geometry.content.right,geometry.content.bottom};
+ out->borders=geometry.borders;
+}
+- (void)updateClockDisplay {
+ if(mak4_preview_clock_changed(&_clockPaint,_clock.time,_clock.date,_clock.content.width,_clock.content.height,_clock.contentHeight,_clock.contentBottom))_clockView.needsDisplay=YES;
+}
+- (mak4_preview_geometry)updateMetrics {
+ double width=NSWidth(self.bounds),height=NSHeight(self.bounds);
+ auto geometry=*mak4_preview_geometry_get(&_metrics,width,height,resolveGeometry,(__bridge void *)self);
  double contentHeight=height-geometry.content.top-geometry.content.bottom;
- if(_clock.contentBottom!=geometry.content.bottom)_clockView.needsDisplay=YES;
  _clock.contentBottom=geometry.content.bottom;
- if(_clock.contentHeight!=contentHeight){_clock.contentHeight=contentHeight;_clock.build();_clockView.needsDisplay=YES;}
+ if(_clock.contentHeight!=contentHeight){_clock.contentHeight=contentHeight;_clock.build();}
+ [self updateClockDisplay];
  // Task Manager declares Plasmoid.CanFillArea (main.qml:51): containment
  // getMargins() returns zero across the panel for this applet. Its task frame
  // and mouse targets reach both panel edges, including Oxygen's bottom glow.
@@ -189,7 +209,7 @@
  }];
  [NSRunLoop.mainRunLoop addTimer:_minute forMode:NSRunLoopCommonModes];
 }
-- (void)clockChanged {_clock.build();_clockView.needsDisplay=YES;self.needsLayout=YES;[self scheduleMinute];}
+- (void)clockChanged {_clock.build();[self updateClockDisplay];[self invalidateIntrinsicContentSize];self.needsLayout=YES;[self scheduleMinute];}
 - (void)start {
  if(_subscription)return;__weak MAK4PanelPreview *weak=self;
  _subscription=[_model subscribe:^(NSArray *items,NSUInteger){MAK4PanelPreview *owner=weak;if(owner){owner->_tasks.items=items;owner.needsLayout=YES;}}];
@@ -207,6 +227,7 @@
 }
 - (void)dealloc {
  mak4_panel_clock_label_clear(&_clockLabel);
+ mak4_preview_clock_clear(&_clockPaint);
  if(_subscription)[_model unsubscribe:_subscription];[_minute invalidate];
  for(id observer in _observers)[NSNotificationCenter.defaultCenter removeObserver:observer];
  if(_wakeObserver)[NSWorkspace.sharedWorkspace.notificationCenter removeObserver:_wakeObserver];
