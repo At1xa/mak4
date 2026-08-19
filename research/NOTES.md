@@ -163,8 +163,9 @@ equality semantics. Snapshot allocation failure preserves the prior committed
 state; cancellation or reentrant publication prevents stale commit. A host-only
 fractional event source remains unverified.
 `fade-sources.m` adds hosted tray windows after validating their declared PID
-against WindowServer. Membership queries run only on source changes or a later
-metadata retry; Dock animation frames use the cached registry without IPC.
+against WindowServer. The C query requests only declared native window IDs,
+including off-screen windows. Membership queries run only on source changes or
+a later metadata retry; Dock animation frames use the cached registry without IPC.
 Window levels do not determine panel ownership or fade eligibility.
 Native ownership is documented separately in
 [MENU_BAR_RETIREMENT.md](MENU_BAR_RETIREMENT.md) and [NATIVE_BAR_SPACES.md](NATIVE_BAR_SPACES.md).
