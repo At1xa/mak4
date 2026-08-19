@@ -14,6 +14,35 @@ struct mak4_layout_snapshot {
 	struct field *fields;
 };
 
+CFDictionaryRef
+mak4_layout_placement(CFTypeRef window, CFTypeRef frame, CFTypeRef scale,
+    CFTypeRef spacing, CFTypeRef popup, CFTypeRef cell, int drawn)
+{
+	const void *keys[8] = {
+		CFSTR("window"), CFSTR("frame"), CFSTR("visible"),
+		CFSTR("scale"), CFSTR("popupSpacing")
+	};
+	const void *values[8] = {
+		window, frame, kCFBooleanTrue, scale, spacing
+	};
+	CFIndex count = 5;
+
+	if (popup) {
+		keys[count] = CFSTR("popup");
+		values[count++] = popup;
+	}
+	if (cell) {
+		keys[count] = CFSTR("cell");
+		values[count++] = cell;
+	}
+	if (drawn) {
+		keys[count] = CFSTR("drawn");
+		values[count++] = kCFBooleanTrue;
+	}
+	return CFDictionaryCreate(NULL, keys, values, count,
+	    &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+}
+
 static void
 copy_field(const void *key, const void *value, void *context)
 {

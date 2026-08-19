@@ -8,6 +8,7 @@
 #include "fade-sources.h"
 #include "source-layout.h"
 #include "composition-cache.h"
+#include "source-layout-state.h"
 #include "../menubar/menu-notice.h"
 #include "../menubar/menu-signal.h"
 #include <atomic>
@@ -803,6 +804,7 @@ static NSString *drawnApplet(NSDictionary *item){
  if(_running && !_overview.active())for(NSUInteger windowIndex=0;windowIndex<_windows.count;++windowIndex){
   NSPanel *window=_windows[windowIndex];
   if(!window.visible)continue;
+  NSNumber *scale=nil,*spacing=nil,*popup=nil;
   // Tray sources are one window each and follow the current Space; every Space keeps its
   // own menu owner placed, so a switch shows that Space's titles with their anchor ready.
   bool current=[_currentPanels containsIndex:windowIndex];
@@ -811,12 +813,18 @@ static NSString *drawnApplet(NSDictionary *item){
    MAK4RemoteSurfaceView *remote=(MAK4RemoteSurfaceView *)child;
    if(!([remote.identifier hasPrefix:@"tray/"] || [remote.identifier isEqual:@"remote-menu"]) || !remote.port.length || !layouts[remote.port] || remote.hidden)continue;
    if([remote.identifier hasPrefix:@"tray/"] && !current)continue;
+   if(!scale){
+    scale=@(window.backingScaleFactor);spacing=@([self popupSpacing:window]);
+    CGFloat edge=[self popupEdge:window];popup=std::isfinite(edge)?@(edge):nil;
+   }
    NSRect frame=[window convertRectToScreen:[remote convertRect:remote.bounds toView:nil]];
-   NSMutableDictionary *placement=[@{@"window":@(remote.sourceWindow),@"frame":[NSValue valueWithRect:frame],@"visible":@YES,@"scale":@(window.backingScaleFactor)} mutableCopy];
-   if(remote.applet)placement[@"drawn"]=@YES;
-   if(remote.raster && [remote.identifier hasPrefix:@"tray/"])placement[@"cell"]=[NSValue valueWithSize:remote.bounds.size];
-   CGFloat edge=[self popupEdge:window];if(std::isfinite(edge))placement[@"popup"]=@(edge);
-   placement[@"popupSpacing"]=@([self popupSpacing:window]);
+   NSValue *cell=remote.raster && [remote.identifier hasPrefix:@"tray/"]?[NSValue valueWithSize:remote.bounds.size]:nil;
+   NSDictionary *placement=CFBridgingRelease(mak4_layout_placement(
+    (__bridge CFTypeRef)@(remote.sourceWindow),
+    (__bridge CFTypeRef)[NSValue valueWithRect:frame],
+    (__bridge CFTypeRef)scale,(__bridge CFTypeRef)spacing,
+    (__bridge CFTypeRef)popup,(__bridge CFTypeRef)cell,remote.applet!=nil));
+   if(!placement)return;
    [layouts[remote.port] addObject:placement];
   }
  }

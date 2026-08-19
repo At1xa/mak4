@@ -165,7 +165,7 @@ performance claims. Keep native producer retirement as the architectural goal.
 
 1. [ ] **Retained state and transient allocations.** Check owner churn,
    replacement, restart and PID reuse for other retained state. Reduce remaining
-   placement construction and boxing in `src/panel/panel-host.mm` where useful.
+   hidden-raster placement construction in `src/panel/panel-host.mm` where useful.
    Drop unused caches and use compact storage only where bounds are established.
    Check current cleanup paths before claiming growth; preserve retryable
    publication and cancellation. Do not narrow logical item identities.
