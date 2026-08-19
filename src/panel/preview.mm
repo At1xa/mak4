@@ -1,6 +1,6 @@
 #import "preview.hpp"
 #include "clock-renderer.hpp"
-#include "row-geometry.hpp"
+#include "row-geometry.h"
 #include "presentation-cache.h"
 #include "preview-metrics.h"
 #include "../menubar/panel-image.hpp"
@@ -45,6 +45,7 @@ static void resolveGeometry(void *context,double width,double height,struct mak4
  mak4_clock_label _clockLabel;
  mak4_preview_metrics _metrics;
  mak4_preview_clock _clockPaint;
+ mak4_row_cache _row;
  id _subscription;
  NSMutableArray *_observers;
  id _wakeObserver;
@@ -100,14 +101,18 @@ static void resolveGeometry(void *context,double width,double height,struct mak4
 - (void)setStatusWidth:(CGFloat)value{if(_statusWidth==value)return;_statusWidth=value;self.needsLayout=YES;}
 // Row widths in content coordinates. Measured menu/status edges become slots so
 // the shared allocator never places tasks under another owner's applets.
-- (panelRow::Widths)widths:(const mak4_preview_geometry &)geometry {
+- (mak4_row_widths)widths:(const mak4_preview_geometry &)geometry {
  double width=NSWidth(self.bounds),left=geometry.content.left,right=width-geometry.content.right;
- panelRow::Widths w;w.tasks=_tasks.intrinsicContentSize.width;
+ mak4_row_widths w={};w.tasks=_tasks.intrinsicContentSize.width;
  if(_drawsChrome)w.clock=_clock.content.width;
  if(_menuEnd>left)w.menu=_menuEnd-left;
  if(_statusWidth>0)w.status=_statusWidth;
  else if(_statusStart>0 && _statusStart<right)w.status=right-_statusStart;
  return w;
+}
+- (const mak4_row_cache *)row:(const mak4_preview_geometry &)geometry {
+ double available=NSWidth(self.bounds)-geometry.content.left-geometry.content.right;
+ return mak4_row_get(&_row,available,[self widths:geometry],_tasks.minimumContentWidth);
 }
 - (void)setFrameSize:(NSSize)size {[super setFrameSize:size];self.needsLayout=YES;}
 - (void)viewDidChangeBackingProperties {[super viewDidChangeBackingProperties];self.needsLayout=YES;}
@@ -139,23 +144,16 @@ static void resolveGeometry(void *context,double width,double height,struct mak4
 }
 - (NSSize)intrinsicContentSize {
  auto geometry=[self updateMetrics];
- auto slots=panelRow::layout(1e9,[self widths:geometry]);
- return NSMakeSize(ceil(slots.required)+geometry.content.left+geometry.content.right,NSHeight(self.bounds));
+ auto row=[self row:geometry];
+ return NSMakeSize(ceil(row->required)+geometry.content.left+geometry.content.right,NSHeight(self.bounds));
 }
 - (void)layout {
  [super layout];double width=NSWidth(self.bounds),height=NSHeight(self.bounds);if(width<=0 || height<20)return;
  auto geometry=[self updateMetrics];
- double available=width-geometry.content.left-geometry.content.right;
- auto requested=[self widths:geometry];
- auto slots=panelRow::layout(available,requested);
- if(!slots.fits && requested.tasks>0){
-  auto fixed=requested;fixed.tasks=0;
-  double room=available-panelRow::layout(1e9,fixed).required;
-  if(fixed.menu>0 || fixed.status>0 || fixed.clock>0)room-=4;
-  if(room>=_tasks.minimumContentWidth){requested.tasks=std::min(requested.tasks,room);slots=panelRow::layout(available,requested);}
- }
+ auto row=[self row:geometry];
+ auto slots=row->layout;
  if(_contentFits && !slots.fits)fputs("Panel tasks no longer fit; controls are withheld until enough width is available.\n",stderr);
- _contentFits=slots.fits;_clockFits=_drawsChrome && panelRow::layout(available,{0,0,0,_clock.content.width}).fits;
+ _contentFits=slots.fits;_clockFits=_drawsChrome && row->clock_fits;
  // The shared allocator rejects overflow; the test host never overlaps applets.
  _tasks.hidden=!_contentFits;
  if(_contentFits){

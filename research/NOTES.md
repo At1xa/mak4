@@ -273,6 +273,13 @@ independent of task and clock widths. The preview's clock paint record retains
 its lines and compares drawing dimensions and offsets before requesting a
 redraw. Clearing the record releases both line references.
 
+`row-geometry.c` supplies the shared C applet-row allocator. The preview keeps
+one row result keyed by available width, task minimum and menu/task/status/clock
+widths. It retains the natural required width separately from its compressed
+task layout, so intrinsic sizing cannot adopt a temporary compressed width.
+Input changes replace the cached row; invalid requests publish no overlapping
+slots and later valid requests can recover.
+
 src/panel/dock-items.mm collects pinned/running targets through preferences and
 Workspace events. Open/reveal uses LaunchServices and bookmark resolution.
 `task-model.m` separates activation from structural invalidation. Known active
