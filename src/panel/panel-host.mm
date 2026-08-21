@@ -9,6 +9,7 @@
 #include "source-layout.h"
 #include "composition-cache.h"
 #include "source-layout-state.h"
+#include "update-schedule.h"
 #include "../menubar/menu-notice.h"
 #include "../menubar/menu-signal.h"
 #include <atomic>
@@ -230,14 +231,13 @@ static NSString *drawnApplet(NSDictionary *item){
  BOOL _running;
  unsigned long _nativeRevealEvents;
  unsigned long _nativeFrameEvents,_nativeFractionalReveals;
- BOOL _frameRefreshPending;
+ struct mak4_update_schedule _updates;
  nativePresentation::MenuVisibility _nativeVisibility;
  nativePresentation::StatusRegistrations _statusRegistrations;
  NSMutableSet<NSNumber *> *_statusPending;
  nativePresentation::MenuFrames _nativeFrames;
  NSMutableArray *_observers,*_workspaceObservers;
  id _menuObserver;
- BOOL _measurePending;
  BOOL _appearanceSwitch;
  // Plasma's touching window (updateTouching): the AX window events that can change it, whether
  // the panel is docked now, and the 10 ms debounce in flight / elapsed.
@@ -263,7 +263,6 @@ static NSString *drawnApplet(NSDictionary *item){
  // app, Space or display events. Reveal frames reuse them: a snapshot waits ~12 ms for pending
  // window changes, which made every fullscreen reveal frame late.
  NSArray *_coverage;
- BOOL _coverageDirty;
  NSMutableDictionary<NSNumber *,NSArray *> *_coverageSpaces;
  unsigned long _snapshots;
  unsigned long _dockings;
@@ -557,12 +556,12 @@ static NSString *drawnApplet(NSDictionary *item){
  }
 }
 - (void)measure {
- _measurePending=NO;
+ mak4_update_begin(&_updates,MAK4_UPDATE_MEASURE,0);
  if(!_running || _overview.active())return;
  auto wanted=menuSpaces::targets(_spaceTopology);
  if(!wanted.empty() && menuSpaces::signature(wanted)!=menuSpaces::signature(_spaceTargets))[self buildWindows];
  [self adoptDesktop:[self currentDesktop]];
- if(_coverageDirty){_coverageDirty=NO;++_snapshots;_coverageSpaces=[NSMutableDictionary new];_coverage=menuSurface::Background::coverage(_configuration);[self updateTouching:_coverage];}
+ if(mak4_update_coverage(&_updates)){++_snapshots;_coverageSpaces=[NSMutableDictionary new];_coverage=menuSurface::Background::coverage(_configuration);[self updateTouching:_coverage];}
  menuSurface::floatingness=_floatingAnimation.value(CACurrentMediaTime());
  [self scheduleFloatingFrame];
  pid_t front=NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier;
@@ -941,20 +940,28 @@ static NSString *drawnApplet(NSDictionary *item){
   [owner scheduleMeasure];
  });
 }
+- (BOOL)coverageDirty {return _updates.coverage_dirty!=0;}
 // After an event that can move, show or hide windows: re-reads them.
-- (void)scheduleMeasure {_coverageDirty=YES;[self scheduleRevealMeasure];}
+- (void)scheduleMeasure {mak4_update_invalidate(&_updates);[self scheduleRevealMeasure];}
 // Reveal progress only: panel positions move, the windows under them do not.
 - (void)scheduleRevealMeasure {
- if(_measurePending)return;_measurePending=YES;
- __weak MAK4PanelHost *weak=self;
- CFRunLoopPerformBlock(CFRunLoopGetMain(),kCFRunLoopCommonModes,^{[weak measure];});CFRunLoopWakeUp(CFRunLoopGetMain());
-}
-- (void)scheduleFrameRefresh {
- if(_frameRefreshPending)return;_frameRefreshPending=YES;
+ uint64_t ticket=mak4_update_request(&_updates,MAK4_UPDATE_MEASURE,0);
+ if(!ticket)return;
  __weak MAK4PanelHost *weak=self;
  CFRunLoopPerformBlock(CFRunLoopGetMain(),kCFRunLoopCommonModes,^{
-  MAK4PanelHost *owner=weak;if(!owner)return;owner->_frameRefreshPending=NO;
-  if(owner->_running){owner->_spaceTopology=nativePresentation::managedDisplays();owner->_nativeFrames.refresh();[owner scheduleMeasure];}
+  MAK4PanelHost *owner=weak;
+  if(owner && mak4_update_begin(&owner->_updates,MAK4_UPDATE_MEASURE,ticket))[owner measure];
+ });CFRunLoopWakeUp(CFRunLoopGetMain());
+}
+- (void)scheduleFrameRefresh {[self scheduleFrameRefreshWithCoverage:YES];}
+- (void)scheduleFrameRefreshWithCoverage:(BOOL)changed {
+ uint64_t ticket=mak4_update_request(&_updates,MAK4_UPDATE_FRAMES,changed);
+ if(!ticket)return;
+ __weak MAK4PanelHost *weak=self;
+ CFRunLoopPerformBlock(CFRunLoopGetMain(),kCFRunLoopCommonModes,^{
+  MAK4PanelHost *owner=weak;
+  if(!owner || !mak4_update_begin(&owner->_updates,MAK4_UPDATE_FRAMES,ticket))return;
+  if(owner->_running){owner->_spaceTopology=nativePresentation::managedDisplays();owner->_nativeFrames.refresh();[owner scheduleRevealMeasure];}
  });CFRunLoopWakeUp(CFRunLoopGetMain());
 }
 - (void)menuChanged:(NSString *)object {
@@ -1106,7 +1113,7 @@ static void appletsChanged(void *context){
   MAK4PanelHost *owner=weak;if(!owner)return;
   if(active)for(NSPanel *window in owner->_windows)[[owner fallbackIn:window] cancelMenu];
   [NSDistributedNotificationCenter.defaultCenter postNotificationName:@"org.mak4.panel.overview" object:active?@"1":@"0" userInfo:nil deliverImmediately:YES];
-  owner->_coverageDirty=YES;[owner measure];[owner postSourceLayouts];
+  mak4_update_invalidate(&owner->_updates);[owner measure];[owner postSourceLayouts];
  });
  if(self.coordinatesStatus)_statusObserver=[NSDistributedNotificationCenter.defaultCenter addObserverForName:@"org.mak4.panel.status" object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note){
   if([note.object isKindOfClass:NSString.class])[weak statusChanged:note.object];
@@ -1129,9 +1136,9 @@ static void appletsChanged(void *context){
   // Seed directly from AppKit, then let the foreground owner's native callback
   // supply fractional reveal updates. Native window events cover other owners.
   // Owners observe the Space change themselves and republish what changed.
-  owner->_spaceTopology=nativePresentation::managedDisplays();owner->_nativeReveals.clear();owner->_coverageDirty=YES;owner->_appearanceSwitch=YES;[owner measure];
+  owner->_spaceTopology=nativePresentation::managedDisplays();owner->_nativeReveals.clear();mak4_update_invalidate(&owner->_updates);owner->_appearanceSwitch=YES;[owner measure];
   [owner publishFadeWindows];
-  [owner scheduleFrameRefresh];
+  [owner scheduleFrameRefreshWithCoverage:NO];
   for(NSPanel *window in owner->_windows)[[owner fallbackIn:window] cancelMenu];
  }]];
  [_workspaceObservers addObject:[workspace addObserverForName:NSWorkspaceDidLaunchApplicationNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note){
@@ -1190,7 +1197,7 @@ static void appletsChanged(void *context){
  _fronts.clear();_frontsSent=nil;
  _nativeVisibility.stop();
  _statusRegistrations.stop();
- _nativeFrames.stop();_frameRefreshPending=NO;
+ _nativeFrames.stop();mak4_update_cancel(&_updates);
  ++_generation;
  _overview.stop();
  [NSDistributedNotificationCenter.defaultCenter postNotificationName:@"org.mak4.panel.overview" object:@"0" userInfo:nil deliverImmediately:YES];

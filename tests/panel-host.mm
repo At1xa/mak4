@@ -3,6 +3,14 @@
 // layout limit, fade ownership, a task context menu and Mission Control (opened and closed).
 #import "../src/panel/panel-host.mm"
 #include "check.hpp"
+@interface UpdateScheduleFixture : MAK4PanelHost
+@end
+@implementation UpdateScheduleFixture
+- (void)buildWindows {}
+- (void)layoutPanels {}
+- (void)postStatusLayout {}
+- (void)updateFallback:(pid_t)pid {(void)pid;}
+@end
 @interface ContextDismissFixture : NSObject<NSMenuDelegate>
 @property BOOL opened,closed;
 @end
@@ -54,10 +62,25 @@ static int dockingState(NSString *root){
              "An interrupted undock leaves the saved desktop docked");
  return check::finish("Panel docking state");
 }
+static int updateSchedule(NSString *root){
+ UpdateScheduleFixture *host=[[UpdateScheduleFixture alloc] initWithRoot:root configuration:@{@"panelCovered":@NO}];
+ host.coordinatesStatus=NO;[host setValue:@YES forKey:@"running"];
+ [host scheduleMeasure];[host scheduleFrameRefreshWithCoverage:NO];pump(.04);
+ check::that([[host valueForKey:@"snapshots"] unsignedLongValue]==1,"Measure before frame refresh consumes coverage only once");
+ [host scheduleFrameRefresh];[host scheduleMeasure];pump(.04);
+ check::that([[host valueForKey:@"snapshots"] unsignedLongValue]==2,"Frame refresh before measure consumes coverage only once");
+ [host scheduleMeasure];[host measure];
+ [host scheduleFrameRefreshWithCoverage:NO];pump(.04);
+ check::that([[host valueForKey:@"snapshots"] unsignedLongValue]==3,"A synchronous Space measurement survives the later frame refresh");
+ [host scheduleFrameRefreshWithCoverage:NO];[host scheduleFrameRefresh];pump(.04);
+ check::that([[host valueForKey:@"snapshots"] unsignedLongValue]==4,"A new window invalidates coverage even with a refresh already queued");
+ [host setValue:@NO forKey:@"running"];
+ return check::finish("Panel update scheduling");
+}
 int main(int argc,char **argv){@autoreleasepool{
- if(argc!=2 && !(argc==3 && !strcmp(argv[2],"--docking-state-only")))return 2;
+ if(argc!=2 && !(argc==3 && (!strcmp(argv[2],"--docking-state-only") || !strcmp(argv[2],"--update-schedule-only"))))return 2;
  [NSApplication sharedApplication];[NSApp setActivationPolicy:NSApplicationActivationPolicyProhibited];
- if(argc==3)return dockingState(@(argv[1]));
+ if(argc==3)return !strcmp(argv[2],"--docking-state-only")?dockingState(@(argv[1])):updateSchedule(@(argv[1]));
  [NSApp finishLaunching];
  NSRunningApplication *original=NSWorkspace.sharedWorkspace.frontmostApplication;
  if([original.bundleIdentifier isEqual:@"com.apple.loginwindow"]){fputs("Unlock the macOS session before running foreground panel checks.\n",stderr);return 2;}

@@ -196,6 +196,12 @@ because WindowServer shows both desktops' windows during a switch.
 `window-coverage.c` owns the client-side coverage query and the layer, alpha and
 rectangle rules. The host checks individual descriptors without allocating
 singleton arrays; background consumers use the same C rule for a full snapshot.
+`update-schedule.c` coalesces measurement and native-frame work independently.
+Window events invalidate coverage when queued; completing discovery reuses it.
+A Space switch measures synchronously and retains that coverage through its
+queued discovery. New window events still invalidate a pending batch. Tickets
+reject callbacks consumed synchronously or cancelled by stop, including after
+restart.
 Adaptive opacity uses the same per-Space coverage contract, updates only current
 panels and settles immediately on Space changes. Ordinary coverage changes animate.
 The host is the sole geometry and animation owner. Every output has a fixed
