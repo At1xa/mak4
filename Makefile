@@ -375,7 +375,7 @@ build/raster-cache.o: src/menubar/raster-cache.c src/menubar/raster-cache.h
 	@mkdir -p build
 	$(CC) -arch $(ARCH) -std=c99 -D_POSIX_C_SOURCE=200809L -O2 -Wall -Wextra -fvisibility=hidden -c $< -o $@
 
-build/panel-image.o: src/menubar/panel-image.cpp src/menubar/panel-image.hpp src/menubar/raster-cache.h src/menubar/raster-stretch.h src/dock/frame.hpp src/iconcache.hpp
+build/panel-image.o: src/menubar/panel-image.cpp src/menubar/panel-image.hpp src/menubar/raster-cache.h src/menubar/raster-policy.h src/menubar/raster-stretch.h src/dock/frame.hpp src/iconcache.hpp
 	@mkdir -p build
 	$(CXX) -arch $(ARCH) $(CXXFLAGS) -fvisibility=hidden -fvisibility-inlines-hidden -c $< -o $@
 
@@ -471,6 +471,11 @@ build/panel-raster-probe: research/tools/panel-raster-render.cpp build/panel-ras
 	$(CXX) -arch $(ARCH) $(CXXFLAGS) -DMAK4_RASTER_STATS $^ $(CACHE_LIBS) -framework AppKit -o $@
 
 build/panel-raster-compact-probe: research/tools/panel-raster-render.cpp build/panel-raster-probe.o build/menu-panel.o
+	$(CXX) -arch $(ARCH) $(CXXFLAGS) -DMAK4_RASTER_STATS -DMAK4_COMPACT_MASKS $^ $(CACHE_LIBS) -framework AppKit -o $@
+
+build/raster-settle.o: research/tools/raster-settle.c src/menubar/raster-cache.h src/menubar/raster-policy.h
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -c $< -o $@
+build/raster-settle: research/tools/panel-raster-render.cpp build/raster-settle.o build/menu-panel.o
 	$(CXX) -arch $(ARCH) $(CXXFLAGS) -DMAK4_RASTER_STATS -DMAK4_COMPACT_MASKS $^ $(CACHE_LIBS) -framework AppKit -o $@
 
 build/panel-test: tests/panel.cpp tests/check.hpp build/menu-panel.o src/menubar/panel-geometry.hpp src/menubar/panel-image.hpp src/dock/frame.hpp src/iconcache.hpp

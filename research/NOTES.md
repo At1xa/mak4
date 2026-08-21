@@ -214,7 +214,11 @@ constant local content geometry and take their screen frame from their own
 source window, which sits at its slot. Tray dimension/lifecycle broadcasts are
 separate from the frame push. Menus and tray items switch in one click, in either
 direction.
-The nine rounded Oxygen poses are prepared at setup. `raster-cache.c` owns the
+Only docked and floating endpoints are prepared at setup. Other rounded poses
+render on demand. Once every output reaches an endpoint, the C retention policy
+releases tagged intermediate cache references while displayed images stay held
+by their layers. Endpoint entries have eviction priority within the hard budget.
+`raster-cache.c` owns the
 rendered-image LRU, bounded by 64 MiB and 64 entries in the panel, and 8 MiB and
 eight entries in WindowServer. Accounting uses CGImage row bytes times height;
 decoded assets, layer backing and caller-held images are outside that budget.

@@ -160,8 +160,8 @@ performance claims. Keep native producer retirement as the architectural goal.
    `panel-background.hpp`, `runtime.cpp` and the underlying theme renderer,
    replace full-width translucent/opaque frame artwork with compact stretchable
    or tiled artwork where pixel equivalence is established. Cover panel and
-   WindowServer consumers; bound retention of demand-rendered intermediate
-   poses while preserving endpoints and live-layer references. Preserve exact
+   WindowServer consumers; reduce peak intermediate raster storage during active
+   transitions while preserving endpoints and live-layer references. Preserve exact
    corners, borders, tiling, masks,
    scale, opacity and theme semantics. A single contentsCenter is not admitted
    for the current nonuniform frame. Verify transition behavior and pixel
