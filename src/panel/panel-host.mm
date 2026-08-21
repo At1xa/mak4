@@ -11,6 +11,7 @@
 #include "source-layout-state.h"
 #include "update-schedule.h"
 #include "retired-keys.h"
+#include "owner-watch.h"
 #include "../menubar/menu-notice.h"
 #include "../menubar/menu-signal.h"
 #include <atomic>
@@ -282,7 +283,7 @@ static NSString *drawnApplet(NSDictionary *item){
  id _remoteMenuObserver;
  NSMutableDictionary<NSNumber *,NSArray *> *_traySurfaces;
  NSMutableDictionary<NSNumber *,NSMutableDictionary<NSNumber *,id> *> *_trayPixels;
- NSMutableDictionary<NSNumber *,NSDictionary *> *_statusExitSources;
+ NSMutableDictionary<NSNumber *,NSValue *> *_statusExitSources;
  mach_port_t _trayPixelPort;
  unsigned long _trayPixelRejects;
  dispatch_source_t _trayPixelSource;
@@ -293,7 +294,7 @@ static NSString *drawnApplet(NSDictionary *item){
  nativePresentation::Overview _overview;
 }
 - (void)dealloc {
- for(NSDictionary *watch in _statusExitSources.allValues)dispatch_source_cancel(watch[@"source"]);
+ for(NSValue *watch in _statusExitSources.allValues)mak4_owner_watch_stop((struct mak4_owner_watch *)watch.pointerValue);
  if(_trayPixelRetryObserver)[NSDistributedNotificationCenter.defaultCenter removeObserver:_trayPixelRetryObserver];
  if(_trayPixelSource)dispatch_source_cancel(_trayPixelSource);
 }
@@ -888,18 +889,15 @@ static NSString *drawnApplet(NSDictionary *item){
  [self statusChanged:[NSString stringWithFormat:@"%d -1",pid]];
 }
 - (void)watchStatusOwner:(pid_t)pid {
- NSNumber *key=@(pid);NSDictionary *old=_statusExitSources[key];
- if(old)dispatch_source_cancel(old[@"source"]);
- dispatch_source_t source=dispatch_source_create(DISPATCH_SOURCE_TYPE_PROC,(uintptr_t)pid,DISPATCH_PROC_EXIT,dispatch_get_main_queue());
- if(!source){[_statusExitSources removeObjectForKey:key];return;}
- NSObject *token=[NSObject new];
- _statusExitSources[key]=@{@"source":source,@"token":token};
+ NSNumber *key=@(pid);NSValue *old=_statusExitSources[key];
+ auto previous=(struct mak4_owner_watch *)old.pointerValue;
  __weak MAK4PanelHost *weak=self;
- dispatch_source_set_event_handler(source,^{
+ auto watch=mak4_owner_watch_update(previous,pid,^(const struct mak4_owner_watch *token){
   MAK4PanelHost *owner=weak;
-  if(owner && owner->_statusExitSources[key][@"token"]==token)[owner statusOwnerExited:pid];
+  if(owner && [owner->_statusExitSources[key] pointerValue]==token)[owner statusOwnerExited:pid];
  });
- dispatch_resume(source);
+ if(!watch)[_statusExitSources removeObjectForKey:key];
+ else if(watch!=previous)_statusExitSources[key]=[NSValue valueWithPointer:watch];
 }
 - (void)statusChanged:(NSString *)object {
  NSArray<NSString *> *parts=[object componentsSeparatedByString:@" "];if(parts.count!=2 && parts.count!=3)return;
@@ -911,7 +909,7 @@ static NSString *drawnApplet(NSDictionary *item){
   _statusTrayGrid.erase(pid);_statusSent.erase(pid);
   [_traySurfaces removeObjectForKey:@(pid)];[_trayPixels removeObjectForKey:@(pid)];
   if([_fadeSources updateSurfaces:_traySurfaces])[self publishFadeWindows];
-  NSDictionary *watch=_statusExitSources[@(pid)];if(watch)dispatch_source_cancel(watch[@"source"]);
+  NSValue *watch=_statusExitSources[@(pid)];mak4_owner_watch_stop((struct mak4_owner_watch *)watch.pointerValue);
   [_statusExitSources removeObjectForKey:@(pid)];
  }
  else {
@@ -1186,7 +1184,7 @@ static void appletsChanged(void *context){
 }
 - (void)stop {
  tray_applets_unwatch();
- for(NSDictionary *watch in _statusExitSources.allValues)dispatch_source_cancel(watch[@"source"]);
+ for(NSValue *watch in _statusExitSources.allValues)mak4_owner_watch_stop((struct mak4_owner_watch *)watch.pointerValue);
  [_statusExitSources removeAllObjects];
  if(_trayPixelRetryObserver){[NSDistributedNotificationCenter.defaultCenter removeObserver:_trayPixelRetryObserver];_trayPixelRetryObserver=nil;}
  if(_trayPixelSource){dispatch_source_cancel(_trayPixelSource);_trayPixelSource=nil;}

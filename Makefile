@@ -607,7 +607,20 @@ test: test-preview-capture
 TRAY_APPLETS := build/tray-applets.o build/tray-battery.o build/tray-keyboard.o build/tray-playing.o build/tray-sound.o build/tray-art.o build/battery-icon.o
 TRAY_APPLET_LIBS := -framework Carbon -framework CoreAudio -framework CoreText -framework ImageIO -framework IOKit
 # The panel side adds the Core Animation expander (src/panel/tray-expander.m).
-PANEL_TRAY := $(TRAY_APPLETS) build/tray-expander.o build/status-record.o build/tray-grid.o build/status-order.o build/tray-layout.o build/tray-accessibility.o build/fade-sources.o build/window-query.o build/source-layout.o build/composition-cache.o build/menu-notice.o build/menu-signal.o build/update-schedule.o
+PANEL_TRAY := $(TRAY_APPLETS) build/tray-expander.o build/status-record.o build/tray-grid.o build/status-order.o build/tray-layout.o build/tray-accessibility.o build/fade-sources.o build/window-query.o build/source-layout.o build/composition-cache.o build/menu-notice.o build/menu-signal.o build/update-schedule.o build/owner-watch.o
+
+build/owner-watch.o: src/panel/owner-watch.c src/panel/owner-watch.h src/panel/status-record.h
+	@mkdir -p build
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -fblocks -c $< -o $@
+build/owner-watch-fixture.o: src/panel/owner-watch.c src/panel/owner-watch.h src/panel/status-record.h
+	@mkdir -p build
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fblocks -Dcalloc=fixture_calloc -Dfree=fixture_free -Dmak4_status_owner_birth=fixture_birth -c $< -o $@
+build/owner-watch-test: tests/owner-watch.m build/owner-watch-fixture.o build/status-record.o
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc $^ -framework Foundation -o $@
+.PHONY: test-owner-watch
+test-owner-watch: build/owner-watch-test
+	./build/owner-watch-test
+test: test-owner-watch
 
 build/update-schedule.o: src/panel/update-schedule.c src/panel/update-schedule.h
 	@mkdir -p build
@@ -1185,6 +1198,11 @@ test-panel-state: build/panel-host-test
 test-panel-updates: build/panel-host-test
 	./build/panel-host-test "$(CURDIR)" --update-schedule-only
 test: test-panel-updates
+
+.PHONY: test-panel-owner-watch
+test-panel-owner-watch: build/panel-host-test
+	./build/panel-host-test "$(CURDIR)" --owner-watch-only
+test: test-panel-owner-watch
 
 test: test-panel-state
 

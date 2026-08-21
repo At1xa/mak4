@@ -165,6 +165,12 @@ an actual child. `retired-keys.c` scans committed owners, child caches and pixel
 caches without copying every key. It allocates a retained key list only when
 entries become obsolete; allocation failure leaves the cache for a later retry.
 Child cleanup preserves a replacement installed reentrantly during removal.
+`owner-watch.c` retains one native exit subscription per announced PID and birth
+time. Matching announcements reuse it without copying a new callback; a changed
+or unknown birth replaces it. Cancellation releases the copied callback and
+watch only after queued source handlers finish. Weak host callbacks compare the
+current watch token before removing an owner, so a retired watch cannot remove
+its replacement.
 `source-layout.m` commits placement snapshots only after successful delivery
 and prunes retired ports. `source-layout-state.c` builds visible and hidden
 placements in one dictionary each and checks existing window identities with

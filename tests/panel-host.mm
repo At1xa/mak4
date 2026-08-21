@@ -77,10 +77,30 @@ static int updateSchedule(NSString *root){
  [host setValue:@NO forKey:@"running"];
  return check::finish("Panel update scheduling");
 }
+static int ownerWatch(NSString *root){
+ __weak MAK4PanelHost *released=nil;
+ @autoreleasepool{
+  MAK4PanelHost *host=[[MAK4PanelHost alloc] initWithRoot:root configuration:@{}];
+  released=host;
+  [host watchStatusOwner:getpid()];
+  NSDictionary *watches=[host valueForKey:@"statusExitSources"];
+  NSValue *token=watches[@(getpid())];
+  bool same=token.pointerValue!=nullptr;
+  for(unsigned i=0;i<1000;++i){[host watchStatusOwner:getpid()];same&=watches[@(getpid())]==token;}
+  check::that(same && watches.count==1,"Host announcements retain one watcher and one token for an unchanged process");
+ }
+ pump(.04);
+ check::that(released==nil,"Exit watcher callbacks do not retain the host after teardown");
+ return check::finish("Panel owner watcher");
+}
 int main(int argc,char **argv){@autoreleasepool{
- if(argc!=2 && !(argc==3 && (!strcmp(argv[2],"--docking-state-only") || !strcmp(argv[2],"--update-schedule-only"))))return 2;
+ if(argc!=2 && !(argc==3 && (!strcmp(argv[2],"--docking-state-only") || !strcmp(argv[2],"--update-schedule-only") || !strcmp(argv[2],"--owner-watch-only"))))return 2;
  [NSApplication sharedApplication];[NSApp setActivationPolicy:NSApplicationActivationPolicyProhibited];
- if(argc==3)return !strcmp(argv[2],"--docking-state-only")?dockingState(@(argv[1])):updateSchedule(@(argv[1]));
+ if(argc==3){
+  if(!strcmp(argv[2],"--docking-state-only"))return dockingState(@(argv[1]));
+  if(!strcmp(argv[2],"--owner-watch-only"))return ownerWatch(@(argv[1]));
+  return updateSchedule(@(argv[1]));
+ }
  [NSApp finishLaunching];
  NSRunningApplication *original=NSWorkspace.sharedWorkspace.frontmostApplication;
  if([original.bundleIdentifier isEqual:@"com.apple.loginwindow"]){fputs("Unlock the macOS session before running foreground panel checks.\n",stderr);return 2;}

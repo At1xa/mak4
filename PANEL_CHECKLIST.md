@@ -144,11 +144,11 @@ benchmark every change or require a significant measured uplift. Use targeted
 measurement when it resolves an implementation choice; report only verified
 performance claims. Keep native producer retirement as the architectural goal.
 
-1. [ ] **Owner lifetime.** Audit remaining PID- and Space-keyed state in
-   `src/panel/panel-host.mm` for churn, replacement, stop/restart and PID reuse.
-   Verify process identity before reusing owner state and bound caches to live
-   owners and Spaces. Preserve retryable publication and cancellation; do not
-   narrow logical item identities.
+1. [ ] **Owner lifetime.** Audit PID-keyed menu/tray content and Space-keyed
+   front/pose caches in `src/panel/panel-host.mm` for churn, replacement and
+   stop/restart. Verify process identity before reusing cached owner content
+   and bound caches to live owners and Spaces. Preserve retryable publication
+   and cancellation; do not narrow logical item identities.
 2. [ ] **Window snapshots.** Review discovery in
    `src/menubar/native-menu-frames.hpp` and background snapshot acquisition.
    Share compatible snapshots
