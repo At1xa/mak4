@@ -823,7 +823,7 @@ static NSString *drawnApplet(NSDictionary *item){
     (__bridge CFTypeRef)@(remote.sourceWindow),
     (__bridge CFTypeRef)[NSValue valueWithRect:frame],
     (__bridge CFTypeRef)scale,(__bridge CFTypeRef)spacing,
-    (__bridge CFTypeRef)popup,(__bridge CFTypeRef)cell,remote.applet!=nil));
+    (__bridge CFTypeRef)popup,(__bridge CFTypeRef)cell,1,remote.applet!=nil));
    if(!placement)return;
    [layouts[remote.port] addObject:placement];
   }
@@ -831,14 +831,23 @@ static NSString *drawnApplet(NSDictionary *item){
  // A raster item publishes once the host knows it, shown or not: its pixels
  // depend only on its cell, and a hidden panel must not leave it blank.
  // The layout passes before this keep the cached cells current.
+ NSValue *hiddenFrame=nil;
+ NSNumber *hiddenScale=nil;
  if(_running)for(NSDictionary *item in _trayLayout?:[self trayLayout]){
   NSString *port=item[@"port"];
   if(![item[@"raster"] boolValue] || ![port isKindOfClass:NSString.class] || !layouts[port])continue;
-  bool placed=false;
-  for(NSDictionary *placement in layouts[port])if([placement[@"window"] isEqual:item[@"window"]]){placed=true;break;}
-  if(!placed)[layouts[port] addObject:@{@"window":item[@"window"],@"frame":[NSValue valueWithRect:NSZeroRect],@"visible":@NO,
-   @"scale":@(_windows.count?_windows.firstObject.backingScaleFactor:NSScreen.mainScreen.backingScaleFactor),
-   @"drawn":@(drawnApplet(item)!=nil),@"cell":[NSValue valueWithSize:NSMakeSize([item[@"width"] doubleValue],[item[@"height"] doubleValue])]}];
+  if(mak4_layout_has_window((__bridge CFArrayRef)layouts[port],(__bridge CFTypeRef)item[@"window"]))continue;
+  if(!hiddenFrame){
+   hiddenFrame=[NSValue valueWithRect:NSZeroRect];
+   hiddenScale=@(_windows.count?_windows.firstObject.backingScaleFactor:NSScreen.mainScreen.backingScaleFactor);
+  }
+  NSValue *cell=[NSValue valueWithSize:NSMakeSize([item[@"width"] doubleValue],[item[@"height"] doubleValue])];
+  NSDictionary *placement=CFBridgingRelease(mak4_layout_placement(
+   (__bridge CFTypeRef)item[@"window"],(__bridge CFTypeRef)hiddenFrame,
+   (__bridge CFTypeRef)hiddenScale,NULL,NULL,(__bridge CFTypeRef)cell,
+   0,drawnApplet(item)!=nil));
+  if(!placement)return;
+  [layouts[port] addObject:placement];
  }
  NSMutableSet *trayPorts=[NSMutableSet new];
  for(NSNumber *pid in _traySurfaces)for(NSDictionary *item in _traySurfaces[pid])if([item[@"port"] isKindOfClass:NSString.class])[trayPorts addObject:item[@"port"]];

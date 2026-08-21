@@ -156,8 +156,10 @@ anchors only on geometry changes. Steady-state wake-ups do not run a full
 measure; a target-array mismatch schedules cold topology reconciliation.
 `composition-cache.m` indexes tray children and retains per-window popup geometry;
 `source-layout.m` commits placement snapshots only after successful delivery
-and prunes retired ports. `source-layout-state.c` builds visible placements in
-one dictionary, sharing boxed scale and popup values within each window pass.
+and prunes retired ports. `source-layout-state.c` builds visible and hidden
+placements in one dictionary each and checks existing window identities with
+Foundation equality. Boxed scale and popup values are shared within each window
+pass; hidden raster placements share their zero rectangle and scale.
 It stores each owner's frame
 counts and retained key/value pairs in one allocation, without copied placement
 dictionaries. All keys and full-width numeric identities retain Foundation

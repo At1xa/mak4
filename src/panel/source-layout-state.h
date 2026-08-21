@@ -8,10 +8,11 @@ struct mak4_layout_snapshot;
 extern "C" {
 #endif
 
-/* popup and cell may be NULL; other values are required. */
+/* spacing, popup and cell may be NULL; other values are required. */
 CFDictionaryRef mak4_layout_placement(CFTypeRef window, CFTypeRef frame,
     CFTypeRef scale, CFTypeRef spacing, CFTypeRef popup, CFTypeRef cell,
-    int drawn) CF_RETURNS_RETAINED;
+    int visible, int drawn) CF_RETURNS_RETAINED;
+int mak4_layout_has_window(CFArrayRef placements, CFTypeRef window);
 struct mak4_layout_snapshot *mak4_layout_snapshot_create(CFArrayRef frames);
 int mak4_layout_snapshot_matches(const struct mak4_layout_snapshot *snapshot,
     CFArrayRef frames);

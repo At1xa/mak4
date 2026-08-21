@@ -35,11 +35,30 @@ placements(void)
 		    (__bridge CFTypeRef)identity, (__bridge CFTypeRef)frame,
 		    (__bridge CFTypeRef)scale, (__bridge CFTypeRef)spacing,
 		    flags & 1 ? (__bridge CFTypeRef)popup : NULL,
-		    flags & 2 ? (__bridge CFTypeRef)cell : NULL, flags & 4));
+		    flags & 2 ? (__bridge CFTypeRef)cell : NULL, 1, flags & 4));
 		CHECK([actual isEqual:expected]);
 		CHECK(actual[@"scale"] == scale);
 		CHECK([actual[@"window"] unsignedLongLongValue] == UINT64_MAX);
 	}
+	frame = [NSValue valueWithRect:NSZeroRect];
+	for (flags = 0; flags < 2; flags++) {
+		expected = [@{@"window": identity, @"frame": frame,
+		    @"visible": @NO, @"scale": scale, @"cell": cell,
+		    @"drawn": @(flags != 0)} mutableCopy];
+		actual = CFBridgingRelease(mak4_layout_placement(
+		    (__bridge CFTypeRef)identity, (__bridge CFTypeRef)frame,
+		    (__bridge CFTypeRef)scale, NULL, NULL,
+		    (__bridge CFTypeRef)cell, 0, flags));
+		CHECK([actual isEqual:expected]);
+		CHECK(mak4_layout_has_window((__bridge CFArrayRef)@[actual],
+		    (__bridge CFTypeRef)@(UINT64_MAX)));
+		CHECK(!mak4_layout_has_window((__bridge CFArrayRef)@[actual],
+		    (__bridge CFTypeRef)@(UINT64_MAX - 1)));
+	}
+	CHECK(mak4_layout_has_window((__bridge CFArrayRef)@[@{@"window": @1}],
+	    (__bridge CFTypeRef)@1.0));
+	CHECK(!mak4_layout_has_window((__bridge CFArrayRef)@[],
+	    (__bridge CFTypeRef)@1));
 }
 
 static void
