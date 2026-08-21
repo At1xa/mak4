@@ -193,6 +193,9 @@ Fullscreen clears the active desktop owner, preserves its saved docked pose and
 invalidates pending coverage callbacks. Returning adopts that pose directly.
 Coverage counts only windows on the evaluated desktop (SLSCopySpacesForWindows),
 because WindowServer shows both desktops' windows during a switch.
+`window-coverage.c` owns the client-side coverage query and the layer, alpha and
+rectangle rules. The host checks individual descriptors without allocating
+singleton arrays; background consumers use the same C rule for a full snapshot.
 Adaptive opacity uses the same per-Space coverage contract, updates only current
 panels and settles immediately on Space changes. Ordinary coverage changes animate.
 The host is the sole geometry and animation owner. Every output has a fixed

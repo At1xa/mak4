@@ -610,7 +610,7 @@ static NSString *drawnApplet(NSDictionary *item){
  static bool admitted=spacesFor && connection && nativePresentation::matchingSkyLight((void *)spacesFor);
  double reference=menuSurface::primaryHeight();
  for(NSDictionary *info in list){
-  if(!menuSurface::windowCovers(@[info],region,reference))continue;
+  if(!mak4_window_covers((__bridge CFDictionaryRef)info,NSRectToCGRect(region),reference))continue;
   if(!admitted || !space)return true;
   NSNumber *window=info[(id)kCGWindowNumber];
   NSArray *spaces=_coverageSpaces[window];

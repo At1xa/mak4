@@ -415,7 +415,17 @@ test-task-model: build/task-model-test
 	./build/task-model-test
 test: test-task-model
 
-build/menu-panel.o: build/panel-image.o build/raster-cache.o build/raster-stretch.o build/mask-image.o build/presentation-cache.o build/task-theme.o build/task-model.o build/clock-line.o build/preview-metrics.o build/row-geometry.o
+build/window-coverage.o: src/menubar/window-coverage.c src/menubar/window-coverage.h
+	@mkdir -p build
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -c $< -o $@
+build/window-coverage-test: tests/window-coverage.m build/window-coverage.o
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc $^ -framework Foundation -framework CoreGraphics -o $@
+.PHONY: test-window-coverage
+test-window-coverage: build/window-coverage-test
+	./build/window-coverage-test
+test: test-window-coverage
+
+build/menu-panel.o: build/panel-image.o build/raster-cache.o build/raster-stretch.o build/mask-image.o build/presentation-cache.o build/task-theme.o build/task-model.o build/clock-line.o build/preview-metrics.o build/row-geometry.o build/window-coverage.o
 	ld -arch $(ARCH) -r -keep_private_externs $^ -o $@
 
 build/presentation-cache-test: tests/presentation-cache.m build/presentation-cache.o

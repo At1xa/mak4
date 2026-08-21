@@ -150,8 +150,8 @@ performance claims. Keep native producer retirement as the architectural goal.
    Check current cleanup paths before claiming growth; preserve retryable
    publication and cancellation. Do not narrow logical item identities.
 2. [ ] **Window snapshots.** Review `src/menubar/native-menu-frames.hpp`,
-   frame refresh and coverage in `src/panel/panel-host.mm`,
-   and background coverage. Share compatible snapshots
+   frame refresh and coverage-query scheduling in `src/panel/panel-host.mm`,
+   and background snapshot acquisition. Share compatible snapshots
    within an event batch or query exact window IDs. Preserve off-screen native
    discovery and ownership validation; do not globally use OnScreenOnly.
    Keep coverage invalidation separate from reveal movement. Preserve
