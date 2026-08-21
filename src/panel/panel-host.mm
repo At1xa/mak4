@@ -10,6 +10,7 @@
 #include "composition-cache.h"
 #include "source-layout-state.h"
 #include "update-schedule.h"
+#include "retired-keys.h"
 #include "../menubar/menu-notice.h"
 #include "../menubar/menu-signal.h"
 #include <atomic>
@@ -270,7 +271,6 @@ static NSString *drawnApplet(NSDictionary *item){
  pid_t _fallbackPid;
  // Packed right to left: system tray grids, then application applets.
  std::vector<pid_t> _statusOrder;
- std::map<pid_t,double> _statusWidths;
  std::map<pid_t,bool> _statusTrayGrid;
  NSArray *_trayLayout;
  MAK4FadeSources *_fadeSources;
@@ -739,7 +739,9 @@ static NSString *drawnApplet(NSDictionary *item){
   for(NSDictionary *item in data[@"surfaces"])if([item isKindOfClass:NSDictionary.class] && [item[@"port"] isKindOfClass:NSString.class])[_sourceLayouts forgetPort:item[@"port"]];
   NSMutableSet *wanted=[NSMutableSet new];
   for(NSDictionary *item in data[@"surfaces"])if([item[@"raster"] boolValue])[wanted addObject:item[@"window"]];
-  for(NSNumber *key in [_trayPixels[@(pid)].allKeys copy])if(![wanted containsObject:key])[_trayPixels[@(pid)] removeObjectForKey:key];
+  NSMutableDictionary *pixels=_trayPixels[@(pid)];
+  NSArray *retired=CFBridgingRelease(mak4_retired_set_keys((__bridge CFDictionaryRef)pixels,(__bridge CFSetRef)wanted));
+  if(retired.count)[pixels removeObjectsForKeys:retired];
  }}
  else if([kind isEqual:@"menu"]){
   if(![data[@"end"] isKindOfClass:NSNumber.class])return;
@@ -906,7 +908,7 @@ static NSString *drawnApplet(NSDictionary *item){
  _trayLayout=nil;
  if(width<0){
   if(known!=_statusOrder.end())_statusOrder.erase(known);
-  _statusWidths.erase(pid);_statusTrayGrid.erase(pid);_statusSent.erase(pid);
+  _statusTrayGrid.erase(pid);_statusSent.erase(pid);
   [_traySurfaces removeObjectForKey:@(pid)];[_trayPixels removeObjectForKey:@(pid)];
   if([_fadeSources updateSurfaces:_traySurfaces])[self publishFadeWindows];
   NSDictionary *watch=_statusExitSources[@(pid)];if(watch)dispatch_source_cancel(watch[@"source"]);
@@ -916,7 +918,7 @@ static NSString *drawnApplet(NSDictionary *item){
   if(known==_statusOrder.end())_statusOrder.push_back(pid);
   _statusTrayGrid[pid]=parts.count==3 && parts[2].boolValue;
   std::stable_partition(_statusOrder.begin(),_statusOrder.end(),[&](pid_t owner){return _statusTrayGrid[owner];});
-  _statusWidths[pid]=width;_statusSent.erase(pid);
+  _statusSent.erase(pid);
   [self watchStatusOwner:pid];
  }
  [self scheduleRevealMeasure];

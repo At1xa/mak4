@@ -160,6 +160,11 @@ reads the native amount, compares its actual frame/visibility and updates popup
 anchors only on geometry changes. Steady-state wake-ups do not run a full
 measure; a target-array mismatch schedules cold topology reconciliation.
 `composition-cache.m` indexes tray children and retains per-window popup geometry;
+read-only lookups create no state, and a child dictionary is allocated only for
+an actual child. `retired-keys.c` scans committed owners, child caches and pixel
+caches without copying every key. It allocates a retained key list only when
+entries become obsolete; allocation failure leaves the cache for a later retry.
+Child cleanup preserves a replacement installed reentrantly during removal.
 `source-layout.m` commits placement snapshots only after successful delivery
 and prunes retired ports. `source-layout-state.c` builds visible and hidden
 placements in one dictionary each and checks existing window identities with

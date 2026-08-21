@@ -144,11 +144,11 @@ benchmark every change or require a significant measured uplift. Use targeted
 measurement when it resolves an implementation choice; report only verified
 performance claims. Keep native producer retirement as the architectural goal.
 
-1. [ ] **Retained state and transient allocations.** Check owner churn,
-   replacement, restart and PID reuse for other retained state.
-   Drop unused caches and use compact storage only where bounds are established.
-   Check current cleanup paths before claiming growth; preserve retryable
-   publication and cancellation. Do not narrow logical item identities.
+1. [ ] **Owner lifetime.** Audit remaining PID- and Space-keyed state in
+   `src/panel/panel-host.mm` for churn, replacement, stop/restart and PID reuse.
+   Verify process identity before reusing owner state and bound caches to live
+   owners and Spaces. Preserve retryable publication and cancellation; do not
+   narrow logical item identities.
 2. [ ] **Window snapshots.** Review discovery in
    `src/menubar/native-menu-frames.hpp` and background snapshot acquisition.
    Share compatible snapshots

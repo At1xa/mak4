@@ -623,7 +623,7 @@ build/menu-notice.o: src/menubar/menu-notice.c src/menubar/menu-notice.h
 	@mkdir -p build
 	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -c $< -o $@
 
-build/source-layout-bridge.o: src/panel/source-layout.m src/panel/source-layout.h src/panel/source-layout-state.h
+build/source-layout-bridge.o: src/panel/source-layout.m src/panel/source-layout.h src/panel/source-layout-state.h src/panel/retired-keys.h
 	@mkdir -p build
 	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc -c $< -o $@
 
@@ -631,10 +631,20 @@ build/source-layout-state.o: src/panel/source-layout-state.c src/panel/source-la
 	@mkdir -p build
 	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -c $< -o $@
 
-build/source-layout.o: build/source-layout-bridge.o build/source-layout-state.o
+build/retired-keys.o: src/panel/retired-keys.c src/panel/retired-keys.h
+	@mkdir -p build
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -c $< -o $@
+build/retired-keys-test: tests/retired-keys.m src/panel/retired-keys.c src/panel/retired-keys.h
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc $< -framework Foundation -o $@
+.PHONY: test-retired-keys
+test-retired-keys: build/retired-keys-test
+	./build/retired-keys-test
+test: test-retired-keys
+
+build/source-layout.o: build/source-layout-bridge.o build/source-layout-state.o build/retired-keys.o
 	ld -arch $(ARCH) -r -keep_private_externs $^ -o $@
 
-build/composition-cache.o: src/panel/composition-cache.m src/panel/composition-cache.h
+build/composition-cache.o: src/panel/composition-cache.m src/panel/composition-cache.h src/panel/retired-keys.h
 	@mkdir -p build
 	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc -c $< -o $@
 
