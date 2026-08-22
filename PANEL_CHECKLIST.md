@@ -149,14 +149,7 @@ performance claims. Keep native producer retirement as the architectural goal.
    stop/restart. Verify process identity before reusing cached owner content
    and bound caches to live owners and Spaces. Preserve retryable publication
    and cancellation; do not narrow logical item identities.
-2. [ ] **Window snapshots.** Review discovery in
-   `src/menubar/native-menu-frames.hpp` and background snapshot acquisition.
-   Share compatible snapshots
-   within an event batch or query exact window IDs. Preserve off-screen native
-   discovery and ownership validation; do not globally use OnScreenOnly.
-   Keep coverage invalidation separate from reveal movement. Preserve
-   registration/removal, Space/display changes and failed-validation recovery.
-3. [ ] **Panel raster memory.** In `src/menubar/panel-image.cpp`,
+2. [ ] **Panel raster memory.** In `src/menubar/panel-image.cpp`,
    `panel-background.hpp`, `runtime.cpp` and the underlying theme renderer,
    replace full-width translucent/opaque frame artwork with compact stretchable
    or tiled artwork where pixel equivalence is established. Cover panel and
@@ -167,7 +160,7 @@ performance claims. Keep native producer retirement as the architectural goal.
    for the current nonuniform frame. Verify transition behavior and pixel
    equivalence; use retained-byte and physical/dirty-memory checks when choosing
    the representation. See [panel rasters](research/PANEL_RASTERS.md).
-4. [ ] **WindowServer roots and mutation hooks.** Rework `roots()`, `collect()`,
+3. [ ] **WindowServer roots and mutation hooks.** Rework `roots()`, `collect()`,
    `reattach()`, `verify()`, `setName:` and root-class `setSublayers:` handling in
    `src/menubar/runtime.cpp` together. Retain discovered roots and validate them
    cheaply; rediscover on display/context changes or failed validation. Compare
@@ -176,7 +169,7 @@ performance claims. Keep native producer retirement as the architectural goal.
    to be interned. Avoid unnecessary reattachment scheduling. Establish the real
    tree-depth bound before reducing 40. Preserve replacement and temporary
    absence recovery. Never call CG/SLS client display APIs from WindowServer.
-5. [ ] **Status rendering.** Review `src/menubar/status-view.m`,
+4. [ ] **Status rendering.** Review `src/menubar/status-view.m`,
    `status-pixels.c` and per-entry publication state in `status.mm`. Reduce
    surface/context allocation, image-row clearing and full-buffer comparison
    while keeping published frames immutable. Owner and host IOSurface references
@@ -186,11 +179,11 @@ performance claims. Keep native producer retirement as the architectural goal.
    hash-assisted exact comparison are options; unchecked hashes cannot suppress
    publication. Preserve unchanged-frame suppression, failure recovery,
    queue-pressure behavior and idle behavior.
-6. [ ] **Blur under change.** Restrict KWin passes to compositor damage expanded
+5. [ ] **Blur under change.** Restrict KWin passes to compositor damage expanded
    by KWin's expandSize and aligned to 2^iterations texels. Preserve pixels inside
    the clip and verify changing content under the panel. See
    [blur](research/KWIN_BLUR.md).
-7. [ ] **Independent fullscreen reveal notifications.** Investigate a concrete
+6. [ ] **Independent fullscreen reveal notifications.** Investigate a concrete
    host event contract for fractional reveal, including with native outputs
    retired. Establish timing, scope, cancellation, restart and Space-switch
    behavior with an admitted-build probe. A non-owning probe receiving no

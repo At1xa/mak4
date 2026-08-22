@@ -207,6 +207,16 @@ because WindowServer shows both desktops' windows during a switch.
 `window-coverage.c` owns the client-side coverage query and the layer, alpha and
 rectangle rules. The host checks individual descriptors without allocating
 singleton arrays; background consumers use the same C rule for a full snapshot.
+Background updates acquire one adaptive snapshot before changing their own
+windows/layers and share it across outputs. Fixed/pinned opacity and host
+animation-only updates do not issue that query.
+`menu-window-set.c` keeps sorted native menu-window IDs in reusable committed and
+scratch buffers. Discovery includes off-screen windows; reveal queries address
+only a registered native window ID and require it to be on screen. Failed
+queries, buffer growth and subscription updates preserve the committed set;
+successful empty discovery unregisters it. Stop frees both buffers.
+Discovery's all-window snapshot and coverage's on-screen, non-desktop snapshot
+serve different scopes; they are not substituted for each other.
 `update-schedule.c` coalesces measurement and native-frame work independently.
 Window events invalidate coverage when queued; completing discovery reuses it.
 A Space switch measures synchronously and retains that coverage through its
