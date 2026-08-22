@@ -35,6 +35,14 @@ service. A session retains that right, allowing subsequent frames to omit it.
 Callers that decline the return right release it during message cleanup.
 Failed sends release any reply right returned by
 Mach's pseudo-receive without consuming the owner's receive right.
+`status-canvas.c` keeps one private bitmap context per raster status entry.
+Redraws clear and reuse that bitmap, then compare exact bytes against the last
+published frame. Identical pixels retain that immutable frame without creating
+an IOSurface; changed pixels copy into a newly allocated IOSurface. Private
+bitmap storage is never sent to the host. Graphics state, paths and text
+matrices reset between draws; clearing detaches retained image snapshots before
+direct bitmap writes. Entry destruction releases the private context. Failed
+draws, allocations and surface locks preserve the last published frame for retry.
 `make probe-status-capability` tests task-inserted host send rights and the
 pixel-carried return capability with lookup and registration denied in an
 isolated owner. Production capability wiring remains in

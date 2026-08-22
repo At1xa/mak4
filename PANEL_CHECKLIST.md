@@ -169,9 +169,8 @@ performance claims. Keep native producer retirement as the architectural goal.
    to be interned. Avoid unnecessary reattachment scheduling. Establish the real
    tree-depth bound before reducing 40. Preserve replacement and temporary
    absence recovery. Never call CG/SLS client display APIs from WindowServer.
-4. [ ] **Status rendering.** Review `src/menubar/status-view.m`,
-   `status-pixels.c` and per-entry publication state in `status.mm`. Reduce
-   surface/context allocation, image-row clearing and full-buffer comparison
+4. [ ] **Status rendering.** Reduce image-row clearing and full-buffer comparison
+   in `status-canvas.c` and `status-pixels.c` where measurements justify it,
    while keeping published frames immutable. Owner and host IOSurface references
    share backing
    storage. Reuse requires a proven receiver/queue lifetime or acknowledgement
