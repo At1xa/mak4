@@ -16,7 +16,7 @@ Read in this order for current work:
 3. The topic document for the task: [tray](TRAY.md),
    [menu ownership](MENU_BAR_RETIREMENT.md), [Space lifecycle](NATIVE_BAR_SPACES.md),
    [blur](KWIN_BLUR.md), [panel rasters](PANEL_RASTERS.md),
-   [Dock compatibility](DOCK_COMPATIBILITY.md), [themes](THEMES.md).
+   [Dock compatibility](DOCK_COMPATIBILITY.md).
 4. [NOTES.md](NOTES.md) - implementation map and ownership.
 5. [RUNTIME_FAILURES.md](RUNTIME_FAILURES.md) - failure and recovery contracts.
 
@@ -31,7 +31,6 @@ Read in this order for current work:
 | [DOCK_COMPATIBILITY.md](DOCK_COMPATIBILITY.md) | Dock service contracts and implementation coverage |
 | [KWIN_BLUR.md](KWIN_BLUR.md) | Backdrop rendering, native admission and regression probes |
 | [PANEL_RASTERS.md](PANEL_RASTERS.md) | Compact masks, cache bounds and measurement |
-| [THEMES.md](THEMES.md) | Theme selection, role assets and the Oxygen fallback |
 | [RUNTIME_FAILURES.md](RUNTIME_FAILURES.md) | Panel and menu-bar failure recovery contracts |
 | [REA.md](REA.md) | Native-analysis workflow and evidence requirements |
 

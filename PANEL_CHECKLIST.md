@@ -167,9 +167,6 @@ producer retirement as the architectural goal.
 6. [ ] Support decoration artwork beyond the Oxygen exporter; Aurorae is the
    generic SVG path, while compiled decorations require their own rendering code.
 
-Theme selection order, role assets and the Oxygen fallback are in
-[themes](research/THEMES.md).
-
 ## MEDIA FALLBACK
 
 1. [ ] Evaluate a smaller local thumbnail backend using disposable fixtures.
@@ -182,5 +179,5 @@ Theme selection order, role assets and the Oxygen fallback are in
 [Implementation map](research/NOTES.md), [blur](research/KWIN_BLUR.md),
 [native ownership](research/MENU_BAR_RETIREMENT.md),
 [Space lifecycle](research/NATIVE_BAR_SPACES.md),
-[theme contract](research/THEMES.md), [Dock services](research/DOCK_COMPATIBILITY.md),
+[Dock services](research/DOCK_COMPATIBILITY.md),
 [native analysis](research/REA.md).

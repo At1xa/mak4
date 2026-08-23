@@ -24,7 +24,7 @@ admitted against the supported system build.
 The panel renders the selected KDE Plasma theme. Oxygen is the default and
 fallback when no other theme is selected; it is not bundled with mak4. The
 current build still exports Oxygen artwork; general theme selection is tracked in
-[KDE themes](PANEL_CHECKLIST.md#kde-themes) and [the theme contract](research/THEMES.md).
+[KDE themes](PANEL_CHECKLIST.md#kde-themes).
 
 The panel has one composed window per menu Space. The host owns its background,
 body geometry, docking animation and input placement. Application menus and tray
@@ -144,5 +144,4 @@ implemented functionality from retirement and regression checks. See
 [Project instructions](AGENTS.md), [implementation map](research/NOTES.md),
 [retirement checklist](PANEL_CHECKLIST.md),
 [native menu ownership](research/MENU_BAR_RETIREMENT.md),
-[theme contract](research/THEMES.md),
 [REA workflow](research/REA.md), [Dock services](research/DOCK_COMPATIBILITY.md).
