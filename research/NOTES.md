@@ -59,8 +59,10 @@ The host returns a pixel send right during enrollment and checks the return
 capability on subsequent frames. Session replacement invalidates frame caches.
 `src/panel/status-launch.m` runs the installed status controller for new owners
 and for metadata publishers whose host capability needs rebinding.
-`make test-status-transport` exercises these production modules in a sandboxed
-owner. The lower-level admission and remaining acceptance requirements are in
+`make test-status-transport` exercises these production modules with explicit
+Mach denial and deny-default sandbox profiles, fresh publisher processes and
+replacement control/pixel receivers on the same service. Graphics initialize
+before the fixture applies its sandbox. Remaining acceptance requirements are in
 [status transport](STATUS_ITEMS.md#stages).
 
 `windowserver()` runs `build/mak4-windowserver` (`src/windowserver.c`) through

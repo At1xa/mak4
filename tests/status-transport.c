@@ -1,7 +1,9 @@
+#include <Block.h>
 #include <dispatch/dispatch.h>
 #include <errno.h>
 #include <mach/mach.h>
 #include <sandbox.h>
+#include <servers/bootstrap.h>
 #include <signal.h>
 #include <spawn.h>
 #include <stdio.h>
@@ -28,6 +30,13 @@ static mach_port_t returnedcontrol;
 static int rejected;
 static char ownername[128], service[128];
 static mach_port_t offeredhost;
+static mach_port_t pixels, retiredhost;
+static dispatch_source_t pixelsource;
+static dispatch_block_t pixelhandler;
+static unsigned ownerbindings;
+static int restarting;
+static const char *program;
+static unsigned ownerstarts, offers;
 
 static void
 require(int value, const char *message)
@@ -41,6 +50,44 @@ require(int value, const char *message)
 			;
 	}
 	exit(1);
+}
+
+static void transfer(int fd, void *bytes, size_t size, int writing);
+
+static void
+startowner(void)
+{
+	int tochild[2], fromchild[2], ready;
+	char readarg[24], writearg[24];
+	char *args[7];
+	posix_spawn_file_actions_t actions;
+
+	++ownerstarts;
+	bindings = 0;
+	frames = 0;
+	metadata = 0;
+	recoveries = 0;
+	layoutsent = 0;
+	hostrecoveries = 0;
+	framerecoveries = 0;
+	rejected = 0;
+	require(pipe(tochild) == 0 && pipe(fromchild) == 0, "fixture pipes");
+	snprintf(readarg, sizeof(readarg), "%d", tochild[0]);
+	snprintf(writearg, sizeof(writearg), "%d", fromchild[1]);
+	args[0] = (char *)program;args[1] = "--owner";args[2] = readarg;
+	args[3] = writearg;args[4] = service;
+	args[5] = ownerstarts == 1 ? "named" : "strict";
+	args[6] = NULL;
+	posix_spawn_file_actions_init(&actions);
+	posix_spawn_file_actions_addclose(&actions, tochild[1]);
+	posix_spawn_file_actions_addclose(&actions, fromchild[0]);
+	require(!posix_spawn(&child, program, &actions, NULL, args, environ),
+	    "spawn own-process sandbox fixture");
+	posix_spawn_file_actions_destroy(&actions);
+	close(tochild[0]);close(fromchild[1]);
+	inputfd = fromchild[0];outputfd = tochild[1];
+	transfer(inputfd, &ready, sizeof(ready), 0);
+	require(ready == 1, "sandbox ready");
 }
 
 static void
@@ -154,14 +201,25 @@ bindowner(void)
 	struct mak4_status_owner *next;
 	mach_port_t offered;
 	int result, i;
+	int published;
 
 	transfer(inputfd, &offered, sizeof(offered), 0);
+	if (ownerbindings == 2) {
+		require(!mak4_status_owner_live(owner), "retired host");
+		require(mak4_status_owner_publish(owner, 11, surface,
+		    &current[0], &published) == MACH_SEND_INVALID_DEST &&
+		    !published && current[0] == surface,
+		    "unchanged pixels cannot suppress a dead-host failure");
+		require(mak4_status_owner_message(owner, "status", "width") ==
+		    MACH_SEND_INVALID_DEST, "dead host refuses metadata");
+	}
 	next = mak4_status_owner_bind(offered, ownername,
 	    ^(const char *verb, const char *argument){
 		command(verb, argument);
 	});
 	result = next != NULL;
 	if (next) {
+		++ownerbindings;
 		mak4_status_owner_stop(owner);
 		owner = next;
 		offeredhost = offered;
@@ -185,9 +243,11 @@ runowner(int argc, char **argv)
 	CGContextRef context;
 	mach_port_t reserved;
 	unsigned i;
-	int ready = 1;
+	int ready = 1, result;
+	const char *profile;
+	char *error = NULL;
 
-	require(argc == 5, "owner arguments");
+	require(argc == 6, "owner arguments");
 	inputfd = atoi(argv[2]);
 	outputfd = atoi(argv[3]);
 	for (i = 0; i < 512; i++)
@@ -203,12 +263,21 @@ runowner(int argc, char **argv)
 	CGContextSetRGBFillColor(context, 1, 0, 0, 1);
 	CGContextFillRect(context, CGRectMake(0, 0, 4, 4));
 	require(mak4_status_pixels_unlock(surface, context), "owner pixels");
+	profile = !strcmp(argv[5], "strict") ?
+	    "(version 1)(deny default)(allow file-read* file-write*)" :
+	    "(version 1)(allow default)(deny mach-lookup)(deny mach-register)";
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
-	require(!sandbox_init("(version 1)(allow default)"
-	    "(deny mach-lookup)(deny mach-register)", 0, NULL), "sandbox");
+	result = sandbox_init(profile, 0, &error);
+	if (error) {
+		fprintf(stderr, "sandbox profile: %s\n", error);
+		sandbox_free_error(error);
+	}
 #pragma clang diagnostic pop
+	require(!result, "sandbox profile applied");
 	require(mak4_status_pixels_denied(argv[4]), "host lookup denied");
+	require(mak4_status_pixels_listen(argv[4], &reserved) ==
+	    BOOTSTRAP_NOT_PRIVILEGED && !reserved, "registration denied");
 	transfer(outputfd, &ready, sizeof(ready), 1);
 	bindowner();
 	dispatch_main();
@@ -217,6 +286,7 @@ runowner(int argc, char **argv)
 static void
 offer(void)
 {
+	++offers;
 	dispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{
 		kern_return_t result;
 
@@ -232,6 +302,7 @@ offer(void)
 			fprintf(stderr, "status offer: %s (%d)\n",
 			    mach_error_string(result), result);
 		require(result == KERN_SUCCESS, "task-inserted offer");
+		dispatch_async(dispatch_get_main_queue(), ^{--offers;});
 	});
 }
 
@@ -278,6 +349,37 @@ pressurehost(void)
 }
 
 static void
+ownerfinished(void)
+{
+	if (offers) {
+		dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_MSEC),
+		    dispatch_get_main_queue(), ^{ownerfinished();});
+		return;
+	}
+	require(metadata == 6, "owner metadata stream");
+	mach_port_deallocate(mach_task_self(), returnedcontrol);
+	returnedcontrol = MACH_PORT_NULL;
+	mak4_status_host_forget(host, child);
+	require(mak4_status_host_command(host, ownername,
+	    "remote-input", "") == -1, "endpoint absent");
+	close(inputfd);close(outputfd);
+	if (ownerstarts < 2) {
+		startowner();
+		offer();
+		return;
+	}
+	mak4_status_host_stop(host);
+	dispatch_source_cancel(pixelsource);
+	Block_release(pixelhandler);
+	dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 50 * NSEC_PER_MSEC),
+	    dispatch_get_main_queue(), ^{
+		puts("PASS: two sandbox profiles, control/pixel restart, "
+		    "publisher restart and bidirectional queue recovery");
+		exit(0);
+	});
+}
+
+static void
 finish(void)
 {
 	require(mak4_status_host_command(host, ownername, "finish", "") == 1,
@@ -291,22 +393,7 @@ finish(void)
 		} while (waited < 0 && errno == EINTR);
 		require(waited == child && WIFEXITED(status) &&
 		    !WEXITSTATUS(status), "owner clean exit");
-		dispatch_async(dispatch_get_main_queue(), ^{
-			require(metadata == 6, "owner metadata stream");
-			mach_port_deallocate(mach_task_self(),
-			    returnedcontrol);
-			returnedcontrol = MACH_PORT_NULL;
-			mak4_status_host_forget(host, child);
-			require(mak4_status_host_command(host, ownername,
-			    "remote-input", "") == -1, "endpoint absent");
-			mak4_status_host_stop(host);
-			dispatch_after(dispatch_time(DISPATCH_TIME_NOW,
-			    50 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
-				puts("PASS: status transport, queue recovery "
-				    "in both directions and replacement");
-				exit(0);
-			});
-		});
+		dispatch_async(dispatch_get_main_queue(), ^{ownerfinished();});
 	});
 }
 
@@ -360,42 +447,66 @@ starthost(mach_port_t pixels)
 	});
 }
 
+static void restartwhenready(void);
+
+static void
+startpixels(void)
+{
+	dispatch_source_t source;
+	mach_port_t port;
+
+	require(mach_port_allocate(mach_task_self(), MACH_PORT_RIGHT_RECEIVE,
+	    &port) == KERN_SUCCESS, "host pixels receiver");
+	require(mach_port_insert_right(mach_task_self(), port, port,
+	    MACH_MSG_TYPE_MAKE_SEND) == KERN_SUCCESS, "pixel send right");
+	pixels = port;
+	source = dispatch_source_create(DISPATCH_SOURCE_TYPE_MACH_RECV, port,
+	    0, dispatch_get_main_queue());
+	require(source != NULL, "pixel event source");
+	pixelsource = source;
+	dispatch_source_set_event_handler(source, pixelhandler);
+	dispatch_source_set_cancel_handler(source, ^{
+		require(mak4_status_pixels_close(port) == KERN_SUCCESS,
+		    "retire pixel receive and send rights");
+		dispatch_release(source);
+		if (restarting) {
+			restarting = 0;
+			restartwhenready();
+		}
+	});
+	dispatch_resume(source);
+}
+
+static void
+restartwhenready(void)
+{
+	mach_port_type_t type;
+
+	require(mach_port_type(mach_task_self(), retiredhost, &type) ==
+	    KERN_SUCCESS, "inspect retired control capability");
+	if (type & MACH_PORT_TYPE_SEND) {
+		dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_MSEC),
+		    dispatch_get_main_queue(), ^{restartwhenready();});
+		return;
+	}
+	require(type & MACH_PORT_TYPE_DEAD_NAME, "retired control is dead");
+	mach_port_deallocate(mach_task_self(), retiredhost);
+	retiredhost = MACH_PORT_NULL;
+	startpixels();
+	host = starthost(pixels);
+	require(host != NULL, "same-service replacement host");
+	offer();
+}
+
 int
 main(int argc, char **argv)
 {
-	mach_port_t pixels;
-	int tochild[2], fromchild[2], ready;
-	char readarg[24], writearg[24];
-	char *args[6];
-	dispatch_source_t source;
-	posix_spawn_file_actions_t actions;
-
 	if (argc > 1 && !strcmp(argv[1], "--owner"))
 		return runowner(argc, argv);
 	snprintf(service, sizeof(service), "org.mak4.transport.%d", getpid());
-	require(pipe(tochild) == 0 && pipe(fromchild) == 0, "fixture pipes");
-	snprintf(readarg, sizeof(readarg), "%d", tochild[0]);
-	snprintf(writearg, sizeof(writearg), "%d", fromchild[1]);
-	args[0] = argv[0];args[1] = "--owner";args[2] = readarg;
-	args[3] = writearg;args[4] = service;args[5] = NULL;
-	posix_spawn_file_actions_init(&actions);
-	posix_spawn_file_actions_addclose(&actions, tochild[1]);
-	posix_spawn_file_actions_addclose(&actions, fromchild[0]);
-	require(!posix_spawn(&child, argv[0], &actions, NULL, args, environ),
-	    "spawn own-process sandbox fixture");
-	posix_spawn_file_actions_destroy(&actions);
-	close(tochild[0]);close(fromchild[1]);
-	inputfd = fromchild[0];outputfd = tochild[1];
-	transfer(inputfd, &ready, sizeof(ready), 0);
-	require(ready == 1, "sandbox ready");
-	require(mach_port_allocate(mach_task_self(), MACH_PORT_RIGHT_RECEIVE,
-	    &pixels) == KERN_SUCCESS, "host pixels receiver");
-	host = starthost(pixels);
-	require(host != NULL, "host capability endpoint");
-	source = dispatch_source_create(DISPATCH_SOURCE_TYPE_MACH_RECV, pixels,
-	    0, dispatch_get_main_queue());
-	require(source != NULL, "pixel event source");
-	dispatch_source_set_event_handler(source, ^{
+	program = argv[0];
+	startowner();
+	pixelhandler = Block_copy(^{
 		pid_t pid;
 		uint64_t identity;
 		IOSurfaceRef frame;
@@ -443,18 +554,20 @@ main(int argc, char **argv)
 				    "remote-status-layout", "queue-layout"))
 					++failed;
 			require(failed > 0, "pending retired retry");
+			require(bootstrap_look_up(bootstrap_port, service,
+			    &retiredhost) == KERN_SUCCESS, "hold old host");
 			mak4_status_host_stop(host);
-			snprintf(service, sizeof(service),
-			    "org.mak4.restarted.%d", getpid());
-			host = starthost(pixels);
-			require(host != NULL, "replacement host");
-			offer();
+			host = NULL;
+			restarting = 1;
+			dispatch_source_cancel(pixelsource);
 		} else if (frames == 6) {
 			require(bindings == 3, "runtime and host replacement");
 			finish();
 		}
 	});
-	dispatch_resume(source);
+	startpixels();
+	host = starthost(pixels);
+	require(host != NULL, "host capability endpoint");
 	dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 10 * NSEC_PER_SEC),
 	    dispatch_get_main_queue(), ^{require(0, "fixture timeout");});
 	offer();

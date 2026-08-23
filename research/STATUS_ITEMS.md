@@ -75,12 +75,17 @@ Only unfinished work is listed, in implementation order.
 
    `make test-status-transport AUTO_INSTALL=0` exercises the production offer,
    layout/input payloads, failed handshake, same-owner endpoint replacement,
-   host-control replacement, queue pressure in both directions, deferred frame
-   rejection, receiver rejection/recovery and cleanup with lookup
-   and registration denied, including an owner with occupied low port names.
-   Broader sandbox profiles, installed interaction acceptance and full host/pixel
-   restart acceptance remain required. Hosted items remain the fallback when the
-   capability handshake fails.
+   queue pressure in both directions, deferred frame rejection and cleanup.
+   It replaces both host receivers on the same service name, verifies that
+   unchanged pixels cannot suppress a dead-host failure, and restarts the
+   publisher in a fresh process. Each owner has occupied low port names.
+
+   The fixture uses explicit lookup/registration denial and a deny-default
+   profile permitting file access. Both refuse owner registration and host
+   lookup. Graphics initialize before sandboxing; these checks admit capability
+   transport rather than post-sandbox Cocoa rendering. Installed host-only
+   restart and application interaction acceptance remain required. Hosted items
+   remain the fallback when the capability handshake fails.
 2. [ ] **Status model-window retirement.** Remove pre-existing native model
    windows and cover subclass initialization, window readers, replication,
    assignment, visibility, wake/recreation and restoration. Make discovery and
