@@ -872,6 +872,7 @@ static NSString *drawnApplet(NSDictionary *item){
  for(NSNumber *pid in _traySurfaces)for(NSDictionary *item in _traySurfaces[pid])if([item[@"port"] isKindOfClass:NSString.class])[trayPorts addObject:item[@"port"]];
  [_sourceLayouts publish:layouts sender:^BOOL(NSString *port,NSArray *frames){
   if([self sendStatusCommand:port command:"remote-layout" argument:remoteSurface::encode(frames)])return YES;
+  if(mak4_status_host_has(_trayTransport,port.UTF8String))return NO;
   // A sandboxed tray owner registers no control port; it hears its layout as a notification.
   if([trayPorts containsObject:port]){
    [NSDistributedNotificationCenter.defaultCenter postNotificationName:remoteSurface::channel(@"org.mak4.panel.source-layout")
@@ -1100,6 +1101,9 @@ static bool disposableOwner(pid_t pid){
   MAK4PanelHost *host=weak;if(!host)return;
   host->_receivingStatusCapability=YES;
   @try{
+   if(!strcmp(verb,"retry")){
+    host->_statusSent.erase(pid);[host->_sourceLayouts forgetPort:@(argument)];[host scheduleRevealMeasure];
+   }
    if(!strcmp(verb,"status") && [@(argument) intValue]==pid)[host statusChanged:@(argument)];
    if(!strcmp(verb,"tray")){
     id data=remoteSurface::decode(@(argument));

@@ -27,6 +27,7 @@ struct endpoint {
 	uint64_t birth;
 	mach_port_t control;
 	int pending;
+	int retry, refresh;
 };
 
 struct mak4_status_host {
@@ -36,6 +37,7 @@ struct mak4_status_host {
 	void (^connected)(pid_t, const char *);
 	void (^message)(pid_t, const char *, const char *);
 	int stopped;
+	unsigned references;
 };
 
 struct mak4_status_owner {
@@ -167,6 +169,59 @@ receivepacket(mach_port_t port, mach_msg_timeout_t timeout,
 done:
 	mach_msg_destroy(header);
 	return result;
+}
+
+static void
+retryendpoint(struct mak4_status_host *host, struct endpoint *endpoint)
+{
+	char *name;
+	mach_port_t control;
+	pid_t pid;
+
+	if (host->stopped || endpoint->retry)
+		return;
+	name = strdup(endpoint->name);
+	if (!name)
+		return;
+	control = endpoint->control;
+	if (mach_port_mod_refs(mach_task_self(), control,
+	    MACH_PORT_RIGHT_SEND, 1) != KERN_SUCCESS) {
+		free(name);
+		return;
+	}
+	pid = endpoint->pid;
+	endpoint->retry = 1;
+	++host->references;
+	dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 20 * NSEC_PER_MSEC),
+	    dispatch_get_main_queue(), ^{
+		struct endpoint *current;
+		kern_return_t result;
+		void (^notify)(pid_t, const char *, const char *);
+
+		current = host->endpoints;
+		while (current && (current->pending || current->pid != pid ||
+		    current->control != control))
+			current = current->next;
+		if (!host->stopped && current &&
+		    current->birth == birth(pid)) {
+			current->retry = 0;
+			if (current->refresh) {
+				result = sendpacket(control, MACH_PORT_NULL,
+				    "remote-pixels-retry-all", "");
+				if (result == KERN_SUCCESS)
+					current->refresh = 0;
+				else if (result == MACH_SEND_TIMED_OUT)
+					retryendpoint(host, current);
+			}
+			notify = Block_copy(host->message);
+			notify(pid, "retry", name);
+			Block_release(notify);
+		}
+		release(control);
+		free(name);
+		if (!--host->references)
+			free(host);
+	});
 }
 
 void
@@ -301,6 +356,7 @@ mak4_status_host_start(const char *service, mach_port_t pixels,
 	host = calloc(1, sizeof(*host));
 	if (!host)
 		return NULL;
+	host->references = 1;
 	if (mak4_status_pixels_listen(service, &host->receiver) !=
 	    KERN_SUCCESS)
 		goto fail;
@@ -343,7 +399,8 @@ mak4_status_host_start(const char *service, mach_port_t pixels,
 		Block_release(host->connected);
 		Block_release(host->message);
 		dispatch_release(host->source);
-		free(host);
+		if (!--host->references)
+			free(host);
 	});
 	dispatch_resume(host->source);
 	return host;
@@ -399,6 +456,7 @@ mak4_status_host_command(struct mak4_status_host *host, const char *name,
     const char *command, const char *argument)
 {
 	struct endpoint *endpoint;
+	kern_return_t result;
 
 	if (!host || host->stopped)
 		return -1;
@@ -407,8 +465,13 @@ mak4_status_host_command(struct mak4_status_host *host, const char *name,
 			continue;
 		if (endpoint->birth != birth(endpoint->pid))
 			return 0;
-		return sendpacket(endpoint->control, MACH_PORT_NULL,
-		    command, argument) == KERN_SUCCESS;
+		result = sendpacket(endpoint->control, MACH_PORT_NULL,
+		    command, argument);
+		if (result == MACH_SEND_TIMED_OUT &&
+		    (!strcmp(command, "remote-layout") ||
+		    !strcmp(command, "remote-status-layout")))
+			retryendpoint(host, endpoint);
+		return result == KERN_SUCCESS;
 	}
 	return -1;
 }
@@ -449,13 +512,25 @@ mak4_status_host_retry(struct mak4_status_host *host, pid_t pid,
     mach_port_t control, uint64_t identity)
 {
 	char argument[32];
+	struct endpoint *endpoint;
+	kern_return_t result;
 
 	if (!mak4_status_host_accepts(host, pid, control))
 		return 0;
 	snprintf(argument, sizeof(argument), "%llu",
 	    (unsigned long long)identity);
-	return sendpacket(control, MACH_PORT_NULL, "remote-pixels-retry",
-	    argument) == KERN_SUCCESS;
+	result = sendpacket(control, MACH_PORT_NULL, "remote-pixels-retry",
+	    argument);
+	if (result == MACH_SEND_TIMED_OUT)
+		for (endpoint = host->endpoints; endpoint;
+		    endpoint = endpoint->next)
+			if (!endpoint->pending && endpoint->pid == pid &&
+			    endpoint->control == control) {
+				endpoint->refresh = 1;
+				retryendpoint(host, endpoint);
+				break;
+			}
+	return result == KERN_SUCCESS;
 }
 
 struct mak4_status_owner *

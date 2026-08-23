@@ -1827,10 +1827,11 @@ extern "C" const char *mak4_menubar_status_call(const char *command,const char *
     auto action=^{
         if(!strncmp(command,"remote-",7) && strcmp(command,"remote-capability") && mak4_status_owner_live(pixelTransport) && !mak4_status_owner_receiving(pixelTransport)){*response="ERROR: direct status session requires its control capability.\n";return;}
         if(!strcmp(command,"remote-transport-retry")){if(installed)scheduleLayout();*response="PASS: owner publication retry scheduled.\n";return;}
-        if(!strcmp(command,"remote-pixels-retry")){
-            if(installed && panelMode)for(MAK4_STATUS_ENTRY *entry in entries)if(entry->raster && itemIdentity(entry)==strtoull(directory,nullptr,10)){
+        if(!strcmp(command,"remote-pixels-retry") || !strcmp(command,"remote-pixels-retry-all")){
+            bool all=!strcmp(command,"remote-pixels-retry-all");
+            if(installed && panelMode)for(MAK4_STATUS_ENTRY *entry in entries)if(entry->raster && (all || itemIdentity(entry)==strtoull(directory,nullptr,10))){
                 if(entry->pixels){CFRelease(entry->pixels);entry->pixels=nullptr;}entry->dirty=YES;
-                announcedWidth=-1;publishedSurfaces=nil;scheduleLayout();break;
+                announcedWidth=-1;publishedSurfaces=nil;scheduleLayout();if(!all)break;
             }
             *response="PASS: rejected status frame scheduled for publication.\n";return;
         }

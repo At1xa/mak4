@@ -22,6 +22,9 @@ static IOSurfaceRef surface, current[2];
 static pid_t child;
 static int inputfd, outputfd;
 static unsigned bindings, frames, metadata, recoveries;
+static unsigned layoutsent, layoutreceived, hostrecoveries, framerecoveries;
+static unsigned hostepoch;
+static mach_port_t returnedcontrol;
 static int rejected;
 static char ownername[128], service[128];
 static mach_port_t offeredhost;
@@ -68,6 +71,29 @@ command(const char *verb, const char *argument)
 	kern_return_t result;
 
 	require(mak4_status_owner_receiving(owner), "capability scope");
+	if (!strcmp(verb, "block")) {
+		usleep(100000);
+		return;
+	}
+	if (!strcmp(verb, "remote-status-layout")) {
+		char count[48];
+
+		if (!strcmp(argument, "queue-layout")) {
+			++layoutreceived;
+			return;
+		}
+		require(!strcmp(argument, "geometry-retry"), "layout retry");
+		snprintf(count, sizeof(count), "geometry/%u", layoutreceived);
+		require(mak4_status_owner_message(owner, "tray", count) ==
+		    KERN_SUCCESS, "layout recovery acknowledgement");
+		return;
+	}
+	if (!strcmp(verb, "remote-pixels-retry-all")) {
+		require(mak4_status_owner_message(owner, "tray",
+		    "frame-retry") ==
+		    KERN_SUCCESS, "frame retry acknowledgement");
+		return;
+	}
 
 	if (!strcmp(verb, "pressure")) {
 		for (i = 0; i < 32; i++) {
@@ -210,6 +236,48 @@ offer(void)
 }
 
 static void
+rebindwhenready(void)
+{
+	if (!hostrecoveries || !framerecoveries) {
+		dispatch_after(dispatch_time(DISPATCH_TIME_NOW,
+		    10 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
+			rebindwhenready();
+		});
+		return;
+	}
+	require(mak4_status_host_command(host, ownername, "rebind", "") == 1,
+	    "rebind after control recovery");
+	offer();
+}
+
+static void
+pressurehost(void)
+{
+	unsigned i, failed = 0;
+
+	if (!recoveries) {
+		dispatch_after(dispatch_time(DISPATCH_TIME_NOW,
+		    10 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
+			pressurehost();
+		});
+		return;
+	}
+	require(mak4_status_host_command(host, ownername, "block", "") == 1,
+	    "block receiver");
+	for (i = 0; i < 32; i++) {
+		if (mak4_status_host_command_pid(host, child,
+		    "remote-status-layout", "queue-layout") == 1)
+			++layoutsent;
+		else
+			++failed;
+	}
+	require(failed > 0, "full host-to-owner queue");
+	require(!mak4_status_host_retry(host, child, returnedcontrol, 11),
+	    "defer frame rejection");
+	rebindwhenready();
+}
+
+static void
 finish(void)
 {
 	require(mak4_status_host_command(host, ownername, "finish", "") == 1,
@@ -225,13 +293,19 @@ finish(void)
 		    !WEXITSTATUS(status), "owner clean exit");
 		dispatch_async(dispatch_get_main_queue(), ^{
 			require(metadata == 6, "owner metadata stream");
+			mach_port_deallocate(mach_task_self(),
+			    returnedcontrol);
+			returnedcontrol = MACH_PORT_NULL;
 			mak4_status_host_forget(host, child);
 			require(mak4_status_host_command(host, ownername,
 			    "remote-input", "") == -1, "endpoint absent");
 			mak4_status_host_stop(host);
-			puts("PASS: sandboxed production offer, authenticated "
-			    "layout/input, pixels, replacement and cleanup");
-			exit(0);
+			dispatch_after(dispatch_time(DISPATCH_TIME_NOW,
+			    50 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
+				puts("PASS: status transport, queue recovery "
+				    "in both directions and replacement");
+				exit(0);
+			});
 		});
 	});
 }
@@ -239,8 +313,11 @@ finish(void)
 static struct mak4_status_host *
 starthost(mach_port_t pixels)
 {
+	unsigned epoch = ++hostepoch;
+
 	return mak4_status_host_start(service, pixels,
 	    ^(pid_t pid, const char *name){
+		require(epoch == hostepoch, "no stopped host callbacks");
 		require(pid == child, "authenticated owner PID");
 		snprintf(ownername, sizeof(ownername), "%s", name);
 		++bindings;
@@ -249,7 +326,26 @@ starthost(mach_port_t pixels)
 		require(mak4_status_host_command(host, name, "remote-input",
 		    "77 1 3 4 5 0") == 1, "direct input delivery");
 	}, ^(pid_t pid, const char *verb, const char *argument){
+		require(epoch == hostepoch, "no stopped host retry");
 		require(pid == child, "authenticated metadata owner");
+		if (!strcmp(verb, "retry")) {
+			require(!strcmp(argument, ownername), "endpoint");
+			mak4_status_host_command_pid(host, pid,
+			    "remote-status-layout", "geometry-retry");
+			return;
+		}
+		if (!strcmp(verb, "tray") &&
+		    !strncmp(argument, "geometry/", 9)) {
+			require(strtoul(argument + 9, NULL, 10) == layoutsent,
+			    "failed control messages are not replayed");
+			++hostrecoveries;
+			return;
+		}
+		if (!strcmp(verb, "tray") &&
+		    !strcmp(argument, "frame-retry")) {
+			++framerecoveries;
+			return;
+		}
 		if (!strcmp(verb, "tray") && !strcmp(argument, "pressure"))
 			return;
 		if (!strcmp(verb, "tray") && !strcmp(argument, "recovered")) {
@@ -314,6 +410,12 @@ main(int argc, char **argv)
 		    (identity == 11 || identity == 12), "controlled pixels");
 		require(mak4_status_host_accepts(host, pid, control),
 		    "pixel-carried return capability matches current session");
+		if (returnedcontrol)
+			mach_port_deallocate(mach_task_self(),
+			    returnedcontrol);
+		returnedcontrol = control;
+		require(mach_port_mod_refs(mach_task_self(), control,
+		    MACH_PORT_RIGHT_SEND, 1) == KERN_SUCCESS, "hold control");
 		if (!rejected && identity == 11) {
 			rejected = 1;
 			require(mak4_status_host_retry(host, pid, control,
@@ -329,17 +431,18 @@ main(int argc, char **argv)
 			require(mak4_status_host_command(host, ownername,
 			    "pressure", "") == 1, "request queue pressure");
 			usleep(100000);
-			dispatch_after(dispatch_time(DISPATCH_TIME_NOW,
-			    100 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
-				require(recoveries > 0, "queue recovery");
-				require(mak4_status_host_command(host,
-				    ownername, "rebind", "") == 1, "rebind");
-				offer();
-			});
+			pressurehost();
 		} else if (frames == 4) {
+			unsigned i, failed = 0;
+
 			require(mak4_status_host_command(host, ownername,
 			    "rebind", "") == 1,
 			    "request runtime replacement");
+			for (i = 0; i < 32; i++)
+				if (!mak4_status_host_command_pid(host, child,
+				    "remote-status-layout", "queue-layout"))
+					++failed;
+			require(failed > 0, "pending retired retry");
 			mak4_status_host_stop(host);
 			snprintf(service, sizeof(service),
 			    "org.mak4.restarted.%d", getpid());

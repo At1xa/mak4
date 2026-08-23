@@ -67,10 +67,16 @@ Only unfinished work is listed, in implementation order.
    A frame received before its metadata is rejected with an authenticated retry
    command. The owner invalidates that frame's publication cache and republishes
    metadata and width, so an enqueued but rejected frame cannot remain suppressed.
+   A full owner control queue leaves host layouts uncommitted. One delayed retry
+   per current endpoint requests fresh geometry; input actions are never replayed.
+   Pixel-rejection commands deferred by that queue coalesce into an owner-wide
+   frame invalidation. Endpoint replacement and host cancellation suppress
+   delayed callbacks without retaining pointers to retired endpoint records.
 
    `make test-status-transport AUTO_INSTALL=0` exercises the production offer,
    layout/input payloads, failed handshake, same-owner endpoint replacement,
-   host-control replacement, receiver rejection/recovery and cleanup with lookup
+   host-control replacement, queue pressure in both directions, deferred frame
+   rejection, receiver rejection/recovery and cleanup with lookup
    and registration denied, including an owner with occupied low port names.
    Broader sandbox profiles, installed interaction acceptance and full host/pixel
    restart acceptance remain required. Hosted items remain the fallback when the
