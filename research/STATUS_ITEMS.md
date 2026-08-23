@@ -32,6 +32,12 @@ Only unfinished work is listed, in implementation order.
    registering a named owner service; a host can retain that right for its
    session. Frames with and without the right use one C packet API.
 
+   `mak4_status_publish_pixels_to` publishes through a supplied host capability
+   and includes the owner's optional control receiver. It retains successful
+   frames, suppresses unchanged frames and preserves the current frame after
+   failed delivery. Each host/control session owns its frame cache; discard that
+   cache when either endpoint changes so the new session receives a first frame.
+
    `make probe-status-capability AUTO_INSTALL=0` admits task-inserted host send
    rights and pixel-carried return capabilities on macOS 14.5 (23F79), with
    lookup and registration denied. It checks pixels, control payloads, dead
