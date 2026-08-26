@@ -1841,7 +1841,9 @@ extern "C" const char *mak4_menubar_status_call(const char *command,const char *
             if(installed && panelMode)for(MAK4_STATUS_ENTRY *entry in [entries copy])if(entry->raster && entry->item.visible && slotShown(entry) && [@(itemIdentity(entry)).stringValue isEqual:@(directory)]){
                 NSView *view=entry->button?:entry->root;
                 *response="ERROR: accessibility action unavailable.\n";
-                if(mak4_status_accessibility_activate(view,entry->item.menu!=nil,^BOOL{return present(entry);}))*response="PASS: accessibility press delivered.\n";
+                pressedEntry=entry;
+                if(mak4_status_accessibility_activate_context(view,entry->item.menu!=nil,entry->original.windowNumber,
+                    ^(NSEvent *event){setCurrentEvent(event);},^BOOL{return present(entry);}))*response="PASS: accessibility press delivered.\n";
                 return;
             }
             return;

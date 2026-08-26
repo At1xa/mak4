@@ -115,6 +115,7 @@ encode(id value)
 
 @interface TransportAction : NSObject <NSMenuDelegate>
 @property unsigned first, second, opened, closed;
+@property(nonatomic, strong) NSEvent *activationEvent;
 - (void)press:(NSButton *)button;
 @end
 
@@ -135,6 +136,12 @@ encode(id value)
 }
 - (void)press:(NSButton *)button
 {
+	require(NSApp.currentEvent &&
+	    (NSApp.currentEvent.type == NSEventTypeLeftMouseDown ||
+	    NSApp.currentEvent.type == NSEventTypeLeftMouseUp ||
+	    NSApp.currentEvent.type == NSEventTypeRightMouseUp),
+	    "status action has activation event context");
+	self.activationEvent = NSApp.currentEvent;
 	if (button == buttons[0])
 		++_first;
 	else if (button == buttons[1])
@@ -173,6 +180,9 @@ tick(void)
 	    NSProcessInfo.processInfo.systemUptime - checktime >= .1)) {
 		unsigned kind = checking;
 
+		if (kind == CHECK_AX)
+			require(NSApp.currentEvent != action.activationEvent,
+			    "accessibility activation restored prior event");
 		checking = 0;
 		flags = !object_getIvar(items[1], windowfield) &&
 		    !buttons[1].window ? WINDOWLESS : 0;

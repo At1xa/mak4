@@ -93,8 +93,10 @@ Only unfinished work is listed, in implementation order.
    Disabled controls reject pointer and accessibility activation; right-click
    masks reject left clicks. Accessibility activation and menu opening with
    cancellation use the capability without invoking an extra button action.
-   The new item allocates no
-   source window and both original buttons restore natively. Queued legacy
+   Activation supplies a scoped mouse-down current event and restores the
+   prior event afterward, preserving native actions that inspect currentEvent.
+   The new item allocates no source window and both original buttons restore
+   natively. Queued legacy
    layouts are refused while the capability is live. Graphics connections warm
    before sandboxing; the runtime performs the tested drawing afterward.
 
@@ -102,7 +104,9 @@ Only unfinished work is listed, in implementation order.
    availability is checked again on later configuration. Installed host-only
    replacement preserves owner records and restores all seven tray slots,
    including the third-party raster, without rejected pixels on macOS 14.5
-   (23F79). Broader application interaction acceptance remains required.
+   (23F79). Installed sound accessibility activation opens one owner popup;
+   Escape dismisses it and the previous application regains focus. Broader
+   application interaction acceptance remains required.
    Hosted items remain the fallback when the capability handshake fails.
 2. [ ] **Status model-window retirement.** Remove pre-existing native model
    windows and cover subclass initialization, window readers, replication,
