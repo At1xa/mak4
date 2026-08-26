@@ -89,7 +89,11 @@ Only unfinished work is listed, in implementation order.
    runtime after named lookup and registration are denied. An unbound item keeps
    native construction. After binding, both an existing button and a newly
    windowless button publish nonempty cell pixels, receive pointer input and
-   invoke their original target/action exactly once. The new item allocates no
+   invoke their original target/action exactly once per accepted action.
+   Disabled controls reject pointer and accessibility activation; right-click
+   masks reject left clicks. Accessibility activation and menu opening with
+   cancellation use the capability without invoking an extra button action.
+   The new item allocates no
    source window and both original buttons restore natively. Queued legacy
    layouts are refused while the capability is live. Graphics connections warm
    before sandboxing; the runtime performs the tested drawing afterward.

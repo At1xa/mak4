@@ -18,7 +18,10 @@
 #include "../src/menubar/status-transport.h"
 #include "../src/menubar/status-offer.h"
 
-enum { READY, BIND, CHECK, RESTORE, FINISH };
+enum {
+	READY, BIND, CHECK, DISABLE, CHECK_DISABLED, RIGHT, CHECK_RIGHT,
+	ACCESSIBLE, CHECK_AX, MENU, CHECK_MENU, RESTORE, FINISH
+};
 enum { NATIVE = 1, WINDOWLESS = 2, NO_SOURCE = 4, RESTORED = 8 };
 
 struct instruction {
@@ -42,6 +45,7 @@ static NSSet *windows;
 static NSString *directory;
 static Ivar windowfield;
 static int checking;
+static double checktime;
 
 static struct mak4_status_host *host;
 static dispatch_queue_t commands;
@@ -109,12 +113,26 @@ encode(id value)
 	    encoding:NSUTF8StringEncoding];
 }
 
-@interface TransportAction : NSObject
-@property unsigned first, second;
+@interface TransportAction : NSObject <NSMenuDelegate>
+@property unsigned first, second, opened, closed;
 - (void)press:(NSButton *)button;
 @end
 
 @implementation TransportAction
+- (void)menuWillOpen:(NSMenu *)menu
+{
+	++_opened;
+	[NSRunLoop.mainRunLoop addTimer:[NSTimer timerWithTimeInterval:.05
+	    repeats:NO block:^(NSTimer *timer){
+		(void)timer;
+		[menu cancelTrackingWithoutAnimation];
+	}] forMode:NSRunLoopCommonModes];
+}
+- (void)menuDidClose:(NSMenu *)menu
+{
+	(void)menu;
+	++_closed;
+}
 - (void)press:(NSButton *)button
 {
 	if (button == buttons[0])
@@ -143,14 +161,24 @@ tick(void)
 	NSString *port;
 	ssize_t count;
 	unsigned flags;
+	unsigned expected, i;
 
-	if (checking && action.first == 1 && action.second == 1) {
+	expected = checking == CHECK_RIGHT ? 2 :
+	    checking == CHECK_AX || checking == CHECK_MENU ? 3 : 1;
+	if (checking && action.first == expected &&
+	    action.second == expected &&
+	    (checking != CHECK_MENU || (action.opened == 1 &&
+	    action.closed == 1)) &&
+	    (checking != CHECK_DISABLED ||
+	    NSProcessInfo.processInfo.systemUptime - checktime >= .1)) {
+		unsigned kind = checking;
+
 		checking = 0;
 		flags = !object_getIvar(items[1], windowfield) &&
 		    !buttons[1].window ? WINDOWLESS : 0;
 		if ([[NSSet setWithArray:NSApp.windows] isSubsetOfSet:windows])
 			flags |= NO_SOURCE;
-		reply(CHECK, flags);
+		reply(kind, flags);
 	}
 	count = read(inputfd, &instruction, sizeof(instruction));
 	if (count < 0 && (errno == EAGAIN || errno == EINTR))
@@ -178,7 +206,36 @@ tick(void)
 		    !buttons[1].window ? WINDOWLESS : 0);
 		break;
 	case CHECK:
-		checking = 1;
+	case CHECK_DISABLED:
+	case CHECK_RIGHT:
+	case CHECK_AX:
+	case CHECK_MENU:
+		checking = instruction.kind;
+		checktime = NSProcessInfo.processInfo.systemUptime;
+		break;
+	case DISABLE:
+		buttons[0].enabled = NO;
+		buttons[1].enabled = NO;
+		reply(DISABLE, 0);
+		break;
+	case RIGHT:
+		for (i = 0; i < 2; i++) {
+			buttons[i].enabled = YES;
+			[buttons[i] sendActionOn:NSEventMaskRightMouseUp];
+		}
+		reply(RIGHT, 0);
+		break;
+	case ACCESSIBLE:
+		for (i = 0; i < 2; i++)
+			[buttons[i] sendActionOn:NSEventMaskLeftMouseUp];
+		reply(ACCESSIBLE, 0);
+		break;
+	case MENU:
+		items[1].menu = [NSMenu new];
+		[items[1].menu addItemWithTitle:@"Fixture action" action:NULL
+		    keyEquivalent:@""];
+		items[1].menu.delegate = action;
+		reply(MENU, 0);
 		break;
 	case RESTORE:
 		require(!strncmp(runtime("restore", ""), "PASS:", 5),
@@ -301,6 +358,38 @@ instruct(unsigned kind, mach_port_t port)
 }
 
 static void
+sendinput(NSEventType down, NSEventType up)
+{
+	NSString *message;
+	unsigned i;
+
+	for (i = 0; i < 2; i++) {
+		message = [NSString stringWithFormat:
+		    @"%llu %lu 10 24 1 0", identities[i], (unsigned long)down];
+		require(mak4_status_host_command(host, ownername,
+		    "remote-input", message.UTF8String) == 1, "press");
+		message = [NSString stringWithFormat:
+		    @"%llu %lu 10 24 1.1 0", identities[i], (unsigned long)up];
+		require(mak4_status_host_command(host, ownername,
+		    "remote-input", message.UTF8String) == 1, "up");
+	}
+}
+
+static void
+sendax(void)
+{
+	NSString *identity;
+	unsigned i;
+
+	for (i = 0; i < 2; i++) {
+		identity = @(identities[i]).stringValue;
+		require(mak4_status_host_command(host, ownername,
+		    "remote-ax", identity.UTF8String) == 1,
+		    "accessibility delivery");
+	}
+}
+
+static void
 checkactions(void)
 {
 	dispatch_async(commands, ^{
@@ -312,6 +401,51 @@ checkactions(void)
 		require(response.presses[0] == 1 && response.presses[1] == 1 &&
 		    response.flags == (WINDOWLESS | NO_SOURCE),
 		    "AppKit actions and windowless rendering");
+		instruct(DISABLE, MACH_PORT_NULL);
+		dispatch_sync(dispatch_get_main_queue(), ^{
+			sendinput(NSEventTypeLeftMouseDown,
+			    NSEventTypeLeftMouseUp);
+		});
+		response = instruct(CHECK_DISABLED, MACH_PORT_NULL);
+		require(response.presses[0] == 1 && response.presses[1] == 1,
+		    "disabled controls rejected pointer actions");
+		dispatch_sync(dispatch_get_main_queue(), ^{sendax();});
+		response = instruct(CHECK_DISABLED, MACH_PORT_NULL);
+		require(response.presses[0] == 1 && response.presses[1] == 1,
+		    "disabled controls rejected AX actions");
+		instruct(RIGHT, MACH_PORT_NULL);
+		dispatch_sync(dispatch_get_main_queue(), ^{
+			sendinput(NSEventTypeLeftMouseDown,
+			    NSEventTypeLeftMouseUp);
+		});
+		response = instruct(CHECK_DISABLED, MACH_PORT_NULL);
+		require(response.presses[0] == 1 && response.presses[1] == 1,
+		    "right-click mask rejected left clicks");
+		dispatch_sync(dispatch_get_main_queue(), ^{
+			sendinput(NSEventTypeRightMouseDown,
+			    NSEventTypeRightMouseUp);
+		});
+		response = instruct(CHECK_RIGHT, MACH_PORT_NULL);
+		require(response.presses[0] == 2 && response.presses[1] == 2,
+		    "right-click action masks");
+		instruct(ACCESSIBLE, MACH_PORT_NULL);
+		dispatch_sync(dispatch_get_main_queue(), ^{sendax();});
+		response = instruct(CHECK_AX, MACH_PORT_NULL);
+		require(response.presses[0] == 3 && response.presses[1] == 3 &&
+		    response.flags == (WINDOWLESS | NO_SOURCE),
+		    "accessibility action without source windows");
+		instruct(MENU, MACH_PORT_NULL);
+		dispatch_sync(dispatch_get_main_queue(), ^{
+			NSString *identity = @(identities[1]).stringValue;
+
+			require(mak4_status_host_command(host, ownername,
+			    "remote-ax", identity.UTF8String)
+			    == 1, "menu accessibility delivery");
+		});
+		response = instruct(CHECK_MENU, MACH_PORT_NULL);
+		require(response.presses[0] == 3 && response.presses[1] == 3 &&
+		    (response.flags & WINDOWLESS),
+		    "menu opens and cancels without invoking button action");
 		dispatch_sync(dispatch_get_main_queue(), ^{withdrawing = 1;});
 		response = instruct(RESTORE, MACH_PORT_NULL);
 		require(response.flags == RESTORED, "native buttons restored");
@@ -324,7 +458,8 @@ checkactions(void)
 		    "owner clean exit");
 		dispatch_async(dispatch_get_main_queue(), ^{
 			mak4_status_host_stop(host);
-			puts("PASS: AppKit fallback, pixels/actions "
+			puts("PASS: AppKit fallback, pixels, action masks, "
+			    "AX/menu "
 			    "and native restoration in a sandbox");
 			exit(0);
 		});
@@ -423,7 +558,6 @@ parentpixels(void)
 		IOSurfaceRef surface;
 		mach_port_t control;
 		kern_return_t result;
-		NSString *message;
 		unsigned i;
 
 		result = mak4_status_receive_pixels(pixels, 0, &pid,
@@ -444,18 +578,7 @@ parentpixels(void)
 		if (seen != 3 || clicked)
 			return;
 		clicked = 1;
-		for (i = 0; i < 2; i++) {
-			message = [NSString stringWithFormat:
-			    @"%llu 1 10 24 1 0",
-			    identities[i]];
-			require(mak4_status_host_command(host, ownername,
-			    "remote-input", message.UTF8String) == 1, "press");
-			message = [NSString stringWithFormat:
-			    @"%llu 2 10 24 1.1 0",
-			    identities[i]];
-			require(mak4_status_host_command(host, ownername,
-			    "remote-input", message.UTF8String) == 1, "up");
-		}
+		sendinput(NSEventTypeLeftMouseDown, NSEventTypeLeftMouseUp);
 		checkactions();
 	}
 }
