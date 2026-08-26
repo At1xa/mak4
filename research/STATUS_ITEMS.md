@@ -83,9 +83,21 @@ Only unfinished work is listed, in implementation order.
    The fixture uses explicit lookup/registration denial and a deny-default
    profile permitting file access. Both refuse owner registration and host
    lookup. Graphics initialize before sandboxing; these checks admit capability
-   transport rather than post-sandbox Cocoa rendering. Installed host-only
-   restart and application interaction acceptance remain required. Hosted items
-   remain the fallback when the capability handshake fails.
+   transport rather than post-sandbox Cocoa rendering.
+
+   `make test-status-transport-app AUTO_INSTALL=0` loads the actual AppKit
+   runtime after named lookup and registration are denied. An unbound item keeps
+   native construction. After binding, both an existing button and a newly
+   windowless button publish nonempty cell pixels, receive pointer input and
+   invoke their original target/action exactly once. The new item allocates no
+   source window and both original buttons restore natively. Queued legacy
+   layouts are refused while the capability is live. Graphics connections warm
+   before sandboxing; the runtime performs the tested drawing afterward.
+
+   A missing named receiver also keeps native construction enabled; receiver
+   availability is checked again on later configuration. Installed host-only
+   restart and broader application interaction acceptance remain required.
+   Hosted items remain the fallback when the capability handshake fails.
 2. [ ] **Status model-window retirement.** Remove pre-existing native model
    windows and cover subclass initialization, window readers, replication,
    assignment, visibility, wake/recreation and restoration. Make discovery and
