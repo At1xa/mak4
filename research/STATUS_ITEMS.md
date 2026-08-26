@@ -96,7 +96,9 @@ Only unfinished work is listed, in implementation order.
 
    A missing named receiver also keeps native construction enabled; receiver
    availability is checked again on later configuration. Installed host-only
-   restart and broader application interaction acceptance remain required.
+   replacement preserves owner records and restores all seven tray slots,
+   including the third-party raster, without rejected pixels on macOS 14.5
+   (23F79). Broader application interaction acceptance remains required.
    Hosted items remain the fallback when the capability handshake fails.
 2. [ ] **Status model-window retirement.** Remove pre-existing native model
    windows and cover subclass initialization, window readers, replication,
