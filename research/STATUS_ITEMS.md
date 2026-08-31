@@ -133,6 +133,11 @@ Only unfinished work is listed, in implementation order.
    layout reaches that getter. Other native-window readers remain uncovered.
    The native `screen` reader also uses the published slot for these items;
    unplaced items return nil and other items retain native behavior.
+
+   Restoration rollback covers allocation failure and an exception after
+   multiple native attachments. The fixture checks that no temporary window
+   or registration survives, both original buttons return to their windowless
+   roots, length changes still work and native restoration can be retried.
 3. [ ] **Remaining third-party content.** Cover SwiftUI/NSHostingView-dependent
    content with equivalent windowless rendering, input and lifecycle. Preserve
    custom views, target/action, event masks, disabled state, menu tracking,

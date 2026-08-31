@@ -157,6 +157,12 @@ Allocation failure during restoration retains windowless
 state and supports retry. Remaining lifecycle work is listed in the
 [status-item stages](STATUS_ITEMS.md#stages).
 
+Partial attachment failure removes native view observation, registration and
+temporary windows for every prepared item, then restores manual button sizing
+and the existing windowless roots. The lifecycle module enables ARC exception
+cleanup. The failure fixture throws after the second native attachment and
+checks leak-free rollback, continued length updates and successful retry.
+
 Subclasses that inherit initialization unchanged use the same windowless
 constructor. Classes declaring an initializer and native replicants retain
 native construction; subclass initialization may require its window after

@@ -161,7 +161,6 @@ syncitem(NSStatusItem *item)
 			entry[@"frame"] =
 			    [NSValue valueWithRect:content.frame];
 			if (button) {
-				manual(button);
 				root = [[NSView alloc]
 				    initWithFrame:NSMakeRect(0, 0, 22, 22)];
 				[root addSubview:button];
@@ -172,6 +171,8 @@ syncitem(NSStatusItem *item)
 			entry[@"root"] = root;
 		}
 		root = entry[@"root"];
+		if (button)
+			manual(button);
 		if (button && button.superview != root)
 			[root addSubview:button];
 		thickness = item.statusBar.thickness;
@@ -667,6 +668,7 @@ restoreitems(NSArray *restore)
 			((void (*)(id, SEL, BOOL))objc_msgSend)(
 			    object_getIvar(item, cgsfield),
 			    @selector(setInstalled:), NO);
+			[window setStatusBarView:nil];
 			[view removeFromSuperview];
 			[window close];
 			object_setIvarWithStrongDefault(item, windowfield,

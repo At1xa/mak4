@@ -893,10 +893,10 @@ build/menubar-status.dylib build/menubar-status-test.dylib build/menubar-status-
 
 build/status-lifecycle.o: src/menubar/status-lifecycle.m src/menubar/status-lifecycle.h src/menubar/status-contract.h
 	@mkdir -p build
-	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc -c $< -o $@
+	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc -fobjc-arc-exceptions -c $< -o $@
 
 build/status-lifecycle-test: tests/status-lifecycle.m $(STATUS_MODELS)
-	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc $< $(STATUS_MODELS) -framework AppKit -o $@
+	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc -fobjc-arc-exceptions $< $(STATUS_MODELS) -framework AppKit -o $@
 
 .PHONY: test-status-lifecycle
 test-status-lifecycle: build/status-lifecycle-test
