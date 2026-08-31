@@ -126,6 +126,12 @@ track(NSStatusItem *item)
 }
 
 static void
+manual(NSView *view)
+{
+	view.translatesAutoresizingMaskIntoConstraints = YES;
+}
+
+static void
 syncitem(NSStatusItem *item)
 {
 	NSMutableDictionary *entry = state(item);
@@ -153,6 +159,7 @@ syncitem(NSStatusItem *item)
 			entry[@"frame"] =
 			    [NSValue valueWithRect:content.frame];
 			if (button) {
+				manual(button);
 				root = [[NSView alloc]
 				    initWithFrame:NSMakeRect(0, 0, 22, 22)];
 				[root addSubview:button];
@@ -388,6 +395,54 @@ NSArray *
 mak4_status_lifecycle_items(void)
 {
 	return items.allObjects;
+}
+
+int
+mak4_status_lifecycle_retire(NSStatusItem *item)
+{
+	NSWindow *window;
+	NSView *button;
+	id registration;
+	NSMutableDictionary *entry;
+
+	if (!active || !NSThread.isMainThread || state(item) ||
+	    item.class != NSStatusItem.class)
+		return 0;
+	window = object_getIvar(item, windowfield);
+	button = item.button;
+	registration = object_getIvar(item, cgsfield);
+	if (!window || !button || requireswindow(button))
+		return 0;
+	@try {
+		[window setStatusBarView:nil];
+		track(item);
+		syncitem(item);
+		((void (*)(id, SEL, BOOL))objc_msgSend)(registration,
+		    @selector(setInstalled:), NO);
+		((void (*)(id, SEL))objc_msgSend)(item,
+		    sel_registerName("_removeAllReplicants"));
+		object_setIvarWithStrongDefault(item, windowfield, nil);
+		[window close];
+		object_setIvarWithStrongDefault(item, cgsfield, nil);
+	} @catch (NSException *exception) {
+		entry = objc_getAssociatedObject(item, statekey());
+		entry[@"restoring"] = @YES;
+		object_setIvarWithStrongDefault(item, windowfield, window);
+		object_setIvarWithStrongDefault(item, cgsfield, registration);
+		[button removeFromSuperview];
+		[window setStatusBarView:button];
+		((void (*)(id, SEL))hooks[WAKE].original)(item,
+		    sel_registerName("_wakeStatusItem"));
+		[cells removeObjectForKey:[(NSButton *)button cell]];
+		[items removeObject:item];
+		objc_setAssociatedObject(item, statekey(), nil,
+		    OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+		fprintf(stderr, "Status retirement: %s\n",
+		    exception.reason.UTF8String);
+		return 0;
+	}
+	notify();
+	return 1;
 }
 
 NSDictionary *

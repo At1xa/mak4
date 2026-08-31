@@ -1104,6 +1104,7 @@ void host(NSWindow *window){
     NSView *wrapper=button.superview;
     if(panelMode && hostButtons && button && proxy && !owned && mak4_status_views_hooked() && !restrictedOwner() && wrapper.superview &&
        wrapper.subviews.count==1 && wrapper.subviews.firstObject==button){
+        if(mak4_status_lifecycle_retire(item))return;
         hostButton(entry,window,item,button,proxy);
         return;
     }

@@ -145,12 +145,15 @@ unrecorded copies. `src/proc.lua` holds the shared libproc and posix_spawn helpe
 
 ## Panel
 
-`src/menubar/status-lifecycle.m` owns creation and restoration of main-thread
-base status items made after the integrated runtime starts. It admits AppKit's
+`src/menubar/status-lifecycle.m` owns creation, retirement and restoration of
+main-thread base status items, including KVO-wrapped existing items. It admits AppKit's
 UUID, getter instructions, ivar layouts and hook encodings before interception. Those items
 have no native window or WindowServer registration; opaque identities address
-their published pixels and input slots. Existing items still use the conversion
-path in `status.mm`. Allocation failure during restoration retains windowless
+their published pixels and input slots. Existing base buttons release native
+view observation and constraints, unregister replicas, and destroy their model
+window. Restoration creates a native window around the same button. Uncovered
+subclasses and custom views retain the conversion path in `status.mm`.
+Allocation failure during restoration retains windowless
 state and supports retry. Remaining lifecycle work is listed in the
 [status-item stages](STATUS_ITEMS.md#stages).
 

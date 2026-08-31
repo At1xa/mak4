@@ -116,6 +116,13 @@ Only unfinished work is listed, in implementation order.
    actions. Failed restoration must preserve working state for retry; partial
    attachment must roll back. Keep native window IDs distinct from logical
    item identities.
+
+   Covered base buttons, including KVO subclasses of the base item, release
+   their pre-existing native model windows. The sandboxed AppKit fixture checks
+   deallocation, removal of the old WindowServer ID, opaque logical identity,
+   pixels, actions and restoration of the original button in a new native
+   window. Subclass constructors, remaining window readers and uncovered owners
+   still require retirement.
 3. [ ] **Remaining third-party content.** Cover SwiftUI/NSHostingView-dependent
    content with equivalent windowless rendering, input and lifecycle. Preserve
    custom views, target/action, event masks, disabled state, menu tracking,
