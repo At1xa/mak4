@@ -11,6 +11,7 @@
 typedef const char *(*Call)(const char *, const char *);
 
 @interface NSStatusItem (CreatedFixture)
+- (NSScreen *)screen;
 - (NSRect)_approximatedWindowFrame;
 - (instancetype)_initWithStatusBar:(NSStatusBar *)bar
     length:(double)length priority:(NSInteger)priority
@@ -85,6 +86,7 @@ main(int argc, char **argv)
 		NSStatusItem *item = nil;
 		NSStatusItem *unbound = nil;
 		NSStatusBarButton *button;
+		NSScreen *screen;
 		CreatedAction *action = [CreatedAction new];
 		NSSet *windows;
 		Ivar field;
@@ -202,6 +204,10 @@ main(int argc, char **argv)
 			require(NSEqualRects([item _approximatedWindowFrame],
 			    NSMakeRect(1000, 800, 80, 48)),
 			    @"native frame reader ignored the published slot");
+			screen = [item screen];
+			require(screen && NSIntersectsRect(screen.frame,
+			    NSMakeRect(1000, 800, 80, 48)),
+			    @"native screen differs from slot");
 			pump(^int {
 			  return surface || mak4_status_receive_pixels(
 				                receiver, 0, &owner, &identity,

@@ -10,6 +10,7 @@
 #include "../src/menubar/status-lifecycle.h"
 
 @interface NSStatusItem (LifecycleFixture)
+- (NSScreen *)screen;
 - (NSRect)_approximatedWindowFrame;
 - (instancetype)_initWithStatusBar:(NSStatusBar *)bar
                             length:(double)length
@@ -104,6 +105,7 @@ main(void)
 		original = object_getIvar(existing, window);
 		CHECK(original);
 		CHECK(mak4_status_lifecycle_hook(changed, 1));
+		CHECK([existing screen] == original.screen);
 		@autoreleasepool {
 			NSStatusItem *subclass = [[LifecycleSubclass alloc]
 			    _initWithStatusBar:NSStatusBar.systemStatusBar
@@ -138,6 +140,7 @@ main(void)
 		CHECK(record && [record[@"root"] frame].size.width == 48);
 		identity = [record[@"identity"] unsignedLongLongValue];
 		CHECK(identity > UINT32_MAX && !button.window);
+		CHECK([item screen] == nil);
 		CHECK(NSEqualRects([item _approximatedWindowFrame], NSZeroRect));
 		mak4_status_lifecycle_place(item, NSMakeRect(800, 600, 48, 48));
 		CHECK(NSEqualRects([item _approximatedWindowFrame],
@@ -146,6 +149,12 @@ main(void)
 		mak4_status_lifecycle_place(item, NSMakeRect(NAN, 0, 1, 1));
 		CHECK(NSEqualRects([item _approximatedWindowFrame],
 		    NSMakeRect(800, 600, 48, 48)));
+		for (NSScreen *screen in NSScreen.screens) {
+			mak4_status_lifecycle_place(item,
+			    NSMakeRect(NSMidX(screen.frame) - 24,
+			    NSMidY(screen.frame) - 24, 48, 48));
+			CHECK([item screen] == screen);
+		}
 		CHECK(item.button == button);
 		CHECK(object_getIvar(existing, window) == original);
 		item.length = 90;
@@ -193,6 +202,7 @@ main(void)
 		CHECK(mak4_status_lifecycle_unhook());
 		CHECK(object_getIvar(item, window) && button.window &&
 		      item.button == button);
+		CHECK([item screen] == button.window.screen);
 		CHECK(object_getIvar(item, cgs) && item.menu == menu &&
 		      item.visible);
 		CHECK(!object_getIvar(custom, window));

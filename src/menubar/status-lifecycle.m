@@ -27,6 +27,7 @@ enum {
 	AUTOSAVE,
 	CELL_ITEM,
 	FRAME,
+	SCREEN,
 	HOOK_COUNT
 };
 struct Hook {
@@ -354,6 +355,29 @@ approximatedframe(id self, SEL selector)
 	return ((NSRect (*)(id, SEL))hooks[FRAME].original)(self, selector);
 }
 
+static id
+itemscreen(id self, SEL selector)
+{
+	NSMutableDictionary *entry = state(self);
+	IMP original = hooks[SCREEN].original;
+	NSScreen *selected = nil;
+	NSRect slot, intersection;
+	CGFloat area, largest = 0;
+
+	if (!entry)
+		return ((id(*)(id, SEL))original)(self, selector);
+	slot = [entry[@"slot"] rectValue];
+	for (NSScreen *screen in NSScreen.screens) {
+		intersection = NSIntersectionRect(slot, screen.frame);
+		area = NSWidth(intersection) * NSHeight(intersection);
+		if (area > largest) {
+			largest = area;
+			selected = screen;
+		}
+	}
+	return selected;
+}
+
 int
 mak4_status_lifecycle_hook(void (*callback)(void), int custom)
 {
@@ -384,7 +408,9 @@ mak4_status_lifecycle_hook(void (*callback)(void), int custom)
 	     NULL, NULL},
 	    {Nil, sel_registerName("_approximatedWindowFrame"),
 	     "{CGRect={CGPoint=dd}{CGSize=dd}}16@0:8",
-	     (IMP)approximatedframe, NULL, NULL}};
+	     (IMP)approximatedframe, NULL, NULL},
+	    {Nil, sel_registerName("screen"), "@16@0:8", (IMP)itemscreen,
+	     NULL, NULL}};
 	Method method;
 	Class class;
 	int i;
