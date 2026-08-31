@@ -157,6 +157,12 @@ Allocation failure during restoration retains windowless
 state and supports retry. Remaining lifecycle work is listed in the
 [status-item stages](STATUS_ITEMS.md#stages).
 
+Subclasses that inherit initialization unchanged use the same windowless
+constructor. Classes declaring an initializer and native replicants retain
+native construction; subclass initialization may require its window after
+calling super. The lifecycle fixture checks that boundary, and the runtime
+creation fixture checks inherited-subclass pixels, input and restoration.
+
 `status-contract.c` checks the native build and layout for status consumers.
 `icon-owner.m` finds logical items in AppKit's admitted inventory and keeps weak
 owner references, so the icon runtime does not retain native status windows.

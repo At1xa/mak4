@@ -121,8 +121,11 @@ Only unfinished work is listed, in implementation order.
    their pre-existing native model windows. The sandboxed AppKit fixture checks
    deallocation, removal of the old WindowServer ID, opaque logical identity,
    pixels, actions and restoration of the original button in a new native
-   window. Subclass constructors, remaining window readers and uncovered owners
-   still require retirement.
+   window. Inherited subclass constructors also create no native window;
+   runtime tests cover their pixels, actions and restoration. Subclasses with
+   declared initializers retain native construction until their window reads
+   are replaced. Remaining window readers and uncovered owners still require
+   retirement.
 3. [ ] **Remaining third-party content.** Cover SwiftUI/NSHostingView-dependent
    content with equivalent windowless rendering, input and lifecycle. Preserve
    custom views, target/action, event masks, disabled state, menu tracking,

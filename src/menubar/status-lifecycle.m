@@ -202,6 +202,34 @@ allocate(id self, SEL selector, NSZone *zone)
 	return ((Alloc)hooks[ALLOC].original)(self, selector, zone);
 }
 
+/* Subclass initializers may read the native window after calling super. */
+static int
+inheritedinit(Class class)
+{
+	Class base = NSStatusItem.class;
+	Method *methods;
+	const char *name;
+	unsigned count, i;
+	int inherited;
+
+	for (; class && class != base; class = class_getSuperclass(class)) {
+		if (class == objc_getClass("NSStatusItemReplicant"))
+			return 0;
+		methods = class_copyMethodList(class, &count);
+		inherited = 1;
+		for (i = 0; i < count; i++) {
+			name = sel_getName(method_getName(methods[i]));
+			if (!strncmp(name, "init", 4) ||
+			    !strncmp(name, "_init", 5))
+				inherited = 0;
+		}
+		free(methods);
+		if (!inherited)
+			return 0;
+	}
+	return class == base;
+}
+
 static id
 initialize(id __attribute__((ns_consumed)) self, SEL selector, id bar,
            double length, NSInteger priority, NSInteger order)
@@ -209,7 +237,7 @@ initialize(id __attribute__((ns_consumed)) self, SEL selector, id bar,
 	id item;
 	int previous = constructing;
 	int taking = NSThread.isMainThread && active &&
-	    object_getClass(self) == objc_getClass("NSStatusItem");
+	    inheritedinit(object_getClass(self));
 
 	constructing = taking;
 	@try {

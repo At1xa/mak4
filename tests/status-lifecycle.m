@@ -21,6 +21,26 @@
 @implementation LifecycleSubclass
 @end
 
+@interface LifecycleWindowSubclass : NSStatusItem
+@property BOOL initializedWithWindow;
+@end
+@implementation LifecycleWindowSubclass
+- (instancetype)_initWithStatusBar:(NSStatusBar *)bar
+                            length:(double)length
+                          priority:(NSInteger)priority
+                 systemInsertOrder:(NSInteger)order
+{
+	Ivar window;
+
+	self = [super _initWithStatusBar:bar length:length priority:priority
+	    systemInsertOrder:order];
+	window = class_getInstanceVariable(NSStatusItem.class, "_fWindow");
+	if (self)
+		_initializedWithWindow = object_getIvar(self, window) != nil;
+	return self;
+}
+@end
+
 #define CHECK(x) check(!!(x), __LINE__, #x)
 
 static void
@@ -89,9 +109,23 @@ main(void)
 			                length:22
 			              priority:1000
 			     systemInsertOrder:0];
+			CHECK(!object_getIvar(subclass, window));
+			CHECK(mak4_status_lifecycle_state(subclass));
+			[NSStatusBar.systemStatusBar
+			    removeStatusItem:subclass];
+		}
+		@autoreleasepool {
+			LifecycleWindowSubclass *subclass =
+			    [[LifecycleWindowSubclass alloc]
+			        _initWithStatusBar:NSStatusBar.systemStatusBar
+			                    length:22 priority:1000
+			           systemInsertOrder:0];
+
+			CHECK(subclass.initializedWithWindow);
 			CHECK(object_getIvar(subclass, window));
 			CHECK(!mak4_status_lifecycle_state(subclass));
-			[NSStatusBar.systemStatusBar removeStatusItem:subclass];
+			[NSStatusBar.systemStatusBar
+			    removeStatusItem:subclass];
 		}
 		windows = [NSSet setWithArray:NSApp.windows];
 		item = [NSStatusBar.systemStatusBar statusItemWithLength:48];
