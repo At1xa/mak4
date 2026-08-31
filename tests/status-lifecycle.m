@@ -10,6 +10,7 @@
 #include "../src/menubar/status-lifecycle.h"
 
 @interface NSStatusItem (LifecycleFixture)
+- (NSRect)_approximatedWindowFrame;
 - (instancetype)_initWithStatusBar:(NSStatusBar *)bar
                             length:(double)length
                           priority:(NSInteger)priority
@@ -137,6 +138,14 @@ main(void)
 		CHECK(record && [record[@"root"] frame].size.width == 48);
 		identity = [record[@"identity"] unsignedLongLongValue];
 		CHECK(identity > UINT32_MAX && !button.window);
+		CHECK(NSEqualRects([item _approximatedWindowFrame], NSZeroRect));
+		mak4_status_lifecycle_place(item, NSMakeRect(800, 600, 48, 48));
+		CHECK(NSEqualRects([item _approximatedWindowFrame],
+		    NSMakeRect(800, 600, 48, 48)));
+		mak4_status_lifecycle_place(item, NSZeroRect);
+		mak4_status_lifecycle_place(item, NSMakeRect(NAN, 0, 1, 1));
+		CHECK(NSEqualRects([item _approximatedWindowFrame],
+		    NSMakeRect(800, 600, 48, 48)));
 		CHECK(item.button == button);
 		CHECK(object_getIvar(existing, window) == original);
 		item.length = 90;

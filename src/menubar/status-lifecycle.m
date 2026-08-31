@@ -26,6 +26,7 @@ enum {
 	UNINSTALL,
 	AUTOSAVE,
 	CELL_ITEM,
+	FRAME,
 	HOOK_COUNT
 };
 struct Hook {
@@ -343,6 +344,16 @@ cellitem(id self, SEL selector)
 	                                                          selector);
 }
 
+static NSRect
+approximatedframe(id self, SEL selector)
+{
+	NSMutableDictionary *entry = state(self);
+
+	if (entry)
+		return [entry[@"slot"] rectValue];
+	return ((NSRect (*)(id, SEL))hooks[FRAME].original)(self, selector);
+}
+
 int
 mak4_status_lifecycle_hook(void (*callback)(void), int custom)
 {
@@ -370,7 +381,10 @@ mak4_status_lifecycle_hook(void (*callback)(void), int custom)
 	    {Nil, sel_registerName("_autosavePosition"), "v16@0:8",
 	     (IMP)autosave, NULL, NULL},
 	    {Nil, sel_registerName("_statusItem"), "@16@0:8", (IMP)cellitem,
-	     NULL, NULL}};
+	     NULL, NULL},
+	    {Nil, sel_registerName("_approximatedWindowFrame"),
+	     "{CGRect={CGPoint=dd}{CGSize=dd}}16@0:8",
+	     (IMP)approximatedframe, NULL, NULL}};
 	Method method;
 	Class class;
 	int i;
@@ -423,6 +437,18 @@ NSArray *
 mak4_status_lifecycle_items(void)
 {
 	return items.allObjects;
+}
+
+void
+mak4_status_lifecycle_place(NSStatusItem *item, NSRect frame)
+{
+	NSMutableDictionary *entry = state(item);
+
+	if (!entry || !isfinite(NSMinX(frame)) || !isfinite(NSMinY(frame)) ||
+	    !isfinite(NSWidth(frame)) || !isfinite(NSHeight(frame)) ||
+	    NSIsEmptyRect(frame))
+		return;
+	entry[@"slot"] = [NSValue valueWithRect:frame];
 }
 
 int

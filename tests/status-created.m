@@ -11,6 +11,7 @@
 typedef const char *(*Call)(const char *, const char *);
 
 @interface NSStatusItem (CreatedFixture)
+- (NSRect)_approximatedWindowFrame;
 - (instancetype)_initWithStatusBar:(NSStatusBar *)bar
     length:(double)length priority:(NSInteger)priority
     systemInsertOrder:(NSInteger)order;
@@ -198,6 +199,9 @@ main(int argc, char **argv)
 				@"scale" : @1
 			} ]);
 			call("remote-layout", layout.UTF8String);
+			require(NSEqualRects([item _approximatedWindowFrame],
+			    NSMakeRect(1000, 800, 80, 48)),
+			    @"native frame reader ignored the published slot");
 			pump(^int {
 			  return surface || mak4_status_receive_pixels(
 				                receiver, 0, &owner, &identity,

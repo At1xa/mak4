@@ -163,6 +163,10 @@ native construction; subclass initialization may require its window after
 calling super. The lifecycle fixture checks that boundary, and the runtime
 creation fixture checks inherited-subclass pixels, input and restoration.
 
+The host's accepted slot also supplies `_approximatedWindowFrame` for
+lifecycle-owned items. Before placement it returns an empty frame; invalid or
+empty updates preserve the last valid slot. Other items retain AppKit's getter.
+
 `status-contract.c` checks the native build and layout for status consumers.
 `icon-owner.m` finds logical items in AppKit's admitted inventory and keeps weak
 owner references, so the icon runtime does not retain native status windows.

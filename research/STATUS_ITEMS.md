@@ -126,6 +126,11 @@ Only unfinished work is listed, in implementation order.
    declared initializers retain native construction until their window reads
    are replaced. Remaining window readers and uncovered owners still require
    retirement.
+
+   `_approximatedWindowFrame` reads the host's current slot for lifecycle-owned
+   items rather than deriving a zero-size screen-edge frame from a nil native
+   window. Base and inherited-subclass runtime fixtures verify the accepted
+   layout reaches that getter. Other native-window readers remain uncovered.
 3. [ ] **Remaining third-party content.** Cover SwiftUI/NSHostingView-dependent
    content with equivalent windowless rendering, input and lifecycle. Preserve
    custom views, target/action, event masks, disabled state, menu tracking,
