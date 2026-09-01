@@ -1030,6 +1030,16 @@ build/status-view.o: src/menubar/status-view.m src/menubar/status-view.h src/men
 	@mkdir -p build
 	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc -c $< -o $@
 
+build/status-view.o build/tray-art.o: src/panel/tray-placement.h
+
+build/status-render-test: tests/status-render.m build/status-view.o build/status-canvas.o build/status-pixels.o
+	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc $< build/status-view.o build/status-canvas.o build/status-pixels.o -framework AppKit -framework QuartzCore -framework IOSurface -lbsm -o $@
+
+.PHONY: test-status-render
+test-status-render: build/status-render-test
+	MAK4_PANEL_CHANNEL=render ./build/status-render-test
+test: test-status-render
+
 build/status-pixels-test: tests/status-pixels.c src/menubar/status-pixels.h build/status-pixels.o
 	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra $< build/status-pixels.o -framework IOSurface -framework CoreGraphics -framework CoreFoundation -lbsm -o $@
 

@@ -482,21 +482,46 @@ int
 mak4_status_lifecycle_retire(NSStatusItem *item)
 {
 	NSWindow *window;
-	NSView *button;
+	NSView *content;
 	id registration;
 	NSMutableDictionary *entry;
+	NSMutableArray *constraints;
+	SEL optin = sel_registerName("mak4WindowlessTrayView");
+	Method method;
+	int custom;
 
-	if (!active || !NSThread.isMainThread || state(item) ||
-	    item.class != NSStatusItem.class)
+	if (!active || !NSThread.isMainThread || state(item))
 		return 0;
 	window = object_getIvar(item, windowfield);
-	button = item.button;
+	content = ((id(*)(id, SEL))objc_msgSend)(item,
+	    sel_registerName("view"));
+	custom = content != nil;
+	if (content) {
+		method = class_getInstanceMethod(content.class, optin);
+		if (!customviews || !method ||
+		    strcmp(method_getTypeEncoding(method), "B16@0:8") ||
+		    !((BOOL (*)(id, SEL))objc_msgSend)(content, optin))
+			return 0;
+	} else {
+		if (item.class != NSStatusItem.class)
+			return 0;
+		content = item.button;
+	}
 	registration = object_getIvar(item, cgsfield);
-	if (!window || !button || requireswindow(button))
+	if (!window || !content || requireswindow(content))
 		return 0;
+	constraints = [NSMutableArray new];
+	for (NSLayoutConstraint *constraint in content.constraints)
+		if (constraint.active && constraint.firstItem == content &&
+		    !constraint.secondItem)
+			[constraints addObject:constraint];
 	@try {
+		[NSLayoutConstraint deactivateConstraints:constraints];
 		[window setStatusBarView:nil];
+		manual(content);
 		track(item);
+		state(item)[@"constraints"] = constraints;
+		state(item)[@"ownedModel"] = @(custom);
 		syncitem(item);
 		((void (*)(id, SEL, BOOL))objc_msgSend)(registration,
 		    @selector(setInstalled:), NO);
@@ -510,11 +535,13 @@ mak4_status_lifecycle_retire(NSStatusItem *item)
 		entry[@"restoring"] = @YES;
 		object_setIvarWithStrongDefault(item, windowfield, window);
 		object_setIvarWithStrongDefault(item, cgsfield, registration);
-		[button removeFromSuperview];
-		[window setStatusBarView:button];
+		[content removeFromSuperview];
+		[window setStatusBarView:content];
+		[NSLayoutConstraint activateConstraints:constraints];
 		((void (*)(id, SEL))hooks[WAKE].original)(item,
 		    sel_registerName("_wakeStatusItem"));
-		[cells removeObjectForKey:[(NSButton *)button cell]];
+		if ([content isKindOfClass:NSButton.class])
+			[cells removeObjectForKey:[(NSButton *)content cell]];
 		[items removeObject:item];
 		objc_setAssociatedObject(item, statekey(), nil,
 		    OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -650,10 +677,13 @@ restoreitems(NSArray *restore)
 			[view removeFromSuperview];
 			if (entry[@"frame"]) {
 				frame = [entry[@"frame"] rectValue];
-				frame.size.width = NSWidth(view.frame);
+				if (![entry[@"ownedModel"] boolValue])
+					frame.size.width = NSWidth(view.frame);
 				view.frame = frame;
 			}
 			[window setStatusBarView:view];
+			[NSLayoutConstraint
+			    activateConstraints:entry[@"constraints"]];
 			((void (*)(id, SEL))hooks[WAKE].original)(
 			    item, sel_registerName("_wakeStatusItem"));
 		}
@@ -669,6 +699,9 @@ restoreitems(NSArray *restore)
 			    object_getIvar(item, cgsfield),
 			    @selector(setInstalled:), NO);
 			[window setStatusBarView:nil];
+			[NSLayoutConstraint deactivateConstraints:
+			    entry[@"constraints"]];
+			manual(view);
 			[view removeFromSuperview];
 			[window close];
 			object_setIvarWithStrongDefault(item, windowfield,

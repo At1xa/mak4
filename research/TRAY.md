@@ -153,6 +153,13 @@ transitions are verified separately from popup visibility and live acceptance.
 
 ## Verification
 
+All tray owners use the shared cell layout. `tray-placement.h` centres both
+panel artwork and owner-rendered content on device pixels; the same placement
+also supplies raster input offsets. Generic custom views keep their natural
+height inside the cell. Flipped layer-backed views are normalized before pixel
+publication. `make test-status-render` checks asymmetric artwork from flipped
+and unflipped drawRect and layer-backed views at 1x and 2x.
+
 `make test-status-tracking` checks tracked release coordinates, full owned-cell
 hitboxes and exact constraint restoration without needing the native menu bar.
 The icon-host fixture checks actual NSStatusItem view replacement, original-view

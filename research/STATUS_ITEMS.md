@@ -127,6 +127,12 @@ Only unfinished work is listed, in implementation order.
    are replaced. Remaining window readers and uncovered owners still require
    retirement.
 
+   Existing owned views declaring `mak4WindowlessTrayView` also release their
+   native model windows. A custom-initializer subclass fixture checks actual
+   deallocation, view identity and self-size constraint restoration; the raster
+   fixture checks pixels, input, menu presentation and retry behavior with an
+   opaque item identity. Non-opted-in custom owners retain their existing path.
+
    `_approximatedWindowFrame` reads the host's current slot for lifecycle-owned
    items rather than deriving a zero-size screen-edge frame from a nil native
    window. Base and inherited-subclass runtime fixtures verify the accepted

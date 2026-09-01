@@ -23,6 +23,15 @@
 @implementation LifecycleSubclass
 @end
 
+@interface LifecycleOwnedView : NSView
+@end
+@implementation LifecycleOwnedView
+- (BOOL)mak4WindowlessTrayView
+{
+	return YES;
+}
+@end
+
 @interface LifecycleWindowSubclass : NSStatusItem
 @property BOOL initializedWithWindow;
 @end
@@ -93,9 +102,12 @@ int
 main(void)
 {
 	@autoreleasepool {
-		NSStatusItem *existing, *item, *custom, *next;
+		NSStatusItem *existing, *item, *custom, *next, *owned;
 		NSStatusBarButton *button, *nextbutton;
 		NSView *view;
+		NSView *ownedview;
+		NSLayoutConstraint *fixed;
+		__weak NSWindow *ownedwindow;
 		NSWindow *original;
 		NSSet *windows;
 		NSMenu *menu;
@@ -116,6 +128,32 @@ main(void)
 		    [NSStatusBar.systemStatusBar statusItemWithLength:30];
 		original = object_getIvar(existing, window);
 		CHECK(original);
+		@autoreleasepool {
+			owned = [[LifecycleWindowSubclass alloc]
+			    _initWithStatusBar:NSStatusBar.systemStatusBar
+			    length:22 priority:1000 systemInsertOrder:0];
+			ownedview = [[LifecycleOwnedView alloc]
+			    initWithFrame:NSMakeRect(0, 0, 22, 22)];
+			((void (*)(id, SEL, id))objc_msgSend)(owned,
+			    sel_registerName("setView:"), ownedview);
+			ownedwindow = ownedview.window;
+			CHECK(ownedwindow);
+			fixed = [ownedview.heightAnchor
+			    constraintEqualToConstant:22];
+			fixed.active = YES;
+		}
+		CHECK(mak4_status_lifecycle_hook(changed, 1));
+		@autoreleasepool {
+			CHECK(mak4_status_lifecycle_retire(owned));
+		}
+		CHECK(!ownedwindow && !ownedview.window);
+		CHECK(!object_getIvar(owned, window) && !fixed.active);
+		CHECK(mak4_status_lifecycle_state(owned)[@"root"] ==
+		    ownedview);
+		CHECK(mak4_status_lifecycle_unhook());
+		CHECK(ownedview.window && fixed.active);
+		CHECK(object_getIvar(owned, window) == ownedview.window);
+		[NSStatusBar.systemStatusBar removeStatusItem:owned];
 		CHECK(mak4_status_lifecycle_hook(changed, 1));
 		CHECK([existing screen] == original.screen);
 		@autoreleasepool {

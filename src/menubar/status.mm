@@ -1113,6 +1113,7 @@ void host(NSWindow *window){
     // The panel draws owned views that declare it and third-party custom views.
     bool candidate=own?flag(owned,"mak4WindowlessTrayView").value_or(false):panelMode && hostCustom && !button && owned;
     bool rasterize=candidate && mak4_status_views_hooked() && !restrictedOwner();
+    if(rasterize && own && mak4_status_lifecycle_retire(item))return;
     NSView *root=own || rasterize?owned:window.contentView;
     entry->original=window;entry->root=root;entry->button=button;entry->item=item;
     entry->buttonClass=button?object_getClass(button):Nil;entry->proxy=proxy;
@@ -1410,15 +1411,12 @@ void panelLayout(std::vector<MAK4_STATUS_ENTRY *> &shown){
             if(entry->button){if(!NSEqualSizes(entry->rendered,frame.size)){entry->rendered=frame.size;entry->dirty=YES;}}
             else{
                 // A custom view keeps its width; an owned view is the whole cell.
-                NSRect placed=ownTray(entry)?frame:NSMakeRect(0,0,size.width,cell.height);
-                if(!NSEqualRects(entry->root.frame,placed)){entry->root.frame=placed;entry->dirty=YES;}
+                if(mak4_status_content_place(entry->root,size,cell,ownTray(entry)))entry->dirty=YES;
             }
             // Where mak4_status_render_cell centres the drawn view, as root coordinates in the cell.
             // A parentless root keeps a zero origin: AppKit draws nothing for one moved off it.
             NSView *drawn=entry->button?:entry->root;
-            NSPoint inRoot=drawn==entry->root?NSZeroPoint:[drawn convertRect:drawn.bounds toView:entry->root].origin;
-            NSPoint origin=NSMakePoint(round((cell.width-NSWidth(drawn.bounds))/2*scale)/scale-inRoot.x,
-                round((cell.height-NSHeight(drawn.bounds))/2*scale)/scale-inRoot.y);
+            NSPoint origin=mak4_status_content_origin(entry->root,drawn,cell,scale);
             if(!NSEqualPoints(origin,entry->drawnOrigin)){entry->drawnOrigin=origin;mak4_status_views_slot(entry->root,drawnSlot(entry));}
             if(entry->pixelScale!=scale){entry->pixelScale=scale;entry->dirty=YES;}
             if(entry->dirty && entry->pixelBound && !entry->panelDrawn){
