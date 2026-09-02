@@ -9,6 +9,12 @@
  * wake is held back and every other call passes through. Spaces, Mission
  * Control and wallpaper run on their own paths.
  *
+ * A minimize (DSMinimizeWindowWithTitle, 0x1000633c0) into the application's
+ * tile completes on a timer. Otherwise it makes a DOCKWindowTile and animates
+ * it on that thread, and the app waits for completion (0x17aec on its Dock
+ * client port) until a timeout. When the tile cannot be made, the Dock sends
+ * that completion at once without animating, so window tiles are refused.
+ *
  * Admitted: Dock arm64e 485B9145-9FF0-3738-B6FD-DC9D9EB50E6C, StartAnimation
  * instructions 0x100030608..0x100030660.
  */
@@ -16,6 +22,8 @@
 #include <mach-o/dyld.h>
 #include <mach-o/getsect.h>
 #include <mach-o/loader.h>
+#include <objc/message.h>
+#include <objc/runtime.h>
 #include <pthread.h>
 #include <ptrauth.h>
 #include <stdint.h>
@@ -29,6 +37,9 @@
 #define COND 0x1003d3668ULL
 
 typedef int (*Signal)(pthread_cond_t *);
+typedef struct {
+	unsigned int high, low;
+} Psn;
 
 static const uint8_t uuid[16] = {
 	0x48, 0x5b, 0x91, 0x45, 0x9f, 0xf0, 0x37, 0x38,
@@ -48,6 +59,9 @@ static void *saved;
 static Signal original;
 static pthread_cond_t *cond;
 static volatile unsigned long held;
+static Method tileinit;
+static IMP tileoriginal;
+static unsigned long refused;
 
 static int
 admitted(const struct mach_header_64 *header)
@@ -76,6 +90,17 @@ gate(pthread_cond_t *c)
 		return 0;
 	}
 	return original(c);
+}
+
+/* -[DOCKWindowTile initWithWindow:psn:tid:parentTile:] */
+static id
+refusetile(id self, SEL selector, unsigned int window, Psn psn,
+    unsigned int tid, id parent)
+{
+	(void)selector, (void)window, (void)psn, (void)tid, (void)parent;
+	refused++;
+	((void (*)(id, SEL))objc_msgSend)(self, sel_registerName("release"));
+	return nil;
 }
 
 static void **
@@ -115,6 +140,14 @@ dock_frames_retire(const char **error)
 		*error = "Dock StartAnimation differs from the admitted build";
 		return -1;
 	}
+	tileinit = class_getInstanceMethod(objc_getClass("DOCKWindowTile"),
+	    sel_registerName("initWithWindow:psn:tid:parentTile:"));
+	if (!tileinit || strcmp(method_getTypeEncoding(tileinit),
+	    "@40@0:8I16{CPSProcessSerNum=II}20I28@32")) {
+		tileinit = NULL;
+		*error = "DOCKWindowTile differs from the admitted build";
+		return -1;
+	}
 	if (!(original = (Signal)dlsym(RTLD_DEFAULT, "pthread_cond_signal")) ||
 	    !(slot = findslot(header, (void *)original))) {
 		*error = "Dock does not import pthread_cond_signal";
@@ -122,7 +155,7 @@ dock_frames_retire(const char **error)
 	}
 	cond = (pthread_cond_t *)(COND + slide);
 	saved = *slot;
-	held = 0;
+	held = refused = 0;
 	value = ptrauth_sign_unauthenticated(ptrauth_strip((void *)gate,
 	    ptrauth_key_asia), ptrauth_key_asia, slot);
 	if (import_page_write(slot, value) != KERN_SUCCESS) {
@@ -130,6 +163,7 @@ dock_frames_retire(const char **error)
 		*error = "cannot write the Dock import page";
 		return -1;
 	}
+	tileoriginal = method_setImplementation(tileinit, (IMP)refusetile);
 	return 0;
 }
 
@@ -138,6 +172,7 @@ dock_frames_restore(void)
 {
 	if (!slot)
 		return;
+	method_setImplementation(tileinit, tileoriginal);
 	import_page_write(slot, saved);
 	slot = NULL;
 	/* The flag is still set: one signal runs what was asked for. */
@@ -155,4 +190,10 @@ unsigned long
 dock_frames_held(void)
 {
 	return held;
+}
+
+unsigned long
+dock_frames_refused(void)
+{
+	return refused;
 }

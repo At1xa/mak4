@@ -111,9 +111,16 @@ back only that wake; restoring delivers one held wake. `dock-background
 frames-retire|frames-restore|frames-status` drive it. With frames retired, an
 own-process fixture's tile, six badge changes and an attention request produced
 11 held wakes and no Dock window transactions (161 sampled commit frames
-before). Minimizing a window then took 8.0 s instead of 0.24 s: the minimize
-animation runs on this thread and the window completes on a timeout. Panel
-startup does not retire frames until minimize has a replacement path.
+before).
+
+A minimize (DSMinimizeWindowWithTitle, 0x1000633c0) into the application's tile
+completes on a Dock timer, independent of the thread: 0.26 s retired, 0.27 s
+not. Otherwise the Dock makes a DOCKWindowTile, animates it on the thread and
+the app waits for completion (0x17aec on its Dock client port, Dock 0x10011a5e8);
+with only the wake held back that took 8.0 s, a timeout. When no tile can be
+made, the Dock sends the completion at once without animating, so the gate
+also refuses -[DOCKWindowTile initWithWindow:psn:tid:parentTile:]: such a
+minimize then completes in 0.02 s and leaves no tile. Unminimizing is unchanged.
 
 ## Geometry and ownership
 

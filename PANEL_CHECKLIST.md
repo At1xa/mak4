@@ -81,9 +81,10 @@ running until a replacement owns them. Contracts are in
    display and preference changes; restore exactly on `mak4 off`. The frame gate
    (`dock-background frames-retire`) stops the Dock's animation thread; see
    [frame production](research/DOCK_COMPATIBILITY.md#frame-production).
-   Remaining: minimize/unminimize without the Dock's animation (8 s timeout when
-   retired), the edge tracking region, main-thread tile creation, then enabling
-   it in panel startup.
+   Minimize completes without the Dock's animation. Remaining: acceptance of
+   Mission Control, Spaces, Launchpad and application switching while retired,
+   the edge tracking region, main-thread tile creation, then enabling it in
+   panel startup.
 4. [ ] Serve the remaining client-facing `com.apple.dock.server` routines
    (badges, registration, getters) from the replacement.
 5. [ ] Stopping the Dock process requires transferring WindowServer universal
