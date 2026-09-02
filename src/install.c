@@ -377,6 +377,37 @@ prune_build(const char *dir, const struct vec *manifest)
 	closedir(d);
 }
 
+/* Install each man/NAME.N as share/man/manN/NAME.N. */
+static void
+install_manuals(const char *root, const char *base)
+{
+	struct dirent *entry;
+	char *dir, *source, *target;
+	const char *section;
+	DIR *d;
+
+	dir = pathf("%s/man", root);
+	if (!(d = opendir(dir)))
+		die("%s:", dir);
+	while ((entry = readdir(d))) {
+		section = strrchr(entry->d_name, '.');
+		if (entry->d_name[0] == '.' || !section ||
+		    section[1] < '1' || section[1] > '9' || section[2])
+			continue;
+		target = pathf("%s/share/man/man%s", base, section + 1);
+		mkdir_p(target);
+		free(target);
+		source = pathf("%s/%s", dir, entry->d_name);
+		target = pathf("%s/share/man/man%s/%s", base, section + 1,
+		               entry->d_name);
+		copy_file(source, target);
+		free(source);
+		free(target);
+	}
+	closedir(d);
+	free(dir);
+}
+
 static void
 add_glob(struct vec *a, const char *root, const char *pattern)
 {
@@ -526,9 +557,6 @@ install_main(int argc, char **argv)
 	path = pathf("%s/bin", base);
 	mkdir_p(path);
 	free(path);
-	path = pathf("%s/share/man/man1", base);
-	mkdir_p(path);
-	free(path);
 	for (i = 0; i < LEN(dirs); i++) {
 		source = pathf("%s/%s", root, dirs[i]);
 		target = pathf("%s/%s", destination, dirs[i]);
@@ -551,8 +579,12 @@ install_main(int argc, char **argv)
 	path = pathf("%s/build", destination);
 	mkdir_p(path);
 	free(path);
+	/* Earlier installs kept Markdown documentation here. */
 	path = pathf("%s/research", destination);
-	mkdir_p(path);
+	remove_tree(path);
+	free(path);
+	path = pathf("%s/PANEL_CHECKLIST.md", destination);
+	(void)unlink(path);
 	free(path);
 	path = pathf("%s/build/.production-manifest", root);
 	if (!is_file(path))
@@ -581,11 +613,6 @@ install_main(int argc, char **argv)
 		free(target);
 	}
 	vfree(&sources);
-	source = pathf("%s/research/DOCK_COMPATIBILITY.md", root);
-	target = pathf("%s/research", destination);
-	sync_into(sync, target, &source, 1);
-	free(source);
-	free(target);
 	path = pathf("%s/backups", destination);
 	if (!is_dir(path)) {
 		mkdir_p(path);
@@ -595,14 +622,9 @@ install_main(int argc, char **argv)
 		free(source);
 	}
 	free(path);
-	{
-		char *files[] = {pathf("%s/build/mak4", root),
-		                 pathf("%s/PANEL_CHECKLIST.md", root)};
-
-		sync_into(sync, destination, files, LEN(files));
-		free(files[0]);
-		free(files[1]);
-	}
+	source = pathf("%s/build/mak4", root);
+	sync_into(sync, destination, &source, 1);
+	free(source);
 	path = pathf("%s/.source-root", destination);
 	target = pathf("%s\n", root);
 	write_file(path, target);
@@ -625,11 +647,7 @@ install_main(int argc, char **argv)
 		die("%s:", target);
 	free(path);
 	free(target);
-	source = pathf("%s/man/mak4.1", root);
-	target = pathf("%s/share/man/man1/mak4.1", base);
-	copy_file(source, target);
-	free(source);
-	free(target);
+	install_manuals(root, base);
 	if (!*destdir) {
 		path = pathf("%s/build/.install-prefix", root);
 		target = pathf("%s\n", prefix);

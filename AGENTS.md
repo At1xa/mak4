@@ -15,7 +15,15 @@ do not assume a particular username, home directory or checkout location.
 
 Keep documentation about the current codebase, in man-page form. Keep history,
 removed approaches and chronological work logs out of reference documentation.
-Use `PANEL_CHECKLIST.md` for remaining work and `research/NOTES.md` for architecture.
+
+Research lives outside the checkout, in `$MAK4_RESEARCH` or `../mak4-research`.
+Use its `PANEL_CHECKLIST.md` for remaining work and mak4-implementation(7) for
+architecture. Its `man/NAME.7.md` files are the sources of the generated
+`man/NAME.7` pages, as configured in `.quire.lua`. Read and change those pages
+only through quire (`quire list`, `quire read PAGE`, `quire write PAGE FILE`);
+never open or edit a generated `man/*.7` file. Update the page that covers the
+behavior you change, in the same piece of work. Analysis programs are in
+`tools/`; their output goes to `build/probe/`.
 
 The priority is native menu-bar retirement. Replace native production/lifecycle;
 transparency, hidden views, native placeholders and covering the native bar do
