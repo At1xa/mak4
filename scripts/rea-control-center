@@ -23,7 +23,7 @@ R.main(function()
 	local uuid, digest = R.image_uuid(target), R.sha256(data)
 	R.json(output .. '/target.json', {source = source, path = target, uuid = uuid, sha256 = digest})
 	local dispatchPath = output .. '/dispatch.json'
-	R.run({R.root .. '/tools/rea', 'inspect-native-dispatch-metadata', target, '--maxRecords', '20000', '--json'}, {out = dispatchPath})
+	R.run({R.root .. '/scripts/rea', 'inspect-native-dispatch-metadata', target, '--maxRecords', '20000', '--json'}, {out = dispatchPath})
 	local dispatch = R.decode(R.read(dispatchPath)).normalized_result
 	assert(dispatch.target_sha256 == digest, 'Dispatch metadata does not match the selected target')
 	local seeds = {}
@@ -72,5 +72,5 @@ R.main(function()
 	plan[#plan + 1] = close
 	local path = output .. '/plan.json'; R.json(path, plan)
 	print(output); io.flush()
-	R.exec({R.root .. '/tools/rea-session', path, output})
+	R.exec({R.root .. '/scripts/rea-session', path, output})
 end)

@@ -166,10 +166,10 @@ main(int argc, char **argv)
 	put_file(path, "ds_store\n");
 	free(path);
 
-	path = pathf("%s/man/mak4-dock.7", root_tmp);
+	path = pathf("%s/man/man7/mak4-dock.7", root_tmp);
 	put_file(path, ".TH MAK4-DOCK 7\n");
 	free(path);
-	path = pathf("%s/man/mak4.1", root_tmp);
+	path = pathf("%s/man/man1/mak4.1", root_tmp);
 	put_file(path, ".TH MAK4 1\n");
 	free(path);
 

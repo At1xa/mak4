@@ -48,7 +48,7 @@ publishes its thickness through the native display-height metric.
 WindowServer remains the compositor. Full retirement requires replacing native
 bar production and recreation while retaining required system interfaces and
 restoration. See the retirement checklist and
-[mak4-menu-ownership(7)](man/mak4-menu-ownership.7).
+[mak4-menu-ownership(7)](man/man7/mak4-menu-ownership.7).
 
 ## INSTALLATION
 
@@ -116,8 +116,8 @@ separate workstream.
 | `src/iconcache.hpp`, `src/preview.hpp` | Icon cache/restore and folder-preview support |
 | `config/`, `themes/`, `profiles/`, `assets/` | Configuration and artwork inputs/outputs |
 | `tests/` | Component, native-contract and foreground fixtures |
-| `tools/` | Analysis and probe programs; their output goes to `build/probe/` |
-| `man/` | Manuals: `mak4.1`, and section 7 pages generated from Markdown by quire |
+| `scripts/` | Analysis and probe programs; their output goes to `build/probe/` |
+| `man/` | Manuals, generated from Markdown by quire |
 | `build/` | Ignored build outputs |
 | `../mak4-research/` | Markdown sources of the manuals, `PANEL_CHECKLIST.md`, evidence and analysis state; `MAK4_RESEARCH` names another location |
 
@@ -139,15 +139,15 @@ panel before state-changing tests and restore foreground/test state. General tes
 do not certify complete native producer shutdown; the checklist separates
 implemented functionality from retirement and regression checks. See
 [AGENTS.md](AGENTS.md) for the working rules and
-[mak4-runtime-failures(7)](man/mak4-runtime-failures.7) for recovery contracts.
+[mak4-runtime-failures(7)](man/man7/mak4-runtime-failures.7) for recovery contracts.
 
 ## SEE ALSO
 
 [Project instructions](AGENTS.md),
-[mak4-research-index(7)](man/mak4-research-index.7),
-[mak4-implementation(7)](man/mak4-implementation.7),
-[mak4-menu-ownership(7)](man/mak4-menu-ownership.7),
-[mak4-research(7)](man/mak4-research.7), [mak4-dock(7)](man/mak4-dock.7).
+[mak4-research-index(7)](man/man7/mak4-research-index.7),
+[mak4-implementation(7)](man/man7/mak4-implementation.7),
+[mak4-menu-ownership(7)](man/man7/mak4-menu-ownership.7),
+[mak4-research(7)](man/man7/mak4-research.7), [mak4-dock(7)](man/man7/mak4-dock.7).
 
 `make install` installs the manuals; read one with `man mak4-research-index`,
-or from the checkout with `man ./man/mak4-research-index.7`.
+or from the checkout with `man -M man mak4-research-index`.

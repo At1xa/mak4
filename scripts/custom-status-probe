@@ -5,7 +5,7 @@
 set -euo pipefail
 ROOT="$(cd -- "$(dirname -- "$0")/.." && pwd)"
 DIR=$ROOT/build/probe/custom-status-probe
-SOURCE=$ROOT/tools/custom-status-probe.swift
+SOURCE=$ROOT/scripts/custom-status-probe.swift
 (( $# <= 1 )) || { echo 'usage: custom-status-probe [OUTPUT.json]' >&2; exit 2; }
 output=${1:-$ROOT/build/probe/custom-status-probe.json}
 [[ $output == /* ]] || output=$PWD/$output

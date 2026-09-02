@@ -1,5 +1,5 @@
 // Bounded, own-process Space-transition diagnostic; no injection or preferences.
-// Build: clang++ -std=c++17 -Wall -Wextra -Werror -fobjc-arc tools/space-strips.mm -framework AppKit -o build/space-strips
+// Build: clang++ -std=c++17 -Wall -Wextra -Werror -fobjc-arc scripts/space-strips.mm -framework AppKit -o build/space-strips
 // Run on an ordinary desktop: build/space-strips 60
 // Watch orange/green versus blue while entering/leaving an existing fullscreen Space.
 #import <AppKit/AppKit.h>

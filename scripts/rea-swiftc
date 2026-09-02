@@ -6,7 +6,7 @@ R.main(function()
 	local first, second = base .. 'module.modulemap', base .. 'bridging.modulemap'
 	local argv = {'/usr/bin/xcrun', '--sdk', 'macosx', 'swiftc'}
 	if R.exists(first) and R.exists(second) and R.read(first):find('module SwiftBridging', 1, true) and R.read(second):find('module SwiftBridging', 1, true) then
-		local directory = R.localdir .. '/tools/rea-swiftc'
+		local directory = R.localdir .. '/scripts/rea-swiftc'
 		R.mkdir(directory)
 		local empty, overlay = directory .. '/empty.modulemap', directory .. '/overlay.json'
 		R.write(empty, '// Duplicate auto-discovered SwiftBridging declaration omitted.\n')

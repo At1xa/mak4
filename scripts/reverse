@@ -1,6 +1,6 @@
 #!/usr/bin/env luajit
 local R = dofile((arg[0]:match('^(.*)/') or '.') .. '/research.lua')
-local localdir, scripts = R.localdir, R.root .. '/tools/ghidra'
+local localdir, scripts = R.localdir, R.root .. '/scripts/ghidra'
 local images = {
 	SkyLight = '/System/Library/PrivateFrameworks/SkyLight.framework/Versions/A/SkyLight',
 	AppKit = '/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit',
@@ -39,7 +39,7 @@ end
 local function setup()
 	R.run({'brew', 'tap-new', 'mak4/research'}, {out = '/dev/null', err = '/dev/null', check = false})
 	local tap = R.trim(R.capture({'brew', '--repository', 'mak4/research'}))
-	local sources = R.capture({'/usr/bin/find', R.root .. '/tools/homebrew', '-name', '*.rb', '-type', 'f', '-maxdepth', '1'})
+	local sources = R.capture({'/usr/bin/find', R.root .. '/scripts/homebrew', '-name', '*.rb', '-type', 'f', '-maxdepth', '1'})
 	for source in sources:gmatch('[^\n]+') do R.write(tap .. '/Formula/' .. source:match('[^/]+$'), R.read(source)) end
 	R.run({'brew', 'install', 'mak4/research/mak4-java', 'mak4/research/mak4-ghidra'})
 end
@@ -109,7 +109,7 @@ local function labelRunning(target, needles, pid)
 	local expected = R.image_uuid(localdir .. '/binaries/' .. target)
 	assert(matching(target), 'Import this binary before applying live runtime labels')
 	local sources = {}
-	for _, name in ipairs({'tools/runtime-labels.mm', 'tools/runtime-labeler.mm',
+	for _, name in ipairs({'scripts/runtime-labels.mm', 'scripts/runtime-labeler.mm',
 		'src/inject/main.cpp', 'src/inject/bootstrap.S', 'src/inject/api.hpp', 'src/inject/entitlements.plist'}) do sources[#sources + 1] = R.root .. '/' .. name end
 	local content = {}; for _, path in ipairs(sources) do content[#content + 1] = R.read(path) end
 	local version, directory = R.sha256(table.concat(content)):sub(1, 16), localdir .. '/tools'

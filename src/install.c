@@ -377,35 +377,37 @@ prune_build(const char *dir, const struct vec *manifest)
 	closedir(d);
 }
 
-/* Install each man/NAME.N as share/man/manN/NAME.N. */
+/* Install man/manN/NAME.N as share/man/manN/NAME.N. */
 static void
 install_manuals(const char *root, const char *base)
 {
 	struct dirent *entry;
 	char *dir, *source, *target;
-	const char *section;
 	DIR *d;
+	int n;
 
-	dir = pathf("%s/man", root);
-	if (!(d = opendir(dir)))
-		die("%s:", dir);
-	while ((entry = readdir(d))) {
-		section = strrchr(entry->d_name, '.');
-		if (entry->d_name[0] == '.' || !section ||
-		    section[1] < '1' || section[1] > '9' || section[2])
+	for (n = 1; n <= 9; n++) {
+		dir = pathf("%s/man/man%d", root, n);
+		if (!(d = opendir(dir))) {
+			free(dir);
 			continue;
-		target = pathf("%s/share/man/man%s", base, section + 1);
+		}
+		target = pathf("%s/share/man/man%d", base, n);
 		mkdir_p(target);
 		free(target);
-		source = pathf("%s/%s", dir, entry->d_name);
-		target = pathf("%s/share/man/man%s/%s", base, section + 1,
-		               entry->d_name);
-		copy_file(source, target);
-		free(source);
-		free(target);
+		while ((entry = readdir(d))) {
+			if (entry->d_name[0] == '.')
+				continue;
+			source = pathf("%s/%s", dir, entry->d_name);
+			target = pathf("%s/share/man/man%d/%s", base, n,
+			               entry->d_name);
+			copy_file(source, target);
+			free(source);
+			free(target);
+		}
+		closedir(d);
+		free(dir);
 	}
-	closedir(d);
-	free(dir);
 }
 
 static void

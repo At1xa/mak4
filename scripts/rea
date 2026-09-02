@@ -10,13 +10,13 @@ local function environment()
 	R.defaultenv('GHIDRA_HEADLESS_MAXMEM', '4G')
 	R.defaultenv('REA_GHIDRA_STARTUP_TIMEOUT_MS', '900000')
 	R.setenv('HUSKY', '0')
-	R.defaultenv('REA_DARWIN_SWIFTC_PATH', R.root .. '/tools/rea-swiftc')
+	R.defaultenv('REA_DARWIN_SWIFTC_PATH', R.root .. '/scripts/rea-swiftc')
 	if not os.getenv('SDKROOT') then R.setenv('SDKROOT', R.capture({'xcrun', '--sdk', 'macosx', '--show-sdk-path'}):match('^%s*(.-)%s*$')) end
 end
 R.main(function()
 	if #arg == 1 and arg[1] == 'setup' then
 		local tap = R.capture({'brew', '--repository', 'mak4/research'}):match('^%s*(.-)%s*$')
-		R.write(tap .. '/Formula/mak4-research-node.rb', R.read(R.root .. '/tools/homebrew/mak4-research-node.rb'))
+		R.write(tap .. '/Formula/mak4-research-node.rb', R.read(R.root .. '/scripts/homebrew/mak4-research-node.rb'))
 		R.run({'brew', 'install', 'mak4/research/mak4-research-node'})
 		if not R.exists(source) then
 			R.mkdir(R.localdir)
