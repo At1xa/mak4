@@ -92,6 +92,29 @@ call then answers. The panel host loads a plug-in on the first right click of
 its closed app, keeps it and adds copies of its items, whose actions target the
 plug-in.
 
+## Frame production
+
+Dock arm64e 485B9145-9FF0-3738-B6FD-DC9D9EB50E6C draws itself from one
+thread, AnimationThreadProc (DockAnimation.c, 0x100018364,
+`com.apple.dock.animation`). It waits on condition variable 0x1003d3668 until
+StartAnimation (0x100030608) sets flag 0x1003e2c78 and signals it; 99 call
+sites wake it through that function, which holds the binary's only
+pthread_cond_signal call. Each frame runs the Dock's update (0x100030660:
+pointer position, magnification, tiles, window order) in one SkyLight and one
+Core Animation transaction, and republishes geometry (0x10003572c) when it
+changes. Idle, the thread sleeps: the Dock takes no wakeups and learns of the
+cursor at its edge from a WindowServer tracking region (CGSAddTrackingRegion),
+not by polling.
+
+src/dock/frame-gate.c wraps the Dock's pthread_cond_signal import slot and holds
+back only that wake; restoring delivers one held wake. `dock-background
+frames-retire|frames-restore|frames-status` drive it. With frames retired, an
+own-process fixture's tile, six badge changes and an attention request produced
+11 held wakes and no Dock window transactions (161 sampled commit frames
+before). Minimizing a window then took 8.0 s instead of 0.24 s: the minimize
+animation runs on this thread and the window completes on a timeout. Panel
+startup does not retire frames until minimize has a replacement path.
+
 ## Geometry and ownership
 
 DOCKProcessTile::render updates one tile. The geometry publisher at 0x10003572c
