@@ -155,7 +155,7 @@ build/menubar.dylib: src/menubar/runtime.cpp build/raster-cache.o $(SERVER_BLUR)
 	$(CXX) $(DYLIB) $< build/raster-cache.o $(SERVER_BLUR) $(CACHE_LIBS) -framework IOSurface -Wl,-exported_symbol,_menubar_run -framework Metal -framework Foundation -o $@
 
 # Oxygen status icons, loaded into ControlCenter and TextInputMenuAgent.
-ICON_OWNER := build/icon-owner.o build/status-contract.o
+ICON_OWNER := build/icon-owner.o build/status-contract.o build/module-icons.o
 STATUS_MODELS := build/status-lifecycle.o build/status-contract.o build/status-order.o build/status-accessibility.o build/popup-content.o
 
 build/popup-content.o: src/menubar/popup-content.m src/menubar/popup-content.h src/menubar/popup-place.h
@@ -189,30 +189,42 @@ test-icon-owner: build/icon-owner-test
 	MAK4_PANEL_CHANNEL=icon-owner ./build/icon-owner-test
 test: test-icon-owner
 
-build/menubar-icons.dylib build/menubar-icon-host-test build/menubar-wifi-native-test: $(ICON_OWNER) src/menubar/icon-owner.h build/clock-line.o src/panel/clock-line.h
+build/module-icons.o: src/menubar/module-icons.c src/menubar/module-icons.h
+	@mkdir -p build
+	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -c $< -o $@
+
+build/module-icons-test: tests/module-icons.c build/module-icons.o
+	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra $< build/module-icons.o -o $@
+
+.PHONY: test-module-icons
+test-module-icons: build/module-icons-test assets/oxygen-tray/colors
+	./build/module-icons-test assets/oxygen-tray
+test: test-module-icons
+
+build/menubar-icons.dylib build/menubar-icon-host-test build/menubar-wifi-native-test: $(ICON_OWNER) src/menubar/icon-owner.h src/menubar/module-icons.h build/clock-line.o src/panel/clock-line.h
 build/menubar-icons.dylib: src/menubar/icons.cpp src/menubar/wifi-events.hpp src/panel/clock-renderer.hpp src/menubar/clock.hpp src/dock/port.hpp src/iconcache.hpp src/menubar/battery-icon.h src/panel/tray-battery.h src/panel/tray-playing.h src/panel/tray-sound.h build/battery-icon.o build/tray-battery.o build/tray-sound.o build/tray-playing.o
 	@mkdir -p build
 	$(CXX) $(DYLIB) $< build/clock-line.o build/battery-icon.o build/tray-battery.o build/tray-sound.o build/tray-playing.o $(ICON_OWNER) $(CACHE_LIBS) -framework AppKit -framework CoreAudio -framework CoreText -framework IOKit -framework Carbon -o $@
 
 # Front end, root commands after one password, and peak RSS for the run summary.
-build/mak4: src/mak4.c src/icons.c src/icons.h src/theme.c src/theme.h src/command.h src/util.c src/util.h src/arg.h
+build/mak4: src/mak4.c src/icons.c src/icons.h src/menubar/module-icons.c src/menubar/module-icons.h src/theme.c src/theme.h src/command.h src/util.c src/util.h src/arg.h
 	@mkdir -p build
-	$(CC) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement src/mak4.c src/icons.c src/theme.c src/util.c -o $@
-build/mak4-cli-test: tests/mak4-cli.c src/mak4.c src/icons.c src/icons.h src/theme.c src/theme.h src/command.h src/util.c src/util.h
+	$(CC) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement src/mak4.c src/icons.c src/theme.c src/util.c src/menubar/module-icons.c -o $@
+build/mak4-cli-test: tests/mak4-cli.c src/mak4.c src/icons.c src/icons.h src/menubar/module-icons.c src/menubar/module-icons.h src/theme.c src/theme.h src/command.h src/util.c src/util.h
 	@mkdir -p build
-	$(CC) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement tests/mak4-cli.c src/icons.c src/theme.c src/util.c -o $@
-build/mak4-lifecycle-test: tests/mak4-lifecycle.c src/mak4.c src/icons.c src/icons.h src/theme.c src/theme.h src/command.h src/util.c src/util.h
+	$(CC) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement tests/mak4-cli.c src/icons.c src/theme.c src/util.c src/menubar/module-icons.c -o $@
+build/mak4-lifecycle-test: tests/mak4-lifecycle.c src/mak4.c src/icons.c src/icons.h src/menubar/module-icons.c src/menubar/module-icons.h src/theme.c src/theme.h src/command.h src/util.c src/util.h
 	@mkdir -p build
-	$(CC) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement tests/mak4-lifecycle.c src/icons.c src/theme.c src/util.c -o $@
-build/mak4-elevation-test: tests/mak4-elevation.c src/mak4.c src/icons.c src/icons.h src/theme.c src/theme.h src/command.h src/util.c src/util.h
+	$(CC) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement tests/mak4-lifecycle.c src/icons.c src/theme.c src/util.c src/menubar/module-icons.c -o $@
+build/mak4-elevation-test: tests/mak4-elevation.c src/mak4.c src/icons.c src/icons.h src/menubar/module-icons.c src/menubar/module-icons.h src/theme.c src/theme.h src/command.h src/util.c src/util.h
 	@mkdir -p build
-	$(CC) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement tests/mak4-elevation.c src/icons.c src/theme.c src/util.c -o $@
-build/theme-test: tests/theme.c src/mak4.c src/icons.c src/icons.h src/theme.c src/theme.h src/command.h src/util.c src/util.h
+	$(CC) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement tests/mak4-elevation.c src/icons.c src/theme.c src/util.c src/menubar/module-icons.c -o $@
+build/theme-test: tests/theme.c src/mak4.c src/icons.c src/icons.h src/menubar/module-icons.c src/menubar/module-icons.h src/theme.c src/theme.h src/command.h src/util.c src/util.h
 	@mkdir -p build
-	$(CC) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement tests/theme.c src/icons.c src/theme.c src/util.c -o $@
-build/mak4-icons-test: tests/mak4-icons.c src/mak4.c src/icons.c src/icons.h src/theme.c src/theme.h src/command.h src/util.c src/util.h
+	$(CC) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement tests/theme.c src/icons.c src/theme.c src/util.c src/menubar/module-icons.c -o $@
+build/mak4-icons-test: tests/mak4-icons.c src/mak4.c src/icons.c src/icons.h src/menubar/module-icons.c src/menubar/module-icons.h src/theme.c src/theme.h src/command.h src/util.c src/util.h
 	@mkdir -p build
-	$(CC) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement tests/mak4-icons.c src/icons.c src/theme.c src/util.c -o $@
+	$(CC) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement tests/mak4-icons.c src/icons.c src/theme.c src/util.c src/menubar/module-icons.c -o $@
 .PHONY: test-cli test-icons test-install
 test-cli: build/mak4-cli-test build/mak4-lifecycle-test build/theme-test build/mak4-report
 	./build/mak4-cli-test

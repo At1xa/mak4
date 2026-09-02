@@ -9,6 +9,13 @@ are used. The owned view draws theme artwork from native service state observers
 Native status registration and WindowServer menu production are separate ownership
 work; replacing a renderer does not establish retirement of those services.
 
+Control Center modules without state of their own to show (accessibility,
+AirDrop, display, hearing, keyboard brightness, music recognition, screen
+mirroring, Stage Manager, user switcher) take one fixed icon, that of the
+nearest Plasma applet, from src/menubar/module-icons.c. Names without Oxygen
+symbolic artwork use KIconLoader's fallbacks: a shorter name, or the plain icon
+at its 22 px design (assets/build-tray.sh).
+
 src/menubar/status.mm hosts owned views directly. Native parent constraints are
 inactive while hosted and restored with the original parent and frame on off.
 The legacy hosting path for unported custom status views retains their native tree;
