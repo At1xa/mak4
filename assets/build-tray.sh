@@ -28,7 +28,7 @@ NAMES=(audio-volume-high audio-volume-medium audio-volume-low audio-volume-muted
   input-keyboard
   arrow-down arrow-up # ExpanderArrow.qml, TopEdge: "Show hidden icons" and its flip
   input-keyboard-virtual-on kdeconnect-tray brightness-high audio-headphones # src/menubar/module-icons.c
-  audio-input-microphone preferences-desktop-display user-desktop user-identity)
+  audio-input-microphone juk preferences-desktop-display user-desktop user-identity)
 for level in 000 010 020 030 040 050 060 070 080 090 100; do NAMES+=(battery-$level battery-$level-charging); done
 
 # The panel's text colour, as KSvg substitutes it for the icons' current-color-scheme.

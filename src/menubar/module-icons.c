@@ -6,6 +6,8 @@
 #include "module-icons.h"
 
 const ModuleIcon module_icons[NMODULEICONS] = {
+	/* Plasma's microphone indicator; shown while a device records */
+	{ "audiovideo", "AudioVideoModule", "audio-input-microphone" },
 	/* Virtual Keyboard */
 	{ "accessibility", "AccessibilityShortcuts",
 	    "input-keyboard-virtual-on" },
@@ -15,7 +17,8 @@ const ModuleIcon module_icons[NMODULEICONS] = {
 	{ "display", "Display", "brightness-high" },
 	{ "hearing", "Hearing", "audio-headphones" },
 	{ "keyboardbrightness", "KeyboardBrightness", "input-keyboard" },
-	{ "musicrecognition", "MusicRecognition", "audio-input-microphone" },
+	/* JuK */
+	{ "musicrecognition", "MusicRecognition", "juk" },
 	/* KScreen */
 	{ "screenmirroring", "ScreenMirroring", "preferences-desktop-display" },
 	{ "stagemanager", "StageManager", "user-desktop" },
