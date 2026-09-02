@@ -25,6 +25,7 @@
 #include "status-accessibility.h"
 #include "status-transport.h"
 #include "popup-anchor.hpp"
+#include "popup-content.h"
 #include "native-events.hpp"
 #include "../panel/icon-highlight.hpp"
 #ifndef MAK4_STATUS_CLASS
@@ -788,18 +789,8 @@ NSPoint boundModule(NSWindow *window,NSPoint point,bool fresh){
     // Placed as every panel popup (popup_place). The window is transparent around its
     // content: the content views that do not fill it, unless still outside it mid-layout.
     if(panelMode){
-        // Measure the content as it will be shown; a later re-placement would move the window.
-        [window.contentView layoutSubtreeIfNeeded];
-        NSRect bounds=window.contentView.bounds,content=NSZeroRect;bool laidOut=true;
-        for(NSView *view in window.contentView.subviews){
-            if(NSEqualRects(view.frame,bounds) || NSIsEmptyRect(view.frame))continue;
-            if(!NSContainsRect(bounds,view.frame)){laidOut=false;continue;}
-            content=NSIsEmptyRect(content)?view.frame:NSUnionRect(content,view.frame);
-        }
-        if(NSIsEmptyRect(content)){content=bounds;laidOut=false;}
-        bool flipped=window.contentView.isFlipped;
-        struct PopupMargin margin={flipped?NSMinY(content):NSHeight(bounds)-NSMaxY(content),NSMinX(content),
-            flipped?NSHeight(bounds)-NSMaxY(content):NSMinY(content),NSWidth(bounds)-NSMaxX(content)};
+        int laidOut;
+        struct PopupMargin margin=mak4_popup_content(window,&laidOut);
         bool topPanel=NSMidY(entry->panelSlot)>=NSMidY(screen);
         CGFloat edge=!std::isnan(entry->popupEdge)?entry->popupEdge:topPanel?NSMinY(entry->panelSlot):NSMaxY(entry->panelSlot);
         NSPoint requested=point;
@@ -1110,11 +1101,12 @@ void host(NSWindow *window){
         return;
     }
     bool own=panelMode && flag(owned,"mak4OwnTrayView").value_or(false);
+    bool windowed=panelMode && owned && mak4_status_requires_window(owned);
     // The panel draws owned views that declare it and third-party custom views.
     bool candidate=own?flag(owned,"mak4WindowlessTrayView").value_or(false):panelMode && hostCustom && !button && owned;
-    bool rasterize=candidate && mak4_status_views_hooked() && !restrictedOwner();
+    bool rasterize=candidate && !windowed && mak4_status_views_hooked() && !restrictedOwner();
     if(rasterize && own && mak4_status_lifecycle_retire(item))return;
-    NSView *root=own || rasterize?owned:window.contentView;
+    NSView *root=own || rasterize || windowed?owned:window.contentView;
     entry->original=window;entry->root=root;entry->button=button;entry->item=item;
     entry->buttonClass=button?object_getClass(button):Nil;entry->proxy=proxy;
     entry->savedFrame=root.frame;entry->savedButtonFrame=button.frame;entry->savedMask=root.autoresizingMask;entry->savedPosts=root.postsFrameChangedNotifications;
@@ -1151,12 +1143,12 @@ void host(NSWindow *window){
     panel.collectionBehavior=NSWindowCollectionBehaviorCanJoinAllSpaces|NSWindowCollectionBehaviorFullScreenAuxiliary|NSWindowCollectionBehaviorStationary|NSWindowCollectionBehaviorIgnoresCycle;
     MAK4_STATUS_CLASS *container=[[MAK4_STATUS_CLASS alloc] initWithFrame:frame];
     if(panelMode)container.slotButton=button;
-    if(panelMode && !button)((MAK4_STATUS_PANEL *)panel).itemContent=getter(window,"itemContentView") ?: root;
+    if(panelMode && !button)((MAK4_STATUS_PANEL *)panel).itemContent=windowed?root:getter(window,"itemContentView") ?: root;
     panel.contentView=container;
     entry->host=panel;entry->container=container;
     // A container keeps the host at the bar height; as a direct content view AppKit forces 24 pt.
     entry->placeholder=[[NSView alloc] initWithFrame:root.frame];
-    if(own){
+    if(own || windowed){
         entry->nativeParent=root.superview;
         NSMutableArray *constraints=[NSMutableArray new];
         for(NSView *ancestor=root;ancestor;ancestor=ancestor.superview)

@@ -56,8 +56,8 @@ static id initialize(id __attribute__((ns_consumed)) self, SEL selector,
                      id bar, double length, NSInteger priority,
                      NSInteger order) __attribute__((ns_returns_retained));
 
-static int
-requireswindow(NSView *view)
+int
+mak4_status_requires_window(NSView *view)
 {
 	Class class;
 
@@ -65,7 +65,7 @@ requireswindow(NSView *view)
 		if (strstr(class_getName(class), "NSHostingView"))
 			return 1;
 	for (NSView *child in view.subviews)
-		if (requireswindow(child))
+		if (mak4_status_requires_window(child))
 			return 1;
 	return 0;
 }
@@ -306,7 +306,8 @@ setview(id self, SEL selector, id value)
 {
 	((void (*)(id, SEL, id))hooks[VIEW].original)(self, selector, value);
 	if (state(self)) {
-		if (value && (!customviews || requireswindow(value))) {
+		if (value && (!customviews ||
+		    mak4_status_requires_window(value))) {
 			restoreitems(@[ self ]);
 			notify();
 			return;
@@ -508,7 +509,7 @@ mak4_status_lifecycle_retire(NSStatusItem *item)
 		content = item.button;
 	}
 	registration = object_getIvar(item, cgsfield);
-	if (!window || !content || requireswindow(content))
+	if (!window || !content || mak4_status_requires_window(content))
 		return 0;
 	constraints = [NSMutableArray new];
 	for (NSLayoutConstraint *constraint in content.constraints)

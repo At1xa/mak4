@@ -93,6 +93,19 @@ raw spans. Image SHA256 is
 
 ## Panel placement and switching
 
+Tray lifetime is independent of the foreground application's menu and task
+width allocation. Menu overflow does not remove tray children. The composition
+cache skips tray layout when the published items, cell area and theme color
+are unchanged; activation alone does not refresh status owners or redraw cells.
+Task selection updates the changed selection states and Global Menu follows
+the foreground owner. Coverage checks still follow activation for panel reveal
+and appearance.
+
+Module popups use the largest visible contained content child for their body
+margins. Smaller keyboard helper views do not shift the horizontal anchor.
+The shared popup placement calculation centres that body on the clicked cell
+and preserves the shared vertical popup edge.
+
 Each owner's source window draws itself at its panel slot and takes its own
 clicks, as a status window does over Apple's bar; the panel holds only the slot
 geometry it pushes to the owner. The window's convertRectToScreen: answers that
@@ -159,6 +172,12 @@ also supplies raster input offsets. Generic custom views keep their natural
 height inside the cell. Flipped layer-backed views are normalized before pixel
 publication. `make test-status-render` checks asymmetric artwork from flipped
 and unflipped drawRect and layer-backed views at 1x and 2x.
+
+Window-dependent custom content, including NSHostingView trees, uses the
+hosted source path so clicks pass through native window dispatch. Its natural
+content height remains centred in the shared cell, and native view ownership
+restores on removal. `make test-status-window-input` checks the window-dependent
+path, centred click coordinates and restoration without an item-specific action.
 
 `make test-status-tracking` checks tracked release coordinates, full owned-cell
 hitboxes and exact constraint restoration without needing the native menu bar.

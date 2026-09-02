@@ -156,7 +156,10 @@ build/menubar.dylib: src/menubar/runtime.cpp build/raster-cache.o $(SERVER_BLUR)
 
 # Oxygen status icons, loaded into ControlCenter and TextInputMenuAgent.
 ICON_OWNER := build/icon-owner.o build/status-contract.o
-STATUS_MODELS := build/status-lifecycle.o build/status-contract.o build/status-order.o build/status-accessibility.o
+STATUS_MODELS := build/status-lifecycle.o build/status-contract.o build/status-order.o build/status-accessibility.o build/popup-content.o
+
+build/popup-content.o: src/menubar/popup-content.m src/menubar/popup-content.h src/menubar/popup-place.h
+	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc -c $< -o $@
 
 build/status-order.o: src/menubar/status-order.c src/menubar/status-order.h
 	@mkdir -p build
@@ -1039,6 +1042,22 @@ build/status-render-test: tests/status-render.m build/status-view.o build/status
 test-status-render: build/status-render-test
 	MAK4_PANEL_CHANNEL=render ./build/status-render-test
 test: test-status-render
+
+build/status-window-input-test: tests/status-window-input.m
+	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc $< -framework AppKit -o $@
+
+.PHONY: test-status-window-input
+test-status-window-input: build/status-window-input-test build/menubar-status-test.dylib
+	MAK4_PANEL_CHANNEL=window-input ./build/status-window-input-test "$(CURDIR)/build/menubar-status-test.dylib"
+test: test-status-window-input
+
+build/popup-content-test: tests/popup-content.m build/popup-content.o build/popup-place.o
+	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc $< build/popup-content.o build/popup-place.o -framework AppKit -o $@
+
+.PHONY: test-popup-content
+test-popup-content: build/popup-content-test
+	./build/popup-content-test
+test: test-popup-content
 
 build/status-pixels-test: tests/status-pixels.c src/menubar/status-pixels.h build/status-pixels.o
 	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra $< build/status-pixels.o -framework IOSurface -framework CoreGraphics -framework CoreFoundation -lbsm -o $@
