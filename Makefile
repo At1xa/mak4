@@ -56,13 +56,39 @@ build/import-page.o: src/dock/import-page.c src/dock/import-page.h
 	@mkdir -p build
 	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -c $< -o $@
 
-build/frame-gate.o: src/dock/frame-gate.c src/dock/frame-gate.h src/dock/import-page.h
+build/dock-lifecycle.o: src/dock/lifecycle.c src/dock/lifecycle.h src/dock/import-page.h
 	@mkdir -p build
 	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -c $< -o $@
 
-build/dock-background.dylib: src/dock/background.cpp src/dock/menubar-fade.hpp src/dock/import-page.hpp src/dock/frame-gate.h src/dock/frame.hpp src/dock/port.hpp src/iconcache.hpp build/import-page.o build/frame-gate.o
+build/frame-gate.o: src/dock/frame-gate.c src/dock/frame-gate.h src/dock/import-page.h src/dock/lifecycle.h
 	@mkdir -p build
-	$(CXX) $(DYLIB) $< build/import-page.o build/frame-gate.o $(CACHE_LIBS) -o $@
+	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -c $< -o $@
+
+build/dock-background.dylib: src/dock/background.cpp src/dock/menubar-fade.hpp src/dock/import-page.hpp src/dock/frame-gate.h src/dock/frame.hpp src/dock/port.hpp src/iconcache.hpp build/import-page.o build/frame-gate.o build/dock-lifecycle.o
+	@mkdir -p build
+	$(CXX) $(DYLIB) $< build/import-page.o build/frame-gate.o build/dock-lifecycle.o $(CACHE_LIBS) -o $@
+
+build/dock-retirement-probe.dylib: scripts/dock-retirement-probe.c
+	@mkdir -p build
+	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -dynamiclib $< -framework CoreFoundation -framework CoreGraphics -lobjc -o $@
+	codesign --force --sign - $@
+
+build/dock-lifecycle-probe.dylib: scripts/dock-lifecycle-probe.c
+	@mkdir -p build/probe/dock-retirement
+	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -dynamiclib -DMAK4_DOCK_PROBE_OUTPUT='"$(CURDIR)/build/probe/dock-retirement/census.txt"' $< -framework CoreFoundation -framework CoreGraphics -lobjc -o $@
+	codesign --force --sign - $@
+
+build/dock-retirement-client: tests/dock-retirement-client.m
+	@mkdir -p build
+	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc $< -framework AppKit -o $@
+
+build/dock-autohide-probe: scripts/dock-autohide-probe.c
+	@mkdir -p build
+	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra $< -o $@
+
+.PHONY: test-dock-retirement-live
+test-dock-retirement-live: build/dock-retirement-probe.dylib build/dock-retirement-client build/dock-reservation-probe build/dock-autohide-probe
+	bash tests/dock-retirement.sh
 
 build/dock-services.dylib: src/dock/services.cpp src/dock/port.hpp src/iconcache.hpp
 	@mkdir -p build

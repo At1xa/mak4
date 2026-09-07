@@ -1,0 +1,98 @@
+#!/bin/bash
+set -euo pipefail
+
+root=$(pwd)
+prefix=${MAK4_PREFIX:-$(cd -- "$(dirname -- "$(command -v mak4)")/.." && pwd)}
+installed="$prefix/libexec/mak4"
+state="${TMPDIR:-/tmp}/mak4"
+out=$(mktemp -d "$root/build/probe/dock-retirement/live.XXXXXX")
+stem="dock-retirement-$(basename "$out")"
+port="org.mak4.$stem"
+fixture_pid=''
+restore=0
+autohide=''
+
+dock() {
+	luajit "$installed/src/runtime" "$installed" "$state" run \
+	    dock-background 0 "$1" "$installed/assets/oxygen-panel"
+}
+inspect() { "$installed/build/dock-call" "$port" "$1"; }
+cleanup() {
+	local status=$?
+	trap - EXIT
+	if [[ -n $autohide ]]; then
+		"$root/build/dock-autohide-probe" "$autohide" || status=1
+	fi
+	if (( restore )); then dock frames-retire || status=1; fi
+	if [[ -n $fixture_pid ]] && kill -0 "$fixture_pid" 2>/dev/null; then
+		kill -TERM "$fixture_pid" || status=1
+	fi
+	printf 'Dock retirement evidence: %s\n' "$out"
+	exit "$status"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+pgrep -fl 'panel-items panel' || { echo 'The installed panel must be on.' >&2; exit 1; }
+dock frames-status >"$out/before"
+[[ $(cat "$out/before") == *'PASS: Dock production retired'* ]]
+restore=1
+dock frames-restore
+cp "$root/build/dock-retirement-probe.dylib" "$out/$stem.dylib"
+"$installed/build/mak4-inject" "$(pgrep -x Dock)" "$out/$stem.dylib"
+for (( i=0; i<50; i++ )); do
+	if inspect status >"$out/ready"; then break; fi
+	sleep .1
+done
+inspect remember >"$out/window-before"
+[[ $(cat "$out/window-before") != *'window=0x0'* ]]
+dock frames-retire
+autohide=$("$root/build/dock-autohide-probe")
+"$root/build/dock-autohide-probe" 0 >"$out/autohide"
+inspect status >"$out/retired"
+[[ $(cat "$out/retired") == *'window=0x0 copy=0x0'* ]]
+[[ $(cat "$out/retired") == *'previous_alive=0'* ]]
+[[ $(cat "$out/retired") == *'cached_zero=1'* ]]
+inspect copy >"$out/copy"
+[[ $(cat "$out/copy") == *'found=0'* ]]
+"$root/build/dock-reservation-probe" >"$out/geometry.json"
+MAK4_TEST_GEOMETRY="$out/geometry.json" luajit -e '
+local r=dofile("scripts/research.lua")
+local t=r.decode(r.read(os.getenv("MAK4_TEST_GEOMETRY"))).rectangle
+assert(t.x==0 and t.y==0 and t.width==0 and t.height==0)
+'
+
+bundle="$out/Fixture.app/Contents"
+mkdir -p "$bundle/MacOS"
+cp "$root/build/dock-retirement-client" "$bundle/MacOS/fixture"
+cat >"$bundle/Info.plist" <<'EOF'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleExecutable</key><string>fixture</string>
+<key>CFBundleIdentifier</key><string>org.mak4.dock-retirement-fixture</string>
+<key>CFBundleName</key><string>Dock retirement fixture</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+</dict></plist>
+EOF
+codesign --force --sign - "$out/Fixture.app"
+open -g -n "$out/Fixture.app" --args "$out/client.log"
+for (( i=0; i<60; i++ )); do
+	if [[ -s $out/client.log ]]; then break; fi
+	sleep .1
+done
+fixture_pid=$(sed -n 's/^pid=//p' "$out/client.log")
+[[ $fixture_pid =~ ^[0-9]+$ ]]
+sleep 3.5
+cat "$out/client.log"
+rg -q '^minimized=1$' "$out/client.log"
+rg -q '^restored=1$' "$out/client.log"
+inspect "tile:$fixture_pid" >"$out/tile-retired"
+[[ $(cat "$out/tile-retired") == *'found=0'* ]]
+dock frames-status >"$out/counters"
+dock frames-restore
+inspect "tile:$fixture_pid" >"$out/tile-restored"
+[[ $(cat "$out/tile-restored") == *'found=1'* ]]
+dock frames-retire
+printf 'PASS: Dock windows released, geometry cleared, app tile refused, minimize restored and running app reconciled.\n'
