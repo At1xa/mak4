@@ -125,6 +125,12 @@ restores the strip through
 .Fn dock_frames_restore .
 The Dock process continues serving Spaces, Mission Control, Launchpad and wallpaper.
 .Pp
+.Pa src/panel/dock-session.c
+reapplies retirement and the Mission Control fade when the Dock launches.
+The panel host observes the workspace running-application registry and process-exit events.
+The injector and command helpers advance on child-exit events, without polling or fixed delays.
+Startup readiness is published after both hooks are installed.
+.Pp
 The admitted image is Dock arm64e \f(CR485B9145-9FF0-3738-B6FD-DC9D9EB50E6C\fR.
 The gate checks method signatures, implementation addresses and instruction bytes before changing production.
 .Ss Animation
