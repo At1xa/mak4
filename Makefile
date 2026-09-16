@@ -636,9 +636,13 @@ clean:
 	rm -rf build
 
 # arm64e enables Apple's authenticated thread-state setters and pthread pointers.
-build/mak4-inject: src/inject/main.cpp src/inject/bootstrap.S src/inject/api.hpp src/inject/entitlements.plist
+build/inject-launch.o: src/inject/launch.c src/inject/launch.h
 	@mkdir -p build
-	$(CXX) -arch arm64e $(CXXFLAGS) src/inject/main.cpp src/inject/bootstrap.S -o $@
+	$(CC) -arch arm64e -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -c $< -o $@
+
+build/mak4-inject: src/inject/main.cpp src/inject/bootstrap.S src/inject/api.hpp src/inject/launch.h build/inject-launch.o src/inject/entitlements.plist
+	@mkdir -p build
+	$(CXX) -arch arm64e $(CXXFLAGS) src/inject/main.cpp src/inject/bootstrap.S build/inject-launch.o -o $@
 	codesign --force --sign - --entitlements src/inject/entitlements.plist $@
 
 
