@@ -95,11 +95,12 @@ mak4_menu_sources_hit(const struct mak4_menu_sources *sources,
 
 	for (i = 0; i < sources->n; i++) {
 		s = &sources->v[i];
-		if (CGRectIsEmpty(s->slot) || !CGRectContainsPoint(s->slot, point))
+		if (CGRectIsEmpty(s->slot) ||
+		    !CGRectContainsPoint(s->slot, point))
 			continue;
 		px = point.x - s->slot.origin.x;
 		py = point.y - s->slot.origin.y;
-		/* NSPointInRect: left and bottom edges inside, right and top out. */
+		/* As NSPointInRect: left and bottom in, right and top out. */
 		for (j = 0; j < count; j++)
 			if (px >= x[j] && px < x[j] + width[j] && py >= 0 &&
 			    py < height) {

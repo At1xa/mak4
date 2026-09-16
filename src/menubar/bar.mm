@@ -111,6 +111,9 @@ void dropPopupWake(){
     for(NSEvent *event in others.reverseObjectEnumerator)[NSApp postEvent:event atStart:YES];
 }
 unsigned long rebuilds, lines, draws, observing;
+// A panel press's timeline (systemUptime, as the press event's timestamp): delivered
+// when its queued open starts, prepared when the menu is handed to AppKit.
+struct OpenTiming {double pressed=-1, delivered=0, deliveryMs=-1, prepareMs=-1, totalMs=-1, maxMs=0; unsigned long opens=0;} timing;
 void retireNativeTitles(bool on){
     if(on){if(!nativeTitles::start())throw std::runtime_error("Native title producer retirement unavailable; integrated replacement cannot start.");}
     else nativeTitles::restore();
@@ -396,6 +399,12 @@ static CGFloat popupEdge(MAK4_BAR_VIEW *view){
         if(remote){anchor.x+=slot.origin.x;anchor.y+=slot.origin.y;}
         if(remote && !std::isnan(edge))anchor=popupAnchor::menuLocation(menu,anchor.x,edge,topPanel);
         nativeMenuEvents::install(mouseTrackingEvent,keyTrackingEvent,beginTracking,cancelTrackingMenu,downTrackingEvent);
+        if(timing.pressed>=0){
+            double shown=NSProcessInfo.processInfo.systemUptime;
+            timing.deliveryMs=(timing.delivered-timing.pressed)*1000;timing.prepareMs=(shown-timing.delivered)*1000;
+            timing.totalMs=(shown-timing.pressed)*1000;timing.maxMs=std::max(timing.maxMs,timing.totalMs);
+            ++timing.opens;timing.pressed=-1;
+        }
         @try {[menu popUpMenuPositioningItem:nil atLocation:anchor inView:remote?nil:self];}
         @finally {nativeMenuEvents::remove();session.menu=nil;session.sourceMenu=nil;session.tracker=nil;session.popup=nil;}
     }else if(NSMenu *menu=item.menu){
@@ -885,7 +894,7 @@ extern "C" const char *mak4_menubar_bar_call(const char *command,const char *pat
                     if(session.view && pressed<session.openedAt)return;
                     if(!session.view && session.closedView==view && session.closedIndex==index && pressed<=session.closedAt)return;
                     if(session.view==view && session.index==index){session.pendingView=nil;session.pending=-1;cancelPopup();}
-                    else [view openIndex:index];
+                    else {timing.pressed=pressed;timing.delivered=NSProcessInfo.processInfo.systemUptime;[view openIndex:index];}
                 });
                 *response="PASS: menu opening.\n";return;
             }
@@ -1007,6 +1016,8 @@ extern "C" const char *mak4_menubar_bar_call(const char *command,const char *pat
                 ", wallSpace="+std::to_string(nativePresentation::fullscreenWallSpace(NSScreen.mainScreen))+
                 ", nativeTitlesRetired="+std::to_string(nativeTitles::active?1:0)+", nativeTitleWindows="+std::to_string(nativeTitles::windowCount())+
                 ", retiredTitleWindows="+std::to_string(nativeTitles::retired)+", blockedTitleCreates="+std::to_string(nativeTitles::blocked)+
+                ", opens="+std::to_string(timing.opens)+", openDeliveryMs="+std::to_string(timing.deliveryMs)+", openPrepareMs="+std::to_string(timing.prepareMs)+
+                ", openTotalMs="+std::to_string(timing.totalMs)+", openMaxMs="+std::to_string(timing.maxMs)+
                 ", fullScreen="+std::to_string(fullScreenApp()?1:0)+", reveal="+std::to_string(currentReveal())+".\n";
         }else *response="ERROR: unknown menu preview command.\n";
     };
