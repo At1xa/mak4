@@ -110,48 +110,62 @@ void dropPopupWake(){
         if(event.subtype!=wakeSubtype || event.data1!=(NSInteger)&session)[others addObject:event];
     for(NSEvent *event in others.reverseObjectEnumerator)[NSApp postEvent:event atStart:YES];
 }
-// Switching menus closes one popup before AppKit shows the next, a few milliseconds
-// with neither on screen. WindowServer holds this connection's screen updates across
-// the swap (SkyLight SLSDisableUpdate/SLSReenableUpdate take the connection id and
-// count nested holds; the server lifts a hold left too long), so both changes show in
-// one frame. The hold ends on the next popup's first tracking pass, after Core
-// Animation commits, or when no popup follows.
-struct UpdateHold {
-    int (*disable)(uint32_t)=nullptr,(*enable)(uint32_t)=nullptr;
-    uint32_t (*connection)(void)=nullptr;
-    bool admitted=false,held=false;
-    CFRunLoopObserverRef observer=nullptr;
-    unsigned long holds=0,shown=0,early=0; // releases with the next popup in, and before it
-} updateHold;
-void releaseUpdates(){
-    if(updateHold.observer){CFRunLoopObserverInvalidate(updateHold.observer);CFRelease(updateHold.observer);updateHold.observer=nullptr;}
-    if(!updateHold.held)return;
-    updateHold.held=false;updateHold.enable(updateHold.connection());
+// Switching menus: cancelling the open popup closes its window (-close on its
+// NSPopupMenuWindow; every popup gets a new window) a few milliseconds before AppKit
+// orders the next one in, so a frame could show neither. Both changes reach the
+// screen about 30 ms after AppKit makes them, in order (scripts/menu-window-probe.m).
+// During a switch the closes are held, and run when AppKit makes the next popup
+// visible (-[NSPopupMenuWindow _setVisible:]): the new popup and the old one's
+// removal then land in the same frame, translucency intact.
+struct CloseHold {
+    IMP close=nullptr,visible=nullptr;
+    NSMutableArray<NSWindow *> *windows; // held, in close order; nil when no switch is pending
+    bool holding=false;
+    CFRunLoopTimerRef timer=nullptr; // releases when no popup shows
+    unsigned long switches=0,shown=0,early=0; // holds; released with the next popup, or without
+} closeHold;
+void releaseClosed(){
+    if(closeHold.timer){CFRunLoopTimerInvalidate(closeHold.timer);CFRelease(closeHold.timer);closeHold.timer=nullptr;}
+    closeHold.holding=false;
+    NSArray<NSWindow *> *windows=closeHold.windows;closeHold.windows=nil;
+    for(NSWindow *window in windows)((void(*)(id,SEL))closeHold.close)(window,@selector(close));
 }
-void holdUpdates(){
-    static bool checked;
-    if(!checked){
-        checked=true;
-        void *disable=dlsym(RTLD_DEFAULT,"SLSDisableUpdate"),*enable=dlsym(RTLD_DEFAULT,"SLSReenableUpdate"),*connection=dlsym(RTLD_DEFAULT,"SLSMainConnectionID");
-        updateHold.admitted=nativePresentation::matchingSkyLight(disable) && nativePresentation::matchingSkyLight(enable) && nativePresentation::matchingSkyLight(connection);
-        if(updateHold.admitted){
-            updateHold.disable=(int(*)(uint32_t))disable;updateHold.enable=(int(*)(uint32_t))enable;
-            updateHold.connection=(uint32_t(*)(void))connection;
-        }
+void heldClose(NSWindow *self,SEL selector){
+    if(closeHold.holding){[closeHold.windows addObject:self];return;}
+    ((void(*)(id,SEL))closeHold.close)(self,selector);
+}
+void shownPopup(NSWindow *self,SEL selector,BOOL visible){
+    ((void(*)(id,SEL,BOOL))closeHold.visible)(self,selector,visible);
+    if(visible && closeHold.holding && closeHold.windows.count && ![closeHold.windows containsObject:self]){
+        ++closeHold.shown;releaseClosed();
     }
-    if(!updateHold.admitted || updateHold.held)return;
-    updateHold.held=true;++updateHold.holds;updateHold.disable(updateHold.connection());
 }
-// Called just before a popup starts tracking: its first pass shows it, then releases.
-void releaseUpdatesWhenShown(){
-    if(!updateHold.held || updateHold.observer)return;
-    updateHold.observer=CFRunLoopObserverCreateWithHandler(nullptr,kCFRunLoopBeforeWaiting,false,2000001,^(CFRunLoopObserverRef,CFRunLoopActivity){
-        bool in=false;
-        for(NSWindow *window in NSApp.windows)if(window.level>=NSPopUpMenuWindowLevel && window.visible)in=true;
-        ++(in?updateHold.shown:updateHold.early);
-        releaseUpdates();
+// Overrides -close and -_setVisible: on NSPopupMenuWindow only.
+bool hookPopupWindows(){
+    if(closeHold.close)return true;
+    Class popup=objc_getClass("NSPopupMenuWindow");
+    SEL setVisible=sel_registerName("_setVisible:");
+    Method close=popup?class_getInstanceMethod(popup,@selector(close)):nullptr;
+    Method own=nullptr;unsigned count=0;
+    Method *methods=popup?class_copyMethodList(popup,&count):nullptr;
+    for(unsigned i=0;i<count;++i)if(method_getName(methods[i])==setVisible)own=methods[i];
+    free(methods);
+    if(!close || strcmp(method_getTypeEncoding(close),"v16@0:8") || !own || strcmp(method_getTypeEncoding(own),"v20@0:8B16"))return false;
+    closeHold.visible=method_setImplementation(own,(IMP)shownPopup);
+    closeHold.close=method_getImplementation(close);
+    if(!class_addMethod(popup,@selector(close),(IMP)heldClose,"v16@0:8"))
+        closeHold.close=method_setImplementation(class_getInstanceMethod(popup,@selector(close)),(IMP)heldClose);
+    return true;
+}
+void holdClosing(){
+    if(closeHold.holding || !hookPopupWindows())return;
+    closeHold.windows=[NSMutableArray new];closeHold.holding=true;++closeHold.switches;
+    // No popup within 100 ms: close anyway, whatever the cause.
+    closeHold.timer=CFRunLoopTimerCreateWithHandler(nullptr,CFAbsoluteTimeGetCurrent()+0.1,0,0,0,^(CFRunLoopTimerRef){
+        CFRelease(closeHold.timer);closeHold.timer=nullptr;
+        if(closeHold.holding){++closeHold.early;releaseClosed();}
     });
-    CFRunLoopAddObserver(CFRunLoopGetMain(),updateHold.observer,kCFRunLoopCommonModes);
+    CFRunLoopAddTimer(CFRunLoopGetMain(),closeHold.timer,kCFRunLoopCommonModes);
 }
 unsigned long rebuilds, lines, draws, observing;
 // A panel press's timeline (systemUptime, as the press event's timestamp): delivered
@@ -392,7 +406,7 @@ static CGFloat popupEdge(MAK4_BAR_VIEW *view){
         // A request from inside tracking: close the open menu and let the outer loop open this one.
         if(session.view==self && session.index==index)return;
         session.pendingView=self;session.pending=index;
-        holdUpdates();
+        holdClosing();
         cancelPopup();
         return;
     }
@@ -408,7 +422,7 @@ static CGFloat popupEdge(MAK4_BAR_VIEW *view){
         session.view=nil;session.index=-1;
         // A queued switch keeps its title open on the panel; nothing to show in between.
         bool switching=session.pendingView && session.pendingView->attached && entryAt(session.pendingView,session.pending);
-        if(!switching){releaseUpdates();publishMenus();}
+        if(!switching){if(closeHold.holding)++closeHold.early;releaseClosed();publishMenus();}
         view.hovered=[view indexAtScreenPoint:NSEvent.mouseLocation];
         [view setNeedsDisplay:YES];
         [closing orderOut:nil];[closing close];
@@ -451,7 +465,6 @@ static CGFloat popupEdge(MAK4_BAR_VIEW *view){
             timing.totalMs=(shown-timing.pressed)*1000;timing.maxMs=std::max(timing.maxMs,timing.totalMs);
             ++timing.opens;timing.pressed=-1;
         }
-        releaseUpdatesWhenShown();
         @try {[menu popUpMenuPositioningItem:nil atLocation:anchor inView:remote?nil:self];}
         @finally {nativeMenuEvents::remove();session.menu=nil;session.sourceMenu=nil;session.tracker=nil;session.popup=nil;}
     }else if(NSMenu *menu=item.menu){
@@ -890,7 +903,7 @@ void restore(bool keepPanelCache=false);
 const void *retireKey(){return (const void *)sel_registerName("mak4MenubarBarRetire");}
 void (^const retireBlock)(void)=^{restore();};
 void restore(bool keepPanelCache){
-    releaseUpdates();
+    releaseClosed();
     if(installed)announce(true);
     workArea::reserve(0);
     retireNativeTitles(false);
@@ -1064,7 +1077,7 @@ extern "C" const char *mak4_menubar_bar_call(const char *command,const char *pat
                 ", wallSpace="+std::to_string(nativePresentation::fullscreenWallSpace(NSScreen.mainScreen))+
                 ", nativeTitlesRetired="+std::to_string(nativeTitles::active?1:0)+", nativeTitleWindows="+std::to_string(nativeTitles::windowCount())+
                 ", retiredTitleWindows="+std::to_string(nativeTitles::retired)+", blockedTitleCreates="+std::to_string(nativeTitles::blocked)+
-                ", opens="+std::to_string(timing.opens)+", updateHolds="+std::to_string(updateHold.holds)+", holdShown="+std::to_string(updateHold.shown)+", holdEarly="+std::to_string(updateHold.early)+", updatesHeld="+std::to_string(updateHold.held?1:0)+", openDeliveryMs="+std::to_string(timing.deliveryMs)+", openPrepareMs="+std::to_string(timing.prepareMs)+
+                ", opens="+std::to_string(timing.opens)+", menuSwitches="+std::to_string(closeHold.switches)+", switchShown="+std::to_string(closeHold.shown)+", switchEarly="+std::to_string(closeHold.early)+", closesHeld="+std::to_string(closeHold.windows.count)+", openDeliveryMs="+std::to_string(timing.deliveryMs)+", openPrepareMs="+std::to_string(timing.prepareMs)+
                 ", openTotalMs="+std::to_string(timing.totalMs)+", openMaxMs="+std::to_string(timing.maxMs)+
                 ", fullScreen="+std::to_string(fullScreenApp()?1:0)+", reveal="+std::to_string(currentReveal())+".\n";
         }else *response="ERROR: unknown menu preview command.\n";

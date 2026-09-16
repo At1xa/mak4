@@ -88,6 +88,10 @@ build/status-replicant-probe.dylib: scripts/status-replicant-probe.m
 	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc -dynamiclib -DMAK4_REPLICANT_PROBE_OUTPUT='"$(CURDIR)/build/probe/status-replicant/log.txt"' $< -framework AppKit -o $@
 	codesign --force --sign - $@
 
+build/menu-window-probe: scripts/menu-window-probe.m
+	@mkdir -p build/probe/menu-window
+	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc $< -framework AppKit -framework QuartzCore -o $@
+
 build/window-notice-probe: scripts/window-notice-probe.m
 	@mkdir -p build/probe/window-notice
 	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc $< -framework AppKit -o $@
