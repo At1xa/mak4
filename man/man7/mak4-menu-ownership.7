@@ -31,7 +31,11 @@ Retired while the panel runs.
 See
 .Xr mak4-menu-outputs 9 .
 .It Status registration and status windows
-Native.
+Retired for the items the panel draws, which leave the status bar of WindowServer.
+Windowless items close their native windows.
+The native clock of Control Centre leaves the status bar with its replicas; its own window stays off screen.
+.Sy make test-panel-retirement
+checks the live state.
 See
 .Xr mak4-status-lifecycle 9 .
 .It Reveal production
@@ -112,8 +116,9 @@ See
 Hooks \f(CRNSScreen.visibleFrame\fR in injected apps to reserve the panel thickness.
 .It Pa status.mm
 Adopts native item views and roots and leaves native placeholders and windows.
-Uses the original status windows for native event delivery and for the order of the items.
-Keeps the \f(CRNSStatusItem\fR registrations.
+Uses the original status windows for native event delivery and for the order of hosted items.
+Retires the \f(CRNSStatusItem\fR registrations of drawn items and of the native clock, and restores those registrations on
+.Sy off .
 The popup bridge and the module bridge use native menu windows, module windows and event loops.
 The composed frame arrives with input or in host endpoint message 5.
 .It Pa icons.cpp
