@@ -110,6 +110,49 @@ void dropPopupWake(){
         if(event.subtype!=wakeSubtype || event.data1!=(NSInteger)&session)[others addObject:event];
     for(NSEvent *event in others.reverseObjectEnumerator)[NSApp postEvent:event atStart:YES];
 }
+// Switching menus closes one popup before AppKit shows the next, a few milliseconds
+// with neither on screen. WindowServer holds this connection's screen updates across
+// the swap (SkyLight SLSDisableUpdate/SLSReenableUpdate take the connection id and
+// count nested holds; the server lifts a hold left too long), so both changes show in
+// one frame. The hold ends on the next popup's first tracking pass, after Core
+// Animation commits, or when no popup follows.
+struct UpdateHold {
+    int (*disable)(uint32_t)=nullptr,(*enable)(uint32_t)=nullptr;
+    uint32_t (*connection)(void)=nullptr;
+    bool admitted=false,held=false;
+    CFRunLoopObserverRef observer=nullptr;
+    unsigned long holds=0,shown=0,early=0; // releases with the next popup in, and before it
+} updateHold;
+void releaseUpdates(){
+    if(updateHold.observer){CFRunLoopObserverInvalidate(updateHold.observer);CFRelease(updateHold.observer);updateHold.observer=nullptr;}
+    if(!updateHold.held)return;
+    updateHold.held=false;updateHold.enable(updateHold.connection());
+}
+void holdUpdates(){
+    static bool checked;
+    if(!checked){
+        checked=true;
+        void *disable=dlsym(RTLD_DEFAULT,"SLSDisableUpdate"),*enable=dlsym(RTLD_DEFAULT,"SLSReenableUpdate"),*connection=dlsym(RTLD_DEFAULT,"SLSMainConnectionID");
+        updateHold.admitted=nativePresentation::matchingSkyLight(disable) && nativePresentation::matchingSkyLight(enable) && nativePresentation::matchingSkyLight(connection);
+        if(updateHold.admitted){
+            updateHold.disable=(int(*)(uint32_t))disable;updateHold.enable=(int(*)(uint32_t))enable;
+            updateHold.connection=(uint32_t(*)(void))connection;
+        }
+    }
+    if(!updateHold.admitted || updateHold.held)return;
+    updateHold.held=true;++updateHold.holds;updateHold.disable(updateHold.connection());
+}
+// Called just before a popup starts tracking: its first pass shows it, then releases.
+void releaseUpdatesWhenShown(){
+    if(!updateHold.held || updateHold.observer)return;
+    updateHold.observer=CFRunLoopObserverCreateWithHandler(nullptr,kCFRunLoopBeforeWaiting,false,2000001,^(CFRunLoopObserverRef,CFRunLoopActivity){
+        bool in=false;
+        for(NSWindow *window in NSApp.windows)if(window.level>=NSPopUpMenuWindowLevel && window.visible)in=true;
+        ++(in?updateHold.shown:updateHold.early);
+        releaseUpdates();
+    });
+    CFRunLoopAddObserver(CFRunLoopGetMain(),updateHold.observer,kCFRunLoopCommonModes);
+}
 unsigned long rebuilds, lines, draws, observing;
 // A panel press's timeline (systemUptime, as the press event's timestamp): delivered
 // when its queued open starts, prepared when the menu is handed to AppKit.
@@ -349,6 +392,7 @@ static CGFloat popupEdge(MAK4_BAR_VIEW *view){
         // A request from inside tracking: close the open menu and let the outer loop open this one.
         if(session.view==self && session.index==index)return;
         session.pendingView=self;session.pending=index;
+        holdUpdates();
         cancelPopup();
         return;
     }
@@ -362,7 +406,9 @@ static CGFloat popupEdge(MAK4_BAR_VIEW *view){
         dropPopupWake();
         NSWindow *closing=session.closing;session.closing=nil;
         session.view=nil;session.index=-1;
-        publishMenus();
+        // A queued switch keeps its title open on the panel; nothing to show in between.
+        bool switching=session.pendingView && session.pendingView->attached && entryAt(session.pendingView,session.pending);
+        if(!switching){releaseUpdates();publishMenus();}
         view.hovered=[view indexAtScreenPoint:NSEvent.mouseLocation];
         [view setNeedsDisplay:YES];
         [closing orderOut:nil];[closing close];
@@ -405,6 +451,7 @@ static CGFloat popupEdge(MAK4_BAR_VIEW *view){
             timing.totalMs=(shown-timing.pressed)*1000;timing.maxMs=std::max(timing.maxMs,timing.totalMs);
             ++timing.opens;timing.pressed=-1;
         }
+        releaseUpdatesWhenShown();
         @try {[menu popUpMenuPositioningItem:nil atLocation:anchor inView:remote?nil:self];}
         @finally {nativeMenuEvents::remove();session.menu=nil;session.sourceMenu=nil;session.tracker=nil;session.popup=nil;}
     }else if(NSMenu *menu=item.menu){
@@ -843,6 +890,7 @@ void restore(bool keepPanelCache=false);
 const void *retireKey(){return (const void *)sel_registerName("mak4MenubarBarRetire");}
 void (^const retireBlock)(void)=^{restore();};
 void restore(bool keepPanelCache){
+    releaseUpdates();
     if(installed)announce(true);
     workArea::reserve(0);
     retireNativeTitles(false);
@@ -1016,7 +1064,7 @@ extern "C" const char *mak4_menubar_bar_call(const char *command,const char *pat
                 ", wallSpace="+std::to_string(nativePresentation::fullscreenWallSpace(NSScreen.mainScreen))+
                 ", nativeTitlesRetired="+std::to_string(nativeTitles::active?1:0)+", nativeTitleWindows="+std::to_string(nativeTitles::windowCount())+
                 ", retiredTitleWindows="+std::to_string(nativeTitles::retired)+", blockedTitleCreates="+std::to_string(nativeTitles::blocked)+
-                ", opens="+std::to_string(timing.opens)+", openDeliveryMs="+std::to_string(timing.deliveryMs)+", openPrepareMs="+std::to_string(timing.prepareMs)+
+                ", opens="+std::to_string(timing.opens)+", updateHolds="+std::to_string(updateHold.holds)+", holdShown="+std::to_string(updateHold.shown)+", holdEarly="+std::to_string(updateHold.early)+", updatesHeld="+std::to_string(updateHold.held?1:0)+", openDeliveryMs="+std::to_string(timing.deliveryMs)+", openPrepareMs="+std::to_string(timing.prepareMs)+
                 ", openTotalMs="+std::to_string(timing.totalMs)+", openMaxMs="+std::to_string(timing.maxMs)+
                 ", fullScreen="+std::to_string(fullScreenApp()?1:0)+", reveal="+std::to_string(currentReveal())+".\n";
         }else *response="ERROR: unknown menu preview command.\n";
