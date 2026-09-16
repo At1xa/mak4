@@ -39,6 +39,8 @@ dock frames-status >"$out/before"
 [[ $(cat "$out/before") == *'PASS: Dock production retired'* ]]
 restore=1
 dock frames-restore
+autohide=$("$root/build/dock-autohide-probe")
+"$root/build/dock-autohide-probe" 0 >"$out/autohide"
 cp "$root/build/dock-retirement-probe.dylib" "$out/$stem.dylib"
 "$installed/build/mak4-inject" "$(pgrep -x Dock)" "$out/$stem.dylib"
 for (( i=0; i<50; i++ )); do
@@ -47,12 +49,12 @@ for (( i=0; i<50; i++ )); do
 done
 inspect remember >"$out/window-before"
 [[ $(cat "$out/window-before") != *'window=0x0'* ]]
+[[ $(cat "$out/window-before") == *'previous_visible=1'* ]]
 dock frames-retire
-autohide=$("$root/build/dock-autohide-probe")
-"$root/build/dock-autohide-probe" 0 >"$out/autohide"
 inspect status >"$out/retired"
-[[ $(cat "$out/retired") == *'window=0x0 copy=0x0'* ]]
-[[ $(cat "$out/retired") == *'previous_alive=0'* ]]
+[[ $(cat "$out/retired") != *'window=0x0'* ]]
+[[ $(cat "$out/retired") == *'copy=0x0'* ]]
+[[ $(cat "$out/retired") == *'previous_visible=0'* ]]
 [[ $(cat "$out/retired") == *'cached_zero=1'* ]]
 inspect copy >"$out/copy"
 [[ $(cat "$out/copy") == *'found=0'* ]]
@@ -84,15 +86,25 @@ for (( i=0; i<60; i++ )); do
 done
 fixture_pid=$(sed -n 's/^pid=//p' "$out/client.log")
 [[ $fixture_pid =~ ^[0-9]+$ ]]
-sleep 3.5
+dock_pid=$(pgrep -x Dock)
+sleep 8.5
 cat "$out/client.log"
 rg -q '^minimized=1$' "$out/client.log"
 rg -q '^restored=1$' "$out/client.log"
+rg -q '^fullscreen=1$' "$out/client.log"
+rg -q '^windowed=1$' "$out/client.log"
+[[ $(pgrep -x Dock) == "$dock_pid" ]]
+inspect status >"$out/transitioned"
+[[ $(cat "$out/transitioned") == *'previous_visible=0'* ]]
 inspect "tile:$fixture_pid" >"$out/tile-retired"
 [[ $(cat "$out/tile-retired") == *'found=0'* ]]
 dock frames-status >"$out/counters"
 dock frames-restore
 inspect "tile:$fixture_pid" >"$out/tile-restored"
-[[ $(cat "$out/tile-restored") == *'found=1'* ]]
+[[ $(cat "$out/tile-restored") == *'found=1 '* ]]
+inspect "tile:$(pgrep -x Finder)" >"$out/finder-restored"
+[[ $(cat "$out/finder-restored") == *'found=1 '* ]]
+inspect status >"$out/restored"
+[[ $(cat "$out/restored") == *'previous_visible=1'* ]]
 dock frames-retire
-printf 'PASS: Dock windows released, geometry cleared, app tile refused, minimize restored and running app reconciled.\n'
+printf 'PASS: Dock strip emptied and kept out, geometry cleared, app tile refused, minimize restored, fullscreen survived and running apps reconciled once.\n'

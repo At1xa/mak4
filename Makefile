@@ -78,6 +78,11 @@ build/dock-lifecycle-probe.dylib: scripts/dock-lifecycle-probe.c
 	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -dynamiclib -DMAK4_DOCK_PROBE_OUTPUT='"$(CURDIR)/build/probe/dock-retirement/census.txt"' $< -framework CoreFoundation -framework CoreGraphics -lobjc -o $@
 	codesign --force --sign - $@
 
+build/dock-order-probe.dylib: scripts/dock-order-probe.c build/import-page.o
+	@mkdir -p build/probe/dock-retirement
+	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -dynamiclib -DMAK4_DOCK_PROBE_OUTPUT='"$(CURDIR)/build/probe/dock-retirement/order.txt"' $< build/import-page.o -lobjc -o $@
+	codesign --force --sign - $@
+
 build/dock-retirement-client: tests/dock-retirement-client.m
 	@mkdir -p build
 	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc $< -framework AppKit -o $@
