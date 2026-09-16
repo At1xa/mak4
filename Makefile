@@ -671,7 +671,21 @@ TRAY_APPLET_LIBS := -framework Carbon -framework CoreAudio -framework CoreText -
 # The panel side adds the Core Animation expander (src/panel/tray-expander.m).
 PANEL_TRAY := $(TRAY_APPLETS) build/tray-expander.o build/status-record.o build/status-launch.o build/tray-grid.o build/status-order.o build/tray-layout.o build/tray-accessibility.o build/fade-sources.o build/window-query.o build/source-layout.o build/composition-cache.o build/menu-notice.o build/menu-signal.o build/update-schedule.o build/owner-watch.o build/menu-window-set.o
 
-PANEL_TRAY += build/docking.o build/dock-session.o
+PANEL_TRAY += build/docking.o build/dock-session.o build/menu-query.o
+
+build/menu-query.o: src/panel/menu-query.c src/panel/menu-query.h
+	@mkdir -p build
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -fblocks -c $< -o $@
+
+build/menu-query-test: tests/menu-query.c build/menu-query.o
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fblocks $< build/menu-query.o -framework ApplicationServices -o $@
+
+.PHONY: test-menu-query
+test-menu-query: build/menu-query-test
+	./build/menu-query-test
+test: test-menu-query
+
+build/panel-items build/panel-host-test build/panel-fallback-test build/panel-fallback-model-test: src/panel/menu-query.h
 
 build/dock-session.o: src/panel/dock-session.c src/panel/dock-session.h
 	@mkdir -p build

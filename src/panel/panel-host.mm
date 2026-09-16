@@ -19,6 +19,7 @@
 #include "../menubar/menu-signal.h"
 #include <atomic>
 #import <ApplicationServices/ApplicationServices.h>
+#include "menu-query.h"
 #import <QuartzCore/QuartzCore.h>
 #include "../menubar/surface-config.hpp"
 #include "../menubar/panel-image.hpp"
@@ -67,6 +68,7 @@ static NSString *drawnApplet(NSDictionary *item){
 @property(nonatomic,readonly) NSArray *menuItems;
 - (void)showItems:(NSArray *)items;
 - (void)showApplication:(pid_t)pid screen:(NSRect)screen;
+- (void)showApplication:(pid_t)pid screen:(NSRect)screen finished:(void (^)(void))finished;
 - (void)showOwnerTitles:(NSArray *)titles port:(NSString *)port window:(NSInteger)window open:(NSInteger)open offset:(CGFloat)offset;
 - (BOOL)showsOwner;
 - (void)clear;
@@ -74,6 +76,7 @@ static NSString *drawnApplet(NSDictionary *item){
 - (void)finishMenuWork;
 @end
 @implementation MAK4AXMenuView {
+ struct mak4_menu_query *_query;
  NSMutableArray *_items; // {element,title,rect,enabled} or, from an owner runtime, {index,title,rect,enabled}
  NSArray *_owner; // the last owner titles shown, so an unchanged publish draws nothing
  NSString *_port;
@@ -88,6 +91,7 @@ static NSString *drawnApplet(NSDictionary *item){
 }
 - (instancetype)initWithFrame:(NSRect)frame{if((self=[super initWithFrame:frame])){_items=[NSMutableArray new];_hovered=-1;_open=-1;_menuWork=dispatch_group_create();}return self;}
 - (BOOL)isAccessibilityElement{return NO;}
+- (void)dealloc{mak4_menu_query_stop(_query);}
 - (BOOL)acceptsFirstMouse:(NSEvent *)event{(void)event;return YES;}
 // Only titles take the mouse; tasks below keep their own input.
 - (NSView *)hitTest:(NSPoint)point {
@@ -112,7 +116,7 @@ static NSString *drawnApplet(NSDictionary *item){
 }
 - (void)finishMenuWork{dispatch_group_wait(_menuWork,dispatch_time(DISPATCH_TIME_NOW,NSEC_PER_SEC));}
 - (BOOL)showsOwner{return _owner!=nil;}
-- (void)clear{[self cancelMenu];_owner=nil;_port=nil;_open=-1;if(!_items.count)return;[_items removeAllObjects];_hovered=-1;[self updateTrackingAreas];self.needsDisplay=YES;}
+- (void)clear{mak4_menu_query_stop(_query);_query=nullptr;[self cancelMenu];_owner=nil;_port=nil;_open=-1;if(!_items.count)return;[_items removeAllObjects];_hovered=-1;[self updateTrackingAreas];self.needsDisplay=YES;}
 // An owner runtime's titles (bar.mm publishMenus), at its own rects shifted by offset; a press
 // asks the owner to open that menu (remote-open), which it anchors at its pushed slot.
 - (void)showOwnerTitles:(NSArray *)titles port:(NSString *)port window:(NSInteger)window open:(NSInteger)open offset:(CGFloat)offset {
@@ -129,24 +133,15 @@ static NSString *drawnApplet(NSDictionary *item){
  [self updateTrackingAreas];self.needsDisplay=YES;
 }
 - (void)showApplication:(pid_t)pid screen:(NSRect)screen {
+ [self showApplication:pid screen:screen finished:nil];
+}
+- (void)showApplication:(pid_t)pid screen:(NSRect)screen finished:(void (^)(void))finished {
  (void)screen;
- [self clear];NSMutableArray *items=[NSMutableArray new];
- AXUIElementRef app=AXUIElementCreateApplication(pid);AXUIElementSetMessagingTimeout(app,0.5);
- CFTypeRef bar=nullptr,children=nullptr;
- if(AXUIElementCopyAttributeValue(app,kAXMenuBarAttribute,&bar)==kAXErrorSuccess && bar &&
-    AXUIElementCopyAttributeValue((AXUIElementRef)bar,kAXChildrenAttribute,&children)==kAXErrorSuccess && children){
-  for(id element in (__bridge NSArray *)children){
-   AXUIElementRef item=(__bridge AXUIElementRef)element;CFTypeRef title=nullptr,enabled=nullptr;
-   AXUIElementCopyAttributeValue(item,kAXTitleAttribute,&title);AXUIElementCopyAttributeValue(item,kAXEnabledAttribute,&enabled);
-   NSString *text=title && CFGetTypeID(title)==CFStringGetTypeID()?(__bridge NSString *)title:nil;
-   if(text.length && ![text isEqual:@"Apple"]){
-    [items addObject:@{@"element":element,@"title":text,@"enabled":@(!enabled || CFBooleanGetValue((CFBooleanRef)enabled))}];
-   }
-   for(CFTypeRef value:{title,enabled})if(value)CFRelease(value);
-  }
- }
- if(children)CFRelease(children);if(bar)CFRelease(bar);CFRelease(app);
- [self showItems:items];
+ [self clear];__weak MAK4AXMenuView *weak=self;
+ _query=mak4_menu_query_start(pid,AXUIElementCopyAttributeValue,^(CFArrayRef items){
+  MAK4AXMenuView *owner=weak;if(!owner)return;
+  [owner showItems:(__bridge NSArray *)items];if(finished)finished();
+ });
 }
 - (void)showItems:(NSArray *)items {
  items=[items copy];[self clear];double x=self.contentLeft;
@@ -277,6 +272,8 @@ static NSString *drawnApplet(NSDictionary *item){
  unsigned long _dockings;
  NSUInteger _generation;
  pid_t _fallbackPid;
+ NSArray *_fallbackItems;
+ struct mak4_menu_query *_fallbackQuery;
  // Packed right to left: system tray grids, then application applets.
  std::vector<pid_t> _statusOrder;
  std::map<pid_t,bool> _statusTrayGrid;
@@ -304,6 +301,7 @@ static NSString *drawnApplet(NSDictionary *item){
  nativePresentation::Overview _overview;
 }
 - (void)dealloc {
+ mak4_menu_query_stop(_fallbackQuery);
  if(_watchingApplications)[NSWorkspace.sharedWorkspace removeObserver:self forKeyPath:@"runningApplications"];
  mak4_dock_session_stop(_dockSession);
  mak4_owner_watch_stop(_dockWatch);
@@ -425,7 +423,6 @@ static NSString *drawnApplet(NSDictionary *item){
  _background.prepare(_configuration);
  // Reuse the complete Plasma compositor: shadow tiles extend beyond the panel,
  // and the masked backdrop and solid/translucent frames are composed once.
- NSArray *fallbackItems=nil;
  for(const auto &target:_spaceTargets){
   NSScreen *screen=target.screen;
   NSPanel *existing=nil;
@@ -455,10 +452,7 @@ static NSString *drawnApplet(NSDictionary *item){
   fallback.panelAssets=_configuration[@"panelAssets"];
   fallback.highlightedText=appletHover::foreground(fallback.foreground);
   fallback.contentLeft=surface.geometry.content.left-surface.geometry.frame.x;
-  if(_fallbackPid>0){
-   if(!fallbackItems){[fallback showApplication:_fallbackPid screen:screen.frame];fallbackItems=fallback.menuItems;}
-   else [fallback showItems:fallbackItems];
-  }
+  if(_fallbackPid>0)[fallback showItems:_fallbackItems ?: @[]];
   [composition addSubview:view];[composition addSubview:fallback];window.contentView=clip;[view start];
   [_windows addObject:window];_displays.push_back(screen.frame);
  }
@@ -939,21 +933,23 @@ static NSString *drawnApplet(NSDictionary *item){
 }
 // A runtime announces on activation within milliseconds; only an app that stays
 // silent for this grace period gets the AX fallback (no flash for injected apps).
+// The menu query runs off the main thread, so an unresponsive application never
+// holds coverage or rendering.
 - (void)updateFallback:(pid_t)pid {
  if(pid==_fallbackPid)return;
+ mak4_menu_query_stop(_fallbackQuery);_fallbackQuery=nullptr;_fallbackItems=nil;
  _fallbackPid=pid;NSUInteger token=++_fallbackToken;
  for(NSPanel *window in _windows)[[self fallbackIn:window] clear];
  if(!pid || pid==getpid())return;
  __weak MAK4PanelHost *weak=self;
  dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(0.2*NSEC_PER_SEC)),dispatch_get_main_queue(),^{
   MAK4PanelHost *owner=weak;if(!owner || owner->_fallbackToken!=token || owner->_menuEnds.count(pid))return;
-  NSArray *items=nil;
-  for(NSPanel *window in owner->_windows){
-   MAK4AXMenuView *fallback=[owner fallbackIn:window];
-   if(!items){[fallback showApplication:pid screen:(window.screen ?: NSScreen.mainScreen).frame];items=fallback.menuItems;}
-   else [fallback showItems:items];
-  }
-  [owner scheduleMeasure];
+  owner->_fallbackQuery=mak4_menu_query_start(pid,AXUIElementCopyAttributeValue,^(CFArrayRef items){
+   MAK4PanelHost *host=weak;if(!host || host->_fallbackToken!=token || host->_menuEnds.count(pid))return;
+   host->_fallbackItems=(__bridge NSArray *)items;
+   for(NSPanel *window in host->_windows)[[host fallbackIn:window] showItems:host->_fallbackItems];
+   [host scheduleMeasure];
+  });
  });
 }
 - (BOOL)coverageDirty {return _updates.coverage_dirty!=0;}
@@ -1242,6 +1238,7 @@ static void appletsChanged(void *context){
  [NSDistributedNotificationCenter.defaultCenter postNotificationName:@"org.mak4.panel.menu-request" object:nil userInfo:nil deliverImmediately:YES];
 }
 - (void)stop {
+ mak4_menu_query_stop(_fallbackQuery);_fallbackQuery=nullptr;_fallbackItems=nil;
  if(_watchingApplications){[NSWorkspace.sharedWorkspace removeObserver:self forKeyPath:@"runningApplications"];_watchingApplications=NO;}
  mak4_dock_session_stop(_dockSession);_dockSession=nullptr;
  mak4_owner_watch_stop(_dockWatch);_dockWatch=nullptr;_dockPid=0;_dockReady=NO;
