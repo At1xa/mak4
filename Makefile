@@ -613,6 +613,15 @@ build/panel-fade-test: tests/panel-fade.c
 test-panel-fade: build/panel-fade-test
 	./build/panel-fade-test "$(PREFIX)/libexec/mak4"
 
+# Live, with the installed panel on: Apple's menu bar produces no window.
+.PHONY: test-panel-retirement
+build/panel-retirement-test: tests/panel-retirement.c
+	@mkdir -p build
+	$(CC) -std=c99 -O2 -Wall -Wextra $< -framework ApplicationServices -o $@
+
+test-panel-retirement: build/panel-retirement-test
+	./build/panel-retirement-test "$(PREFIX)/libexec/mak4"
+
 clean:
 	rm -rf build
 
