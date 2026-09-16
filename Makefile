@@ -83,6 +83,14 @@ build/dock-order-probe.dylib: scripts/dock-order-probe.c build/import-page.o
 	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -dynamiclib -DMAK4_DOCK_PROBE_OUTPUT='"$(CURDIR)/build/probe/dock-retirement/order.txt"' $< build/import-page.o -lobjc -o $@
 	codesign --force --sign - $@
 
+build/window-notice-probe: scripts/window-notice-probe.m
+	@mkdir -p build/probe/window-notice
+	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc $< -framework AppKit -o $@
+
+build/panel-transition-probe: scripts/panel-transition-probe.m
+	@mkdir -p build/probe/panel-transition
+	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc $< -framework AppKit -o $@
+
 build/dock-retirement-client: tests/dock-retirement-client.m
 	@mkdir -p build
 	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc $< -framework AppKit -o $@

@@ -270,6 +270,7 @@ static NSString *drawnApplet(NSDictionary *item){
  NSMutableDictionary<NSNumber *,NSArray *> *_coverageSpaces;
  unsigned long _snapshots;
  unsigned long _dockings;
+ unsigned long _coverageNotices;
  NSUInteger _generation;
  pid_t _fallbackPid;
  NSArray *_fallbackItems;
@@ -363,7 +364,7 @@ static NSString *drawnApplet(NSDictionary *item){
  for(NSUInteger i=0;i<_windows.count;++i){
   NSPanel *window=_windows[i];uint32_t display=[_screens[i].deviceDescription[@"NSScreenNumber"] unsignedIntValue];
   [report appendFormat:@"  display=%u space=%llu visible=%d onSpace=%d fullscreen=%d wall=%llu frame=%@ pose=%g\n",display,(unsigned long long)_spaceTargets[i].parent,window.visible,window.onActiveSpace,_spaceTargets[i].fullscreen,(unsigned long long)(_spaceTargets[i].fullscreen?_spaceTargets[i].space:0),NSStringFromRect(window.frame),i<poses.size()?poses[i]:-1.0];
-  [report appendFormat:@"    panelHeight=%g nativeMenuHeight=%d docked=%d dockings=%lu watchedApps=%zu windowSnapshots=%lu\n",menuSurface::surface(_configuration,_screens[i]).thickness,nativePresentation::menuBarHeight(display),_docked,_dockings,_moves.watched(),_snapshots];
+  [report appendFormat:@"    panelHeight=%g nativeMenuHeight=%d docked=%d dockings=%lu coverageNotices=%lu watchedApps=%zu windowSnapshots=%lu\n",menuSurface::surface(_configuration,_screens[i]).thickness,nativePresentation::menuBarHeight(display),_docked,_dockings,_coverageNotices,_moves.watched(),_snapshots];
   NSUInteger trayLayers=0,menuLayers=0,rasterLayers=0,appletLayers=0;
   NSMutableString *trays=[NSMutableString new];
   for(NSView *child in [self compositionIn:window].subviews)if([child isKindOfClass:MAK4RemoteSurfaceView.class]){
@@ -608,27 +609,42 @@ static NSString *drawnApplet(NSDictionary *item){
 // During a Space switch WindowServer shows both desktops' windows. Only windows of
 // the evaluated desktop can touch its panel; the destination's would dock it in passing.
 - (bool)covers:(NSArray *)list region:(NSRect)region space:(uint64_t)space {
+ return [self covers:list region:region space:space touching:nullptr];
+}
+// With touching, collects every window that covers instead of stopping at the first.
+- (bool)covers:(NSArray *)list region:(NSRect)region space:(uint64_t)space touching:(std::vector<uint32_t> *)touching {
  using Spaces=CFArrayRef(*)(uint32_t,uint32_t,CFArrayRef);using Connection=uint32_t(*)();
  static Spaces spacesFor=(Spaces)dlsym(RTLD_DEFAULT,"SLSCopySpacesForWindows");
  static Connection connection=(Connection)dlsym(RTLD_DEFAULT,"SLSMainConnectionID");
  static bool admitted=spacesFor && connection && nativePresentation::matchingSkyLight((void *)spacesFor);
  double reference=menuSurface::primaryHeight();
+ bool covered=false;
  for(NSDictionary *info in list){
   if(!mak4_window_covers((__bridge CFDictionaryRef)info,NSRectToCGRect(region),reference))continue;
-  if(!admitted || !space)return true;
   NSNumber *window=info[(id)kCGWindowNumber];
-  NSArray *spaces=_coverageSpaces[window];
-  if(!spaces){
-   spaces=CFBridgingRelease(spacesFor(connection(),7,(__bridge CFArrayRef)@[window])) ?: @[];
-   _coverageSpaces[window]=spaces;
+  bool here=!admitted || !space;
+  if(!here){
+   NSArray *spaces=_coverageSpaces[window];
+   if(!spaces){
+    spaces=CFBridgingRelease(spacesFor(connection(),7,(__bridge CFArrayRef)@[window])) ?: @[];
+    _coverageSpaces[window]=spaces;
+   }
+   for(NSNumber *candidate in spaces)if(candidate.unsignedLongLongValue==space)here=true;
   }
-  for(NSNumber *candidate in spaces)if(candidate.unsignedLongLongValue==space)return true;
+  if(!here)continue;
+  covered=true;
+  if(!touching)return true;
+  touching->push_back(window.unsignedIntValue);
  }
- return false;
+ return covered;
 }
+// AppKit's fullscreen exit leaves a display-sized transition window up as the Space
+// changes, and closing a window may raise no AX event: no window moves, so the
+// touching windows are watched and leaving the screen re-measures (0x330, 0x324).
 - (void)updateTouching:(NSArray *)coverage {
  if(!_docking.desktop || !*_docking.desktop)return;
  bool touching=false;
+ std::vector<uint32_t> windows;
  if([_configuration[@"integrated"] boolValue] && [_configuration[@"floating"] boolValue]){
   NSArray *list=coverage ?: menuSurface::coverageWindows();
   for(const auto &target:_spaceTargets){
@@ -636,9 +652,10 @@ static NSString *drawnApplet(NSDictionary *item){
    NSRect screen=target.screen.frame;
    auto floating=menuSurface::surface(_configuration,screen,menuSurface::fixedMargins(_configuration));
    NSRect region=menuSurface::dodgeRegion(floating.window,screen,menuSurface::location(_configuration),1);
-   touching=touching || [self covers:list region:region space:target.space];
+   touching=[self covers:list region:region space:target.space touching:&windows] || touching;
   }
  }
+ _nativeFrames.watchCoverage(windows.data(),windows.size());
  [self setTouching:touching];
 }
 - (void)setTouching:(bool)touching {
@@ -1213,6 +1230,11 @@ static void appletsChanged(void *context){
  _nativeFrames.start(^(uint32_t type,uint32_t window){
   MAK4PanelHost *owner=weak;if(!owner || !owner->_running)return;
   if(type==0x32b){[owner scheduleFrameRefresh];return;}
+  if(owner->_nativeFrames.coverageWindow(window)){
+   if(type==0x324 || type==0x326 || type==0x330){++owner->_coverageNotices;[owner scheduleMeasure];}
+   return;
+  }
+  if(type==0x324 || type==0x330)return;
   // Keep the existing injected-owner path. This listener supplies progress
   // only to apps that have no injected menu owner.
   pid_t front=NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier;
