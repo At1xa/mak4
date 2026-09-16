@@ -83,6 +83,11 @@ build/dock-order-probe.dylib: scripts/dock-order-probe.c build/import-page.o
 	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -dynamiclib -DMAK4_DOCK_PROBE_OUTPUT='"$(CURDIR)/build/probe/dock-retirement/order.txt"' $< build/import-page.o -lobjc -o $@
 	codesign --force --sign - $@
 
+build/status-replicant-probe.dylib: scripts/status-replicant-probe.m
+	@mkdir -p build/probe/status-replicant
+	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc -dynamiclib -DMAK4_REPLICANT_PROBE_OUTPUT='"$(CURDIR)/build/probe/status-replicant/log.txt"' $< -framework AppKit -o $@
+	codesign --force --sign - $@
+
 build/window-notice-probe: scripts/window-notice-probe.m
 	@mkdir -p build/probe/window-notice
 	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc $< -framework AppKit -o $@
@@ -619,7 +624,8 @@ build/panel-retirement-test: tests/panel-retirement.c
 	@mkdir -p build
 	$(CC) -std=c99 -O2 -Wall -Wextra $< -framework ApplicationServices -o $@
 
-test-panel-retirement: build/panel-retirement-test
+test-panel-retirement: build/panel-retirement-test build/panel-transition-probe
+	./build/panel-transition-probe build/probe/panel-transition/retirement.txt docked
 	./build/panel-retirement-test "$(PREFIX)/libexec/mak4"
 
 clean:
