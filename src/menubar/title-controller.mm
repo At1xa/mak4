@@ -197,6 +197,17 @@ static bool apply(pid_t pid, const char *name, const std::string &command) {
             }
         }
         bool success=reply.rfind("PASS:", 0) == 0;
+#ifdef MAK4_STATUS_CAPABILITY
+        // A layer-25 window does not make a status owner: one whose runtime found no
+        // status item (an accessibility overlay) gets its runtime turned off again.
+        // It stays done, so the panel host does not offer the runtime once more.
+        if (success && command == "set" && reply.find(" hosted=0, custom=0, raster=0,") != std::string::npos) {
+            std::string restored;
+            if (menuControl::send(selected,pid,"restore","",restored)) fs::remove(record);
+            printf("%s [%d]: PASS: no status items; runtime off.\n", name, pid); fflush(stdout);
+            return true;
+        }
+#endif
         if (success && (command == "set" || command == "verify")) {
             auto temporary=record+"."+std::to_string(getpid())+".tmp";
             std::ofstream(temporary) << birth << "\n" << selected << "\n";
