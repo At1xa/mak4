@@ -918,9 +918,25 @@ build/cache-publish-test: tests/cache-publish.c src/cache-publish.c src/cache-pu
 	@mkdir -p build
 	$(CC) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement tests/cache-publish.c src/cache-publish.c -o $@
 .PHONY: test-cache-publish
+build/control-client.o: src/menubar/control-client.c src/menubar/control-client.h
+	@mkdir -p build
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -c $< -o $@
+
+build/control-client-test: tests/control-client.c src/menubar/control-client.c src/menubar/control-client.h
+	@mkdir -p build
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement $< -framework CoreFoundation -o $@
+
+.PHONY: test-control-client
+test-control-client: build/control-client-test build/menubar-control-port-test
+	./build/control-client-test
+	bash tests/menubar-control-port.sh
+test: test-control-client
+
+build/menubar-bar build/menubar-status build/style-cache-test build/menubar-control-port-test: build/control-client.o src/menubar/control-client.h
+
 build/style-cache-test: tests/style-cache.mm src/menubar/title-controller.mm src/cache-publish.h build/cache-publish.o src/inject/main.cpp src/inject/bootstrap.S src/inject/api.hpp
 	@mkdir -p build
-	$(CXX) -arch $(ARCH) $(CXXFLAGS) -fobjc-arc -DMAK4_INJECT_LIBRARY tests/style-cache.mm src/inject/main.cpp src/inject/bootstrap.S build/cache-publish.o -framework AppKit -o $@
+	$(CXX) -arch $(ARCH) $(CXXFLAGS) -fobjc-arc -DMAK4_INJECT_LIBRARY tests/style-cache.mm src/inject/main.cpp src/inject/bootstrap.S build/cache-publish.o build/control-client.o -framework AppKit -o $@
 test-cache-publish: build/cache-publish-test build/style-cache-test
 	./build/cache-publish-test
 	./build/style-cache-test
@@ -928,7 +944,7 @@ test: test-cache-publish
 
 build/menubar-bar: src/menubar/title-controller.mm src/cache-publish.h build/cache-publish.o src/inject/main.cpp src/inject/bootstrap.S src/inject/api.hpp src/inject/entitlements.plist
 	@mkdir -p build
-	$(CXX) -arch arm64e $(CXXFLAGS) -fobjc-arc -DMAK4_INJECT_LIBRARY -DMAK4_MENU_RUNTIME='"menubar-bar"' -DMAK4_MENU_ENTRY='"mak4_menubar_bar_call"' -DMAK4_MENU_STATE='"menu-bar"' -DMAK4_MENU_STYLE='"/config/menubar.json"' -DMAK4_MENU_STYLE_FILE='"bar.json"' src/menubar/title-controller.mm src/inject/main.cpp src/inject/bootstrap.S build/cache-publish.o -framework AppKit -o $@
+	$(CXX) -arch arm64e $(CXXFLAGS) -fobjc-arc -DMAK4_INJECT_LIBRARY -DMAK4_MENU_RUNTIME='"menubar-bar"' -DMAK4_MENU_ENTRY='"mak4_menubar_bar_call"' -DMAK4_MENU_STATE='"menu-bar"' -DMAK4_MENU_STYLE='"/config/menubar.json"' -DMAK4_MENU_STYLE_FILE='"bar.json"' src/menubar/title-controller.mm src/inject/main.cpp src/inject/bootstrap.S build/cache-publish.o build/control-client.o -framework AppKit -o $@
 	codesign --force --sign - --entitlements src/inject/entitlements.plist $@
 
 build/menubar-status.dylib: src/menubar/status.mm src/menubar/native-events.hpp src/menubar/surface-config.hpp $(MENU_PANEL_DEPS) | build/mak4-hash
@@ -937,7 +953,7 @@ build/menubar-status.dylib: src/menubar/status.mm src/menubar/native-events.hpp 
 
 build/menubar-status: src/menubar/title-controller.mm src/cache-publish.h build/cache-publish.o src/inject/main.cpp src/inject/bootstrap.S src/inject/api.hpp src/inject/entitlements.plist
 	@mkdir -p build
-	$(CXX) -arch arm64e $(CXXFLAGS) -fobjc-arc -DMAK4_STATUS_CAPABILITY -DMAK4_INJECT_LIBRARY -DMAK4_MENU_INCLUDE_ACCESSORY -DMAK4_MENU_SUPPORT_REFRESH -DMAK4_MENU_RUNTIME='"menubar-status"' -DMAK4_MENU_ENTRY='"mak4_menubar_status_call"' -DMAK4_MENU_STATE='"menu-status"' -DMAK4_MENU_STYLE='"/config/menubar.json"' -DMAK4_MENU_STYLE_FILE='"bar.json"' src/menubar/title-controller.mm src/inject/main.cpp src/inject/bootstrap.S build/cache-publish.o build/status-offer.o -framework AppKit -o $@
+	$(CXX) -arch arm64e $(CXXFLAGS) -fobjc-arc -DMAK4_STATUS_CAPABILITY -DMAK4_INJECT_LIBRARY -DMAK4_MENU_INCLUDE_ACCESSORY -DMAK4_MENU_SUPPORT_REFRESH -DMAK4_MENU_RUNTIME='"menubar-status"' -DMAK4_MENU_ENTRY='"mak4_menubar_status_call"' -DMAK4_MENU_STATE='"menu-status"' -DMAK4_MENU_STYLE='"/config/menubar.json"' -DMAK4_MENU_STYLE_FILE='"bar.json"' src/menubar/title-controller.mm src/inject/main.cpp src/inject/bootstrap.S build/cache-publish.o build/status-offer.o build/control-client.o -framework AppKit -o $@
 	codesign --force --sign - --entitlements src/inject/entitlements.plist $@
 
 build/menubar-bar-test: tests/menubar-bar.mm
@@ -1241,9 +1257,9 @@ $(CC_PROBE)/probe.dylib: scripts/controlcenter-probe.mm src/menubar/status-activ
 	@mkdir -p $(@D)
 	$(CXX) -arch arm64e -std=c++17 -O2 -fobjc-arc -dynamiclib $< -framework AppKit -o $@
 	codesign --force --sign - $@
-$(CC_PROBE)/client: scripts/controlcenter-probe-client.mm src/inject/api.hpp src/menubar/control-port.hpp src/inject/main.cpp src/inject/bootstrap.S src/inject/entitlements.plist
+$(CC_PROBE)/client: scripts/controlcenter-probe-client.mm src/inject/api.hpp src/menubar/control-port.hpp src/inject/main.cpp src/inject/bootstrap.S src/inject/entitlements.plist build/control-client.o src/menubar/control-client.h
 	@mkdir -p $(@D)
-	$(CXX) -arch arm64e -std=c++17 -O2 -fobjc-arc -DMAK4_INJECT_LIBRARY $< src/inject/main.cpp src/inject/bootstrap.S -framework AppKit -o $@
+	$(CXX) -arch arm64e -std=c++17 -O2 -fobjc-arc -DMAK4_INJECT_LIBRARY $< src/inject/main.cpp src/inject/bootstrap.S build/control-client.o -framework AppKit -o $@
 	codesign --force --sign - --entitlements src/inject/entitlements.plist $@
 
 # KWin's dual Kawase blur as Gaussian sigmas (blurSigma), and its edge difference.
@@ -1351,7 +1367,7 @@ build/menubar-status-second.dylib: src/menubar/status.mm src/menubar/native-even
 
 build/menubar-control-port-test: tests/menubar-control-port.mm src/menubar/control-port.hpp
 	@mkdir -p build
-	$(CXX) $(CXXFLAGS) -fobjc-arc $< -framework Foundation -o $@
+	$(CXX) -arch $(ARCH) $(CXXFLAGS) -fobjc-arc $< build/control-client.o -framework Foundation -o $@
 
 
 

@@ -23,6 +23,10 @@ the item state.
 Reentrant callbacks cannot start a second disposal.
 Restoration rollback also disposes its detached temporary models.
 .Pp
+An owner with a live command endpoint binds the offer through that endpoint;
+injection is used when the endpoint is absent.
+A delivery error is not replayed.
+.Pp
 An unconfirmed injected capability offer keeps the offered target right alive.
 The delayed worker can finish binding without using a name already revoked
 by the controller.
