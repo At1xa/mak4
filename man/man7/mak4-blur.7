@@ -22,8 +22,10 @@ The hook replaces admitted Gaussian backdrop chains, including system materials
 that reach those callers.
 Later colour filters are skipped only after KWin's
 replacement succeeds, since its final pass supplies saturation and noise.
-Refused replacements and chains with colour filters before the Gaussian keep
-the native chain.
+A single colour filter directly before the Gaussian is skipped when KWin's
+passes will fit the region, judged with the replacement's own size checks.
+Refused replacements and other chains with colour filters before the Gaussian
+keep the native chain.
 Ordinary content blurs retain QuartzCore's
 pipeline.
 .Pp
@@ -33,10 +35,11 @@ Each chain has a colour filter
 before the Gaussian and a capture scale of 1/8 or 1/4.
 The chains reach the
 grouped-backdrop caller of \f(CRemit_filter\fR, as the panel's does.
-The leading colour
-rule keeps these chains native.
-Passive mode counts these chains per caller, as blurs
-after a colour node.
+KWin's blur
+replaces these chains, and the capture-scale instruction captures the chains at
+device resolution.
+Passive mode counts these chains per caller, as blurs after a
+colour node.
 .Pp
 KWin blurs in the output's blending encoding.
 The passes operate directly on
