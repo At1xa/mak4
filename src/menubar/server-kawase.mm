@@ -84,7 +84,7 @@ inline std::atomic<int> mode{Off};
 inline std::atomic<unsigned> renders{0},surfaces{0},marked{0},blurred{0},fallbacks{0},unblurred{0};
 inline std::atomic<uint64_t> gpuNanos{0};inline std::atomic<unsigned> gpuBlurs{0};
 // While passive, emit_filter's callers with a blur in their chain (at most eight).
-struct Caller {uint64_t site=0;unsigned calls=0,blurs=0;int surface[2]{},bounds[4]{},dest[4]{};double scale=0;float s0=0,s1=0;};
+struct Caller {uint64_t site=0;unsigned calls=0,blurs=0,colourFirst=0;int surface[2]{},bounds[4]{},dest[4]{};double scale=0;float s0=0,s1=0;};
 inline std::mutex callersLock;
 inline std::vector<Caller> callers;
 struct Last {int strength=0,width=0,height=0,logicalWidth=0,logicalHeight=0;double ratio=0;unsigned long format=0,blurFormat=0;bool matrixed=false;int noise=0;};
@@ -524,7 +524,7 @@ extern "C" __attribute__((used,visibility("hidden"))) int mak4_kawase_emit(uint6
   int width=0;if(surface){id<MTLTexture> t=(__bridge id<MTLTexture>)(void *)field(surface,0x60);width=int(t.width);}
   auto c=std::find_if(callers.begin(),callers.end(),[&](const Caller &x){return x.site==site&&x.surface[0]==width;});
   if(c==callers.end()){if(callers.size()>=8)return 0;callers.push_back({});c=callers.end()-1;c->site=site;}
-  c->calls++;if(gaussian(regs[1]))c->blurs++;
+  c->calls++;if(gaussian(regs[1])){c->blurs++;if(!gaussian(head))c->colourFirst++;}
   auto context=regs[0]?reinterpret_cast<void *>(field(reinterpret_cast<void *>(regs[0]),0)):nullptr;
   if(surface){id<MTLTexture> t=(__bridge id<MTLTexture>)(void *)field(surface,0x60);c->surface[0]=int(t.width);c->surface[1]=int(t.height);memcpy(c->bounds,static_cast<char *>(surface)+0x20,16);}
   if(context){if(auto dest=field(context,0x118))memcpy(c->dest,reinterpret_cast<char *>(dest)+0x20,16);c->scale=gstateScale(context);}
@@ -700,7 +700,7 @@ void report(std::ostream &out){
  {std::lock_guard<std::mutex> hold(recentLock);
   for(auto &r:recent)out<<"  backdrop blur "<<r.width<<"x"<<r.height<<": "<<r.count<<" frame(s), "<<r.ratio<<" px/pt at device "<<r.device<<", "<<(r.kwin?"KWin's passes":"left to QuartzCore")<<"\n";}
  {std::lock_guard<std::mutex> hold(callersLock);
-  for(auto &c:callers)out<<"  emit_filter from 0x"<<std::hex<<c.site<<std::dec<<": "<<c.calls<<" call(s) in blur chains, "<<c.blurs<<" blur(s); surface "<<c.surface[0]<<"x"<<c.surface[1]<<" bounds "<<c.bounds[0]<<","<<c.bounds[1]<<" "<<c.bounds[2]<<"x"<<c.bounds[3]<<", dest "<<c.dest[0]<<","<<c.dest[1]<<" "<<c.dest[2]<<"x"<<c.dest[3]<<", scale "<<c.scale<<", s0 "<<c.s0<<" s1 "<<c.s1<<"\n";}
+  for(auto &c:callers)out<<"  emit_filter from 0x"<<std::hex<<c.site<<std::dec<<": "<<c.calls<<" call(s) in blur chains, "<<c.blurs<<" blur(s), "<<c.colourFirst<<" after a colour node; surface "<<c.surface[0]<<"x"<<c.surface[1]<<" bounds "<<c.bounds[0]<<","<<c.bounds[1]<<" "<<c.bounds[2]<<"x"<<c.bounds[3]<<", dest "<<c.dest[0]<<","<<c.dest[1]<<" "<<c.dest[2]<<"x"<<c.dest[3]<<", scale "<<c.scale<<", s0 "<<c.s0<<" s1 "<<c.s1<<"\n";}
 }
 void trace(std::ostream &out){
  std::lock_guard<std::mutex> hold(callsLock);
