@@ -1,12 +1,12 @@
 /*
- * Loaded into Control Centre: detaches the inert clock status item from its
- * window for 70 s, across a minute change: both native item fields cleared,
- * the window closed and its backing terminated with the admitted
- * _termWindowIfOwner. Then restores the fields, wakes the same window again
- * with the admitted _commonAwake and restores its visibility. Reports to
- * /private/tmp/mak4-clock-detach.txt whether the window left the window list
- * and each exception. Usage: mak4-inject CONTROLCENTRE_PID
- * build/clock-detach-probe.dylib
+ * Loaded into Control Centre: detaches the clock status item from its window
+ * for 20 s: both native item fields cleared, the window closed and its
+ * backing terminated with the admitted _termWindowIfOwner, and AppKit's
+ * automatic termination disabled meanwhile. Then restores with a
+ * fresh NSStatusBarWindow holding the same view and _wakeStatusItem, as the
+ * status bar creates one. Reports to /private/tmp/mak4-clock-detach.txt where
+ * the clock is before and after, and each exception.
+ * Usage: mak4-inject CONTROLCENTRE_PID build/clock-detach-probe.dylib
  */
 #import <AppKit/AppKit.h>
 #include <CommonCrypto/CommonDigest.h>
@@ -81,32 +81,45 @@ uncaught(NSException *exception)
 	    exception.reason]);
 }
 
+static NSString *
+place(NSWindow *w)
+{
+	return [NSString stringWithFormat:@"window %ld listed=%d frame=%@ "
+	    "visible=%d", (long)w.windowNumber, listed(w.windowNumber),
+	    NSStringFromRect(w.frame), w.visible];
+}
+
 static void
 restore(long number)
 {
+	NSWindow *fresh;
+	NSView *view = item.view;
+
 	@try {
-		object_setIvarWithStrongDefault(item, windowfield, window);
-		object_setIvarWithStrongDefault(item, cgsfield, registration);
-		if (window.windowNumber < 0) {
-			if (!admitted("_commonAwake", 0x6f8,
-			    "9224ec5d8248fc3513fd2a2a42ca0ae4"
-			    "673605b072b88f90bbd67385ccbf51c0")) {
-				say(@"FAIL: _commonAwake not admitted");
-				return;
-			}
-			[window performSelector:sel_registerName("_commonAwake")];
-			number = window.windowNumber;
-		}
-		if (visible)
-			[window orderFront:nil];
-		say([NSString stringWithFormat:@"restored: window %ld listed=%d "
-		    "visible=%d itemWindow=%d", number, listed(number),
-		    window.visible, object_getIvar(item, windowfield) == window]);
+		[window performSelector:sel_registerName("setStatusBarView:") withObject:nil];
+		fresh = [[NSClassFromString(@"NSStatusBarWindow") alloc]
+		    performSelector:sel_registerName("initForStatusItem:")
+		    withObject:item];
+		object_setIvarWithStrongDefault(item, windowfield, fresh);
+		[fresh performSelector:sel_registerName("setStatusBarView:") withObject:view];
+		[item performSelector:sel_registerName("_wakeStatusItem")];
+		[NSProcessInfo.processInfo
+		    enableAutomaticTermination:@"mak4 clock probe"];
+		say([NSString stringWithFormat:@"restored fresh: %@ viewWindow=%d "
+		    "registration=%d old=%ld", place(fresh), view.window == fresh,
+		    object_getIvar(item, cgsfield) != nil, number]);
+		dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC),
+		    dispatch_get_main_queue(), ^{
+			say([NSString stringWithFormat:@"3 s later: %@",
+			    place(fresh)]);
+			say(@"DONE");
+			fclose(report);
+		});
 	} @catch (NSException *exception) {
 		uncaught(exception);
+		say(@"DONE");
+		fclose(report);
 	}
-	say(@"DONE");
-	fclose(report);
 }
 
 static void
@@ -140,9 +153,9 @@ detach(void)
 	registration = object_getIvar(item, cgsfield);
 	number = window.windowNumber;
 	visible = window.visible;
-	say([NSString stringWithFormat:@"clock %@ window %ld listed=%d "
-	    "visible=%d view=%@", item.className, number, listed(number),
-	    visible, item.view.className]);
+	say([NSString stringWithFormat:@"clock %@ %@", item.className,
+	    place(window)]);
+	[NSProcessInfo.processInfo disableAutomaticTermination:@"mak4 clock probe"];
 	@try {
 		window.releasedWhenClosed = NO;
 		object_setIvarWithStrongDefault(item, windowfield, nil);
@@ -161,14 +174,14 @@ detach(void)
 	say([NSString stringWithFormat:@"detached: listed=%d windowNumber=%ld "
 	    "viewWindow=%@", listed(number), (long)window.windowNumber,
 	    item.view.window]);
-	for (int t = 10; t <= 70; t += 10)
+	for (int t = 10; t <= 20; t += 10)
 		dispatch_after(dispatch_time(DISPATCH_TIME_NOW,
 		    (int64_t)t * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
 			say([NSString stringWithFormat:@"t+%d listed=%d "
 			    "viewWindow=%@ itemWindow=%@", t, listed(number),
 			    item.view.window, object_getIvar(item,
 			    windowfield)]);
-			if (t == 70)
+			if (t == 20)
 				restore(number);
 		});
 }
