@@ -1377,9 +1377,17 @@ build/menubar-layers-test: tests/menubar-layers.mm src/menubar/runtime.cpp build
 # Independent panel task model: public LaunchServices/Workspace, no native Dock host.
 TASK_APPLET_DEPS := src/menubar/popup-anchor.hpp src/menubar/popup-place.h src/dock/app-menu.hpp src/panel/dock-options.hpp src/panel/task-badge.hpp src/panel/clock-renderer.hpp src/panel/row-geometry.h src/panel/task-applet.mm src/panel/task-applet.hpp src/panel/task-image.hpp src/panel/icon-highlight.hpp src/panel/task-geometry.hpp src/dock/frame.hpp
 # Signed for task ports of apps, which hold their Dock client ports (src/dock/app-menu.hpp).
-build/panel-items: src/panel/items-cli.mm src/panel/panel-host.mm src/menubar/surface-config.hpp src/panel/preview.mm src/panel/preview.hpp src/menubar/panel-image.hpp src/menubar/panel-geometry.hpp src/panel/applet-render.hpp src/panel/dock-items.mm src/panel/dock-items.hpp $(TASK_APPLET_DEPS) $(MENU_PANEL_DEPS)
+build/server-settings.o: src/panel/server-settings.c src/panel/server-settings.h
 	@mkdir -p build
-	$(CXX) -arch $(ARCH) $(CXXFLAGS) -fobjc-arc src/panel/items-cli.mm src/panel/panel-host.mm src/panel/preview.mm src/panel/dock-items.mm src/panel/task-applet.mm build/menu-panel.o -framework AppKit -framework ApplicationServices -framework QuartzCore -framework UniformTypeIdentifiers $(filter-out -lobjc,$(CACHE_LIBS)) build/status-pixels.o build/status-transport.o $(PANEL_TRAY) -framework IOSurface $(TRAY_APPLET_LIBS) -lbsm -o $@
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -c $< -o $@
+
+.PHONY: test-server-settings
+test-server-settings: build/panel-items
+	sh tests/server-settings.sh
+
+build/panel-items: src/panel/items-cli.mm src/panel/server-settings.mm src/panel/server-settings.h build/server-settings.o src/panel/panel-host.mm src/menubar/surface-config.hpp src/panel/preview.mm src/panel/preview.hpp src/menubar/panel-image.hpp src/menubar/panel-geometry.hpp src/panel/applet-render.hpp src/panel/dock-items.mm src/panel/dock-items.hpp $(TASK_APPLET_DEPS) $(MENU_PANEL_DEPS)
+	@mkdir -p build
+	$(CXX) -arch $(ARCH) $(CXXFLAGS) -fobjc-arc src/panel/items-cli.mm src/panel/server-settings.mm build/server-settings.o src/panel/panel-host.mm src/panel/preview.mm src/panel/dock-items.mm src/panel/task-applet.mm build/menu-panel.o -framework AppKit -framework ApplicationServices -framework QuartzCore -framework UniformTypeIdentifiers $(filter-out -lobjc,$(CACHE_LIBS)) build/status-pixels.o build/status-transport.o $(PANEL_TRAY) -framework IOSurface $(TRAY_APPLET_LIBS) -lbsm -o $@
 	codesign --force --sign - --entitlements src/inject/entitlements.plist $@
 
 build/panel-items-test: tests/panel-items.mm tests/check.hpp src/panel/dock-items.mm src/panel/dock-items.hpp build/task-model.o
