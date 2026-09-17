@@ -56,7 +56,7 @@ static int restart_dock_finder(void);
 static int restart_requested(const char *app);
 static int request_restart(const char *app);
 static void restart_complete(const char *app);
-static int restart_applications(unsigned mask);
+static int restart_applications(unsigned mask, int wait);
 
 static pid_t
 fork_checked(void)
@@ -2761,7 +2761,7 @@ restart_complete(const char *app)
 }
 
 static int
-restart_applications(unsigned mask)
+restart_applications(unsigned mask, int wait)
 {
 	const char *apps[] = {"Dock", "Finder"};
 	pid_t old[LEN(apps)] = {0};
@@ -2795,7 +2795,12 @@ restart_applications(unsigned mask)
 		      stderr);
 		return 1;
 	}
-	for (i = 0; i < LEN(apps); i++)
+	/*
+	 * launchd starts each again (KeepAlive), but holds back a process
+	 * that ran under a second (ThrottleInterval 1): a command ending in
+	 * a restart need not wait for that.
+	 */
+	for (i = 0; wait && i < LEN(apps); i++)
 		if ((mask & (1U << i)) && launched_pid(apps[i]))
 			return 1;
 	for (i = 0; i < LEN(apps); i++)
@@ -2816,7 +2821,7 @@ restart_dock_finder(void)
 		request_restart("Finder");
 		return 0;
 	}
-	if (restart_applications(RESTART_DOCK | RESTART_FINDER))
+	if (restart_applications(RESTART_DOCK | RESTART_FINDER, 1))
 		return 1;
 	if (getenv("MAK4_RUN") && *getenv("MAK4_RUN"))
 		return 0;
@@ -3420,7 +3425,7 @@ run_all(const char *verb, const char *only)
 	jwait(&early, NULL);
 	phase("module jobs");
 	if (dock_late) {
-		if (restart_applications(RESTART_DOCK))
+		if (restart_applications(RESTART_DOCK, 0))
 			restart_failure(
 			    "icon-theme",
 			    "Dock restart after theme application failed");
@@ -3436,7 +3441,7 @@ run_all(const char *verb, const char *only)
 		    (restart_requested("Finder") ? RESTART_FINDER : 0);
 
 		unsetenv("MAK4_RESTART_DIR");
-		if (mask && restart_applications(mask))
+		if (mask && restart_applications(mask, 0))
 			restart_failure(mask & RESTART_DOCK
 			                    ? "icon-theme"
 					    : "finder/preferences",
