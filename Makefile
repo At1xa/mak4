@@ -632,6 +632,17 @@ test-panel-retirement: build/panel-retirement-test build/panel-transition-probe
 	./build/panel-transition-probe build/probe/panel-transition/retirement.txt docked
 	./build/panel-retirement-test "$(PREFIX)/libexec/mak4"
 
+.PHONY: test-panel-retirement-complete test-panel-command
+test-panel-retirement-complete: build/panel-retirement-test
+	./build/panel-retirement-test "$(PREFIX)/libexec/mak4" --complete
+
+build/panel-command-test: tests/panel-command.c
+	@mkdir -p build/probe
+	$(CC) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement $< -o $@
+
+test-panel-command: build/panel-command-test
+	./build/panel-command-test "$(PREFIX)/bin/mak4"
+
 clean:
 	rm -rf build
 
