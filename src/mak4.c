@@ -1743,8 +1743,9 @@ menubar_icons(const char *verb, int argc, char **argv)
 	const char *assets = pathf("%s/menubar-icons", dock_state);
 	struct vec on = {0};
 	const char *runtimes[] = {"menubar-icons-cc", "menubar-icons-input"};
+	pid_t jobs[LEN(runtimes)] = {0};
 	char *text;
-	int i, j, status = 0;
+	int i, j, parallel, status = 0;
 
 	if (strcmp(verb, "on") && strcmp(verb, "off") &&
 	    strcmp(verb, "status") && strcmp(verb, "list"))
@@ -1752,6 +1753,7 @@ menubar_icons(const char *verb, int argc, char **argv)
 	for (i = 0; i < argc; i++)
 		if (!icon_known(argv[i]))
 			die("unknown status icon '%s'", argv[i]);
+	parallel = !strcmp(cmd, "set") || !strcmp(cmd, "restore");
 
 	{
 		const char *t[] = {"build/menubar-icons.dylib",
@@ -1843,17 +1845,34 @@ menubar_icons(const char *verb, int argc, char **argv)
 			}
 			for (i = 0; i < (int)icons.n; i++)
 				vpush(&a, icons.v[i]);
+			if (parallel) {
+				fflush(NULL);
+				jobs[j] = fork_checked();
+				if (jobs[j]) {
+					vfree(&a);
+					free(app);
+					vfree(&icons);
+					continue;
+				}
+			}
 			rc = runtime_capture((int)a.n, a.v, &out, 1);
 			vfree(&a);
 			if (out)
 				fputs(out, rc ? stderr : stdout);
 			free(out);
+			if (parallel) {
+				fflush(NULL);
+				_exit(rc != 0);
+			}
 			if (rc && strcmp(cmd, "list"))
 				status = 1;
 		}
 		free(app);
 		vfree(&icons);
 	}
+	for (j = 0; j < (int)LEN(jobs); j++)
+		if (jobs[j] && wait_status(jobs[j]))
+			status = 1;
 	if (!strcmp(cmd, "set")) {
 		if (argc) {
 			for (i = 0; i < argc; i++)
