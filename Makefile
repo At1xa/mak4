@@ -96,6 +96,10 @@ build/window-notice-probe: scripts/window-notice-probe.m
 	@mkdir -p build/probe/window-notice
 	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc $< -framework AppKit -o $@
 
+build/display-mode-probe: scripts/display-mode-probe.c
+	@mkdir -p build
+	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra $< -framework ApplicationServices -o $@
+
 build/panel-transition-probe: scripts/panel-transition-probe.m
 	@mkdir -p build/probe/panel-transition
 	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc $< -framework AppKit -o $@
