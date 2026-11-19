@@ -196,6 +196,19 @@ build/window-buttons.dylib: src/buttons/runtime.cpp src/dock/port.hpp src/iconca
 	@mkdir -p build
 	$(CXX) $(DYLIB) $< $(CACHE_LIBS) -o $@
 
+build/buttons-restore-probe: scripts/buttons-restore-probe.m
+	@mkdir -p build
+	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc $< -framework AppKit -framework QuartzCore -o $@
+
+build/native-menu-geometry-probe: scripts/native-menu-geometry-probe.m
+	@mkdir -p build
+	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc $< -framework AppKit -framework ApplicationServices -o $@
+
+.PHONY: probe-buttons-restore
+probe-buttons-restore: build/buttons-restore-probe
+	@mkdir -p build/probe
+	./build/buttons-restore-probe "$(PREFIX)/libexec/mak4/build/window-buttons.dylib" "$(PREFIX)/libexec/mak4/assets/oxygen-buttons" > build/probe/buttons-restore.txt
+
 SERVER_BLUR := build/server-kawase.o build/filter-chain.o
 
 build/filter-chain.o: src/menubar/filter-chain.c src/menubar/filter-chain.h
