@@ -1696,6 +1696,18 @@ build/status-window-dispose-probe: scripts/status-window-dispose-probe.c build/s
 	@mkdir -p build/probe/status-owner-census
 	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wno-deprecated-declarations $< build/status-contract.o -framework AppKit -lobjc -o $@
 
+build/status-swiftui-dispose-probe: scripts/status-swiftui-dispose-probe.c
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fblocks -DMAK4_SWIFT_STATUS_MAIN -DMAK4_SWIFT_STATUS_OUTPUT='"$(CURDIR)/build/probe/status-model-rebuild/swift.txt"' $< -framework AppKit -lobjc -o $@
+
+build/status-swiftui-dispose-probe.dylib: scripts/status-swiftui-dispose-probe.c build/status-contract.o
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fblocks -dynamiclib -DMAK4_SWIFT_STATUS_OUTPUT='"$(CURDIR)/build/probe/status-model-rebuild/swift.txt"' $< build/status-contract.o -framework AppKit -lobjc -o $@
+
+.PHONY: probe-status-swiftui-model
+probe-status-swiftui-model: build/status-swiftui-dispose-probe build/status-swiftui-dispose-probe.dylib
+	@mkdir -p build/probe/status-model-rebuild
+	fixture=$$(MAK4_CUSTOM_STATUS_BUILD_ONLY=1 scripts/custom-status-probe); \
+	MAK4_PANEL_CHANNEL=retirement-probe ./build/status-swiftui-dispose-probe "$(CURDIR)/build/status-swiftui-dispose-probe.dylib" "$$fixture" "$(CURDIR)/build/probe/status-model-rebuild/swift-fixture.json"
+
 .PHONY: probe-status-owner-census probe-status-window-dispose
 probe-status-owner-census: build/status-owner-census
 	./build/status-owner-census
