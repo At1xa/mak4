@@ -1666,6 +1666,12 @@ probe-status-window-dispose: build/status-window-dispose-probe
 	./build/status-window-dispose-probe > build/probe/status-owner-census/dispose.txt
 	cat build/probe/status-owner-census/dispose.txt
 
+.PHONY: probe-status-custom-model
+probe-status-custom-model: build/status-window-dispose-probe
+	@mkdir -p build/probe/status-model-rebuild
+	./build/status-window-dispose-probe --custom-model > build/probe/status-model-rebuild/custom-kvo.txt
+	cat build/probe/status-model-rebuild/custom-kvo.txt
+
 build/reveal-probe: scripts/reveal-probe.mm
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) -fobjc-arc $< -framework AppKit -o $@
