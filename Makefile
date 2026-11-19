@@ -1710,6 +1710,12 @@ probe-status-custom-model: build/status-window-dispose-probe
 	./build/status-window-dispose-probe --custom-model > build/probe/status-model-rebuild/custom-kvo.txt
 	cat build/probe/status-model-rebuild/custom-kvo.txt
 
+.PHONY: probe-status-custom-cycles
+probe-status-custom-cycles: build/status-window-dispose-probe
+	@mkdir -p build/probe/status-model-rebuild
+	MAK4_PANEL_CHANNEL=retirement-probe ./build/status-window-dispose-probe --custom-cycles > build/probe/status-model-rebuild/custom-cycles.txt
+	cat build/probe/status-model-rebuild/custom-cycles.txt
+
 build/reveal-probe: scripts/reveal-probe.mm
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) -fobjc-arc $< -framework AppKit -o $@
