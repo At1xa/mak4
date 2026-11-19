@@ -10,6 +10,7 @@
 #include <unistd.h>
 
 #include "../src/menubar/status-contract.h"
+#include "../src/menubar/status-model.h"
 
 #define CHECK(e) do { \
         if (!(e)) { \
@@ -102,8 +103,7 @@ gateawake(id self, SEL selector)
 {
 	if (self == pausedwindow)
 		blocked++;
-	else
-		((void (*)(id, SEL))savedawake)(self, selector);
+	((void (*)(id, SEL))savedawake)(self, selector);
 }
 
 static void
@@ -329,6 +329,7 @@ customcycles(id item, id view, id window, id observer)
 	replicas = method("NSStatusItem", "_updateReplicants", "v16@0:8");
 	adjust = method("NSStatusItem", "_adjustLength", "v16@0:8");
 	awake = method("NSWindow", "_commonAwake", "v16@0:8");
+	CHECK(mak4_status_model_hold(window));
 	savedwake = method_setImplementation(wake, (IMP)gatewake);
 	savedmetrics = method_setImplementation(metrics, (IMP)gatemetrics);
 	savedreplicas = method_setImplementation(replicas, (IMP)gatereplicas);
@@ -358,6 +359,7 @@ customcycles(id item, id view, id window, id observer)
 		pool = objc_autoreleasePoolPush();
 		pauseditem = item;
 		pausedwindow = window;
+		mak4_status_model_pause(window);
 		registration = object_getIvar(item, cgsfield);
 		CHECK(registration);
 		((void (*)(id, SEL, signed char))objc_msgSend)(registration,
@@ -411,8 +413,7 @@ customcycles(id item, id view, id window, id observer)
 		start = milliseconds();
 		pool = objc_autoreleasePoolPush();
 		object_setIvarWithStrongDefault(item, windowfield, window);
-		((void (*)(id, SEL))savedawake)(window,
-		    sel_registerName("_commonAwake"));
+		mak4_status_model_awake(window);
 		((void (*)(id, SEL, id))objc_msgSend)(window,
 		    sel_registerName("setStatusBarView:"), view);
 		pauseditem = pausedwindow = nil;
@@ -450,6 +451,8 @@ customcycles(id item, id view, id window, id observer)
 	method_setImplementation(replicas, savedreplicas);
 	method_setImplementation(adjust, savedadjust);
 	method_setImplementation(awake, savedawake);
+	mak4_status_model_forget(window);
+	mak4_status_model_unhook();
 	perform(view, "release");
 	printf("PASS: custom model cycles preserve pixels, actions, KVO and "
 	    "native geometry; constraints=%u resizeCallbacks=%u "

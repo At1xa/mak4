@@ -15,7 +15,21 @@ releases backing resources of closed,
 detached base status-button models after both native item fields have been cleared.
 The function also finds earlier orphan models belonging to the same item.
 The disposal contract and instruction hash are checked before calling native code.
-Custom item subclasses and custom views require separate teardown admission.
+.Pp
+.Pa status-model.c
+retains custom status-window models without server backing.
+The admitted \f(CR_commonAwake\fR gate blocks backing recreation for retired models.
+Other windows continue through the native method.
+Automatic termination stays disabled while the custom-model lifecycle runs,
+so removing an owner's last server window does not end that owner.
+Restoration rebuilds backing on the same model, attaches the original custom
+view, then adjusts and wakes the item to restore registration and placement.
+.Pp
+Custom views require no windowless opt-in method.
+Views containing an \f(CRNSHostingView\fR keep the hosted fallback until detached
+input and state updates are admitted.
+Removed items release their retained model while the recreation gate remains
+active until lifecycle shutdown.
 .Pp
 .Fn mak4_status_lifecycle_inert
 also retires the window of an inert item, the
@@ -139,6 +153,10 @@ Writes
 .It Sy make probe-status-custom-cycles
 Checks eight backing teardown and restoration cycles on a retained custom
 window model with a drawing view and KVO observation.
+Uses the production
+.Pa status-model.c
+backing gate and restoration call.
+.Pp
 Retired phases require no own-process layer-25 window, no native item window
 field and no registration after wake, metrics, replication and frame pressure.
 Drawing, direct mouse callbacks and window-resize notifications stay active.
