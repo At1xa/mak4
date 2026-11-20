@@ -1,5 +1,6 @@
 #include <CommonCrypto/CommonDigest.h>
 #include <CoreGraphics/CoreGraphics.h>
+#include <dlfcn.h>
 #include <errno.h>
 #include <objc/message.h>
 #include <objc/runtime.h>
@@ -13,6 +14,8 @@
 #include <unistd.h>
 
 #include "../src/menubar/status-contract.h"
+#include "../src/menubar/status-model.h"
+#include "../src/menubar/status-pixels.h"
 
 #ifndef MAK4_SWIFT_STATUS_OUTPUT
 #error "Define MAK4_SWIFT_STATUS_OUTPUT under build/probe"
@@ -92,6 +95,8 @@ main(int argc, char **argv)
 #else
 extern void *objc_autoreleasePoolPush(void);
 extern void objc_autoreleasePoolPop(void *);
+static void check(int value, const char *expression, int line);
+#define CHECK(e) check(!!(e), #e, __LINE__)
 
 static FILE *report;
 static id pauseditem, pausedwindow;
@@ -110,10 +115,86 @@ static uint64_t pixelhash, initialhash;
 static CFAbsoluteTime statestart;
 static int popupmode;
 static unsigned popups;
-static IMP showpopup, movepanel, visiblewindow;
+static IMP showpopup, movepanel;
 static id statepopupwindow;
 static int inputmode;
 static CFAbsoluteTime inputstart;
+static int lifecyclemode;
+static int (*lifecyclehook)(void (*)(void), int);
+static int (*lifecycleretire)(void *);
+static int (*lifecycleunhook)(void);
+static const char *(*runtimecall)(const char *, const char *);
+static void (*runtimeunhook)(void);
+static CFDictionaryRef (*runtimestate)(void *);
+static mach_port_t runtimepixels;
+static uint64_t runtimeidentity, runtimehash;
+static unsigned runtimeframes;
+static int runtimechanged;
+static const char *runtimepath;
+
+static void
+runtimeinit(void)
+{
+	void *library;
+	FILE *config;
+	char service[256];
+
+	library = dlopen(runtimepath, RTLD_NOW | RTLD_LOCAL);
+	CHECK(library);
+	runtimecall = dlsym(library, "mak4_menubar_status_call");
+	runtimestate = dlsym(library, "mak4_status_lifecycle_state");
+	lifecycleretire = dlsym(library, "mak4_status_lifecycle_retire");
+	lifecycleunhook = dlsym(library, "mak4_status_lifecycle_unhook");
+	runtimeunhook = dlsym(library, "mak4_status_model_unhook");
+	CHECK(runtimecall && runtimestate && lifecycleretire &&
+	    lifecycleunhook && runtimeunhook);
+	snprintf(service, sizeof(service), "org.mak4.panel.status-pixels.%s",
+	    getenv("MAK4_PANEL_CHANNEL"));
+	CHECK(mak4_status_pixels_listen(service, &runtimepixels) ==
+	    KERN_SUCCESS);
+	config = fopen("build/probe/status-model-rebuild/runtime/bar.json",
+	    "w");
+	CHECK(config);
+	fputs("{\"integrated\":true,\"customViews\":true,"
+	    "\"location\":\"top\",\"thickness\":48}", config);
+	CHECK(!fclose(config));
+	CHECK(!strncmp(runtimecall("set",
+	    "build/probe/status-model-rebuild/runtime"), "PASS:", 5));
+}
+
+static void
+drainpixels(void)
+{
+	IOSurfaceRef surface;
+	pid_t owner;
+	uint64_t identity, hash;
+	unsigned char *bytes;
+	size_t x, y, width, height, stride;
+
+	while (runtimepixels && mak4_status_receive_pixels(runtimepixels, 0,
+	    &owner, &identity, &surface, NULL) == KERN_SUCCESS) {
+		CHECK(owner == getpid() && identity == runtimeidentity);
+		CHECK(IOSurfaceLock(surface, kIOSurfaceLockReadOnly, NULL) ==
+		    kIOReturnSuccess);
+		bytes = IOSurfaceGetBaseAddress(surface);
+		stride = IOSurfaceGetBytesPerRow(surface);
+		width = IOSurfaceGetWidth(surface) * 4;
+		height = IOSurfaceGetHeight(surface);
+		hash = UINT64_C(14695981039346656037);
+		for (y = 0; y < height; y++)
+			for (x = 0; x < width; x++) {
+				hash ^= bytes[y * stride + x];
+				hash *= UINT64_C(1099511628211);
+			}
+		IOSurfaceUnlock(surface, kIOSurfaceLockReadOnly, NULL);
+		CFRelease(surface);
+		if (!runtimeframes)
+			runtimehash = hash;
+		else if (hash != runtimehash)
+			runtimechanged = 1;
+		runtimeframes++;
+	}
+}
 static unsigned blocked, resized;
 static int tested;
 
@@ -133,8 +214,6 @@ check(int value, const char *expression, int line)
 	fflush(report);
 	exit(1);
 }
-
-#define CHECK(e) check(!!(e), #e, __LINE__)
 
 static void
 perform(id value, const char *name)
@@ -270,10 +349,13 @@ gatereplicas(id self, SEL selector)
 static void
 gateawake(id self, SEL selector)
 {
-	if (self == pausedwindow || (statephase != 2 && self == statehost))
+	if (self == pausedwindow || (statephase != 2 && self == statehost)) {
 		++blocked;
-	else
+		if (self == statewindow)
+			((void (*)(id, SEL))awake)(self, selector);
+	} else {
 		((void (*)(id, SEL))awake)(self, selector);
+	}
 }
 
 static unsigned long
@@ -451,18 +533,31 @@ staterestore(void)
 	}
 	windowfield = class_getInstanceVariable(objc_getClass("NSStatusItem"),
 	    "_fWindow");
-	object_setIvarWithStrongDefault(stateitem, windowfield, statewindow);
-	((void (*)(id, SEL))awake)(statewindow,
-	    sel_registerName("_commonAwake"));
+	if (lifecyclemode) {
+		if (runtimecall)
+			CHECK(!strncmp(runtimecall("restore", ""),
+			    "PASS:", 5));
+		else
+			CHECK(lifecycleunhook());
+		CHECK(object(stateview, "superview") == stateparent);
+	} else {
+		object_setIvarWithStrongDefault(stateitem, windowfield,
+		    statewindow);
+		mak4_status_model_awake(statewindow);
+	}
 	((void (*)(id, SEL))awake)(statehost,
 	    sel_registerName("_commonAwake"));
-	((void (*)(id, SEL, id))objc_msgSend)(stateparent,
-	    sel_registerName("addSubview:"), stateview);
-	((void (*)(id, SEL, id))objc_msgSend)(
-	    (id)objc_getClass("NSLayoutConstraint"),
-	    sel_registerName("activateConstraints:"), stateconstraints);
+	if (!lifecyclemode) {
+		((void (*)(id, SEL, id))objc_msgSend)(stateparent,
+		    sel_registerName("addSubview:"), stateview);
+		((void (*)(id, SEL, id))objc_msgSend)(
+		    (id)objc_getClass("NSLayoutConstraint"),
+		    sel_registerName("activateConstraints:"),
+		    stateconstraints);
+	}
 	pauseditem = pausedwindow = nil;
-	perform(stateitem, "_wakeStatusItem");
+	if (!lifecyclemode)
+		perform(stateitem, "_wakeStatusItem");
 	((void (*)(id, SEL))frontpanel)(statehost,
 	    sel_registerName("orderFrontRegardless"));
 }
@@ -503,17 +598,37 @@ clickmodel(void)
 	inputstart = CFAbsoluteTimeGetCurrent();
 	((void (*)(id, SEL, id, signed char))objc_msgSend)(application,
 	    sel_registerName("postEvent:atStart:"), up, 1);
-	((void (*)(id, SEL, id))objc_msgSend)(stateview,
-	    sel_registerName("mouseDown:"), down);
+	if (runtimecall) {
+		char input[256];
+		snprintf(input, sizeof(input), "%llu 1 %.9f %.9f %.9f 0",
+		    (unsigned long long)runtimeidentity, point.x, point.y,
+		    time);
+		CHECK(!strncmp(runtimecall("remote-input", input),
+		    "PASS:", 5));
+	} else {
+		((void (*)(id, SEL, id))objc_msgSend)(stateview,
+		    sel_registerName("mouseDown:"), down);
+	}
 	event = ((id (*)(id, SEL, unsigned long, id, id, signed char))
 	    objc_msgSend)(application,
 	    sel_registerName("nextEventMatchingMask:untilDate:"
 	        "inMode:dequeue:"),
 	    1UL << 2, object((id)objc_getClass("NSDate"), "distantPast"),
 	    (id)kCFRunLoopDefaultMode, 1);
-	if (event)
-		((void (*)(id, SEL, id))objc_msgSend)(stateview,
-		    sel_registerName("mouseUp:"), event);
+	if (event) {
+		if (runtimecall) {
+			char input[256];
+			snprintf(input, sizeof(input),
+			    "%llu 2 %.9f %.9f %.9f 0",
+			    (unsigned long long)runtimeidentity, point.x,
+			    point.y, time);
+			CHECK(!strncmp(runtimecall("remote-input", input),
+			    "PASS:", 5));
+		} else {
+			((void (*)(id, SEL, id))objc_msgSend)(stateview,
+			    sel_registerName("mouseUp:"), event);
+		}
+	}
 	CFRunLoopRunInMode(kCFRunLoopDefaultMode, .05, 0);
 	CHECK(popups == 1 && !statuswindows());
 }
@@ -525,6 +640,11 @@ fits(id self, SEL selector)
 
 	size = ((CGSize (*)(id, SEL))fitting)(self, selector);
 	fitcalls++;
+	if (runtimecall) {
+		drainpixels();
+		if (!runtimechanged)
+			return size;
+	}
 	if (self == stateview && statephase == 1 &&
 	    size.width > initialsize.width + 10) {
 		CHECK(object(stateview, "window") ==
@@ -601,7 +721,13 @@ shown(id self, SEL selector, CGRect rect, id view, unsigned long edge)
 		object(statepopupwindow, "retain");
 		CHECK(((signed char (*)(id, SEL))objc_msgSend)(self,
 		    sel_registerName("isShown")));
-		CHECK(object(statepopupwindow, "parentWindow") == statewindow);
+		if (runtimecall) {
+			id parent = object(statepopupwindow, "parentWindow");
+			CHECK(parent && number(parent, "windowNumber") <= 0);
+		} else {
+			CHECK(object(statepopupwindow, "parentWindow") ==
+			    statewindow);
+		}
 		CHECK(!statuswindows());
 		CHECK(number(statewindow, "windowNumber") == -1);
 		CHECK(number(statehost, "windowNumber") == -1);
@@ -616,14 +742,6 @@ shown(id self, SEL selector, CGRect rect, id view, unsigned long edge)
 			    1000 * (CFAbsoluteTimeGetCurrent() - inputstart));
 		fflush(report);
 	}
-}
-
-static signed char
-modelvisible(id self, SEL selector)
-{
-	if (self == statewindow && statephase == 3)
-		return 1;
-	return ((signed char (*)(id, SEL))visiblewindow)(self, selector);
 }
 
 static void
@@ -685,14 +803,38 @@ fronted(id self, SEL selector)
 	fitting = method_getImplementation(fittingmethod);
 	initialsize = ((CGSize (*)(id, SEL))fitting)(stateview,
 	    sel_registerName("fittingSize"));
+	if (runtimepath)
+		runtimeinit();
+	if (lifecyclemode) {
+		windows = (CFArrayRef)object(stateview, "constraints");
+		for (i = 0; i < CFArrayGetCount(windows); i++) {
+			candidate = (id)CFArrayGetValueAtIndex(windows, i);
+			fprintf(report, "viewConstraint=%s constant=%.3f "
+			    "self=%d "
+			    "second=%p\n", object_getClassName(candidate),
+			    ((double (*)(id, SEL))objc_msgSend)(candidate,
+			        sel_registerName("constant")),
+			    object(candidate, "firstItem") == stateview,
+			    (void *)object(candidate, "secondItem"));
+		}
+	}
 	objc_autoreleasePoolPop(fixturepool);
 	fixturepool = NULL;
-	wake = method_setImplementation(method("NSStatusItem",
-	    "_wakeStatusItem", "v16@0:8"), (IMP)gatewake);
-	metrics = method_setImplementation(method("NSStatusItem",
-	    "_updateItemForMetrics:", "v24@0:8@16"), (IMP)gatemetrics);
-	replicas = method_setImplementation(method("NSStatusItem",
-	    "_updateReplicants", "v16@0:8"), (IMP)gatereplicas);
+	if (lifecyclemode) {
+		pool = objc_autoreleasePoolPush();
+		if (!runtimecall)
+			CHECK(lifecyclehook(NULL, 1));
+		CHECK(lifecycleretire(stateitem));
+		objc_autoreleasePoolPop(pool);
+	} else {
+		CHECK(mak4_status_model_hold(statewindow));
+		wake = method_setImplementation(method("NSStatusItem",
+		    "_wakeStatusItem", "v16@0:8"), (IMP)gatewake);
+		metrics = method_setImplementation(method("NSStatusItem",
+		    "_updateItemForMetrics:", "v24@0:8@16"), (IMP)gatemetrics);
+		replicas = method_setImplementation(method("NSStatusItem",
+		    "_updateReplicants", "v16@0:8"), (IMP)gatereplicas);
+	}
 	awake = method_setImplementation(method("NSWindow", "_commonAwake",
 	    "v16@0:8"), (IMP)gateawake);
 	pauseditem = stateitem;
@@ -702,24 +844,47 @@ fronted(id self, SEL selector)
 	cgsfield = class_getInstanceVariable(objc_getClass("NSStatusItem"),
 	    "_cgsItem");
 	pool = objc_autoreleasePoolPush();
-	((void (*)(id, SEL, signed char))objc_msgSend)(
-	    object_getIvar(stateitem, cgsfield),
-	    sel_registerName("setInstalled:"), 0);
-	perform(stateitem, "_removeAllReplicants");
-	perform(stateview, "removeFromSuperview");
-	object_setIvarWithStrongDefault(stateitem, windowfield, nil);
-	object_setIvarWithStrongDefault(stateitem, cgsfield, nil);
-	perform(statewindow, "close");
-	perform(statewindow, "_termWindowIfOwner");
+	if (!lifecyclemode) {
+		((void (*)(id, SEL, signed char))objc_msgSend)(
+		    object_getIvar(stateitem, cgsfield),
+		    sel_registerName("setInstalled:"), 0);
+		perform(stateitem, "_removeAllReplicants");
+		perform(stateview, "removeFromSuperview");
+		object_setIvarWithStrongDefault(stateitem, windowfield, nil);
+		object_setIvarWithStrongDefault(stateitem, cgsfield, nil);
+		perform(statewindow, "close");
+		perform(statewindow, "_termWindowIfOwner");
+	}
 	perform(statehost, "_termWindowIfOwner");
 	objc_autoreleasePoolPop(pool);
 	for (i = 0; i < 20 && statuswindows(); i++)
 		CFRunLoopRunInMode(kCFRunLoopDefaultMode, .01, 0);
-	CHECK(!statuswindows() && !object(stateview, "window"));
-	if (statemode == 2)
-		((void (*)(id, SEL, id))objc_msgSend)(
-		    object(statewindow, "contentView"),
-		    sel_registerName("addSubview:"), stateview);
+	CHECK(!statuswindows());
+	if (!lifecyclemode)
+		CHECK(!object(stateview, "window"));
+	if (statemode == 2 && !lifecyclemode)
+		CHECK(mak4_status_model_attach(statewindow, stateview));
+	if (runtimecall) {
+		char layout[512];
+		int64_t identity = 0;
+		CFDictionaryRef record = runtimestate(stateitem);
+		CHECK(record && CFNumberGetValue(CFDictionaryGetValue(record,
+		    CFSTR("identity")), kCFNumberSInt64Type, &identity));
+		runtimeidentity = identity;
+		runtimecall("refresh", "");
+		snprintf(layout, sizeof(layout), "%d 1000 800 48 1", getpid());
+		runtimecall("remote-status-layout", layout);
+		snprintf(layout, sizeof(layout),
+		    "[{\"window\":%lld,\"visible\":true,"
+		    "\"frame\":\"{{1000,800},{80,48}}\","
+		    "\"cell\":\"{80,48}\",\"scale\":1}]", (long long)identity);
+		runtimecall("remote-layout", layout);
+		for (i = 0; i < 100 && !runtimeframes; i++) {
+			CFRunLoopRunInMode(kCFRunLoopDefaultMode, .01, 0);
+			drainpixels();
+		}
+		CHECK(runtimeframes && !runtimechanged);
+	}
 	CHECK(pixels(stateview));
 	initialhash = pixelhash;
 	statephase = 1;
@@ -752,25 +917,34 @@ removed(id self, SEL selector, id item)
 		        sel_registerName("fittingSize")).width,
 		    initialsize.width);
 		CHECK(statephase == 2);
+		if (runtimecall) {
+			CHECK(runtimechanged);
+			fprintf(report, "runtimeFrames=%u changed=1\n",
+			    runtimeframes);
+		}
+		if (lifecyclemode)
+			CHECK(((CGSize (*)(id, SEL))fitting)(stateview,
+			    sel_registerName("fittingSize")).width >
+			    initialsize.width + 10);
 		fprintf(report, "PASS: SwiftUI %s without source backing "
 		    "and native restoration.\n",
 		    inputmode ? "input and popup" :
 		    popupmode ? "popup" : "state updates");
 		fflush(report);
-		method_setImplementation(method("NSStatusItem",
-		    "_wakeStatusItem", "v16@0:8"), wake);
-		method_setImplementation(method("NSStatusItem",
-		    "_updateItemForMetrics:", "v24@0:8@16"), metrics);
-		method_setImplementation(method("NSStatusItem",
-		    "_updateReplicants", "v16@0:8"), replicas);
+		if (!lifecyclemode) {
+			method_setImplementation(method("NSStatusItem",
+			    "_wakeStatusItem", "v16@0:8"), wake);
+			method_setImplementation(method("NSStatusItem",
+			    "_updateItemForMetrics:", "v24@0:8@16"), metrics);
+			method_setImplementation(method("NSStatusItem",
+			    "_updateReplicants", "v16@0:8"), replicas);
+		}
 		method_setImplementation(method("NSWindow", "_commonAwake",
 		    "v16@0:8"), awake);
 		method_setImplementation(method("NSPanel",
 		    "orderFrontRegardless", "v16@0:8"), frontpanel);
 		if (popupmode) {
 			CHECK(popups == 1);
-			method_setImplementation(method("NSWindow",
-			    "isVisible", "B16@0:8"), visiblewindow);
 			method_setImplementation(method("NSPopover",
 			    "showRelativeToRect:ofView:preferredEdge:",
 			    "v64@0:8{CGRect={CGPoint=dd}{CGSize=dd}}16@48Q56"),
@@ -779,6 +953,10 @@ removed(id self, SEL selector, id item)
 			    "setFrameOrigin:", "v32@0:8{CGPoint=dd}16"),
 			    movepanel);
 		}
+		mak4_status_model_forget(statewindow);
+		mak4_status_model_unhook();
+		if (runtimeunhook)
+			runtimeunhook();
 		((void (*)(id, SEL, id))removeitem)(self, selector, item);
 		perform(stateconstraints, "release");
 		perform(stateparent, "release");
@@ -786,6 +964,9 @@ removed(id self, SEL selector, id item)
 		perform(statehost, "release");
 		perform(statewindow, "release");
 		perform(stateitem, "release");
+		if (runtimepixels)
+			mach_port_mod_refs(mach_task_self(), runtimepixels,
+			    MACH_PORT_RIGHT_RECEIVE, -1);
 		return;
 	}
 
@@ -857,6 +1038,23 @@ start(void)
 	    *getenv("MAK4_SWIFT_STATUS_POPUP");
 	inputmode = getenv("MAK4_SWIFT_STATUS_INPUT") &&
 	    *getenv("MAK4_SWIFT_STATUS_INPUT");
+	lifecyclemode = getenv("MAK4_SWIFT_STATUS_LIFECYCLE") &&
+	    *getenv("MAK4_SWIFT_STATUS_LIFECYCLE");
+	runtimepath = getenv("MAK4_SWIFT_STATUS_RUNTIME");
+	if (runtimepath && !*runtimepath)
+		runtimepath = NULL;
+	if (runtimepath)
+		lifecyclemode = 1;
+	if (lifecyclemode) {
+		inputmode = 1;
+		lifecyclehook = dlsym(RTLD_DEFAULT,
+		    "mak4_status_lifecycle_hook");
+		lifecycleretire = dlsym(RTLD_DEFAULT,
+		    "mak4_status_lifecycle_retire");
+		lifecycleunhook = dlsym(RTLD_DEFAULT,
+		    "mak4_status_lifecycle_unhook");
+		CHECK(lifecyclehook && lifecycleretire && lifecycleunhook);
+	}
 	if (inputmode)
 		popupmode = 1;
 	if (popupmode)
@@ -871,11 +1069,6 @@ start(void)
 		    method_getTypeEncoding(method));
 	}
 	if (popupmode) {
-		method = class_getInstanceMethod(objc_getClass("NSWindow"),
-		    sel_registerName("isVisible"));
-		CHECK(method);
-		visiblewindow = method_setImplementation(method,
-		    (IMP)modelvisible);
 		method = class_getInstanceMethod(objc_getClass("NSPopover"),
 		    sel_registerName("showRelativeToRect:ofView:"
 		        "preferredEdge:"));
