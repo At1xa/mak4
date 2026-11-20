@@ -108,6 +108,12 @@ static unsigned fitcalls;
 static CFRunLoopTimerRef statetimer;
 static uint64_t pixelhash, initialhash;
 static CFAbsoluteTime statestart;
+static int popupmode;
+static unsigned popups;
+static IMP showpopup, movepanel, visiblewindow;
+static id statepopupwindow;
+static int inputmode;
+static CFAbsoluteTime inputstart;
 static unsigned blocked, resized;
 static int tested;
 
@@ -195,6 +201,8 @@ statuswindows(void)
 	CFDictionaryRef window;
 	CFIndex i;
 	int owner, layer;
+	long candidate;
+	id model, application;
 	unsigned count = 0;
 
 	windows = CGWindowListCopyWindowInfo(kCGWindowListOptionAll,
@@ -206,7 +214,27 @@ statuswindows(void)
 		    kCGWindowOwnerPID), kCFNumberIntType, &owner));
 		CHECK(CFNumberGetValue(CFDictionaryGetValue(window,
 		    kCGWindowLayer), kCFNumberIntType, &layer));
-		count += owner == getpid() && layer == 25;
+		if (owner != getpid() || layer != 25)
+			continue;
+		if (statephase == 3) {
+			CFNumberGetValue(CFDictionaryGetValue(window,
+			    kCGWindowNumber), kCFNumberLongType, &candidate);
+			application = object(
+			    (id)objc_getClass("NSApplication"),
+			    "sharedApplication");
+			model = ((id (*)(id, SEL, long))objc_msgSend)(
+			    application,
+			    sel_registerName("windowWithWindowNumber:"),
+			    candidate);
+			if (model && model == statepopupwindow)
+				continue;
+			fprintf(report, "retiredCandidate=%ld class=%s "
+			    "modelNumber=%ld hostNumber=%ld\n", candidate,
+			    model ? object_getClassName(model) : "none",
+			    number(statewindow, "windowNumber"),
+			    number(statehost, "windowNumber"));
+		}
+		count++;
 	}
 	CFRelease(windows);
 	return count;
@@ -416,9 +444,11 @@ staterestore(void)
 	Ivar windowfield;
 
 	statephase = 2;
-	CFRunLoopTimerInvalidate(statetimer);
-	CFRelease(statetimer);
-	statetimer = NULL;
+	if (statetimer) {
+		CFRunLoopTimerInvalidate(statetimer);
+		CFRelease(statetimer);
+		statetimer = NULL;
+	}
 	windowfield = class_getInstanceVariable(objc_getClass("NSStatusItem"),
 	    "_fWindow");
 	object_setIvarWithStrongDefault(stateitem, windowfield, statewindow);
@@ -435,6 +465,57 @@ staterestore(void)
 	perform(stateitem, "_wakeStatusItem");
 	((void (*)(id, SEL))frontpanel)(statehost,
 	    sel_registerName("orderFrontRegardless"));
+}
+
+static id
+mouse(unsigned long type, CGPoint point, double time)
+{
+	return ((id (*)(id, SEL, unsigned long, CGPoint, unsigned long,
+	    double, long, id, long, long, float))objc_msgSend)(
+	    (id)objc_getClass("NSEvent"),
+	    sel_registerName("mouseEventWithType:location:modifierFlags:"
+	        "timestamp:windowNumber:context:eventNumber:"
+	        "clickCount:pressure:"),
+	    type, point, 0, time, 0, nil, 0, 1, 1.0f);
+}
+
+static void
+clickmodel(void)
+{
+	CGRect bounds;
+	CGPoint point;
+	id application, down, up, event;
+	double time;
+
+	application = object((id)objc_getClass("NSApplication"),
+	    "sharedApplication");
+	bounds = ((CGRect (*)(id, SEL))objc_msgSend)(stateview,
+	    sel_registerName("bounds"));
+	point = CGPointMake(CGRectGetMidX(bounds), CGRectGetMidY(bounds));
+	point = ((CGPoint (*)(id, SEL, CGPoint, id))objc_msgSend)(stateview,
+	    sel_registerName("convertPoint:toView:"), point, nil);
+	time = ((double (*)(id, SEL))objc_msgSend)(
+	    object((id)objc_getClass("NSProcessInfo"), "processInfo"),
+	    sel_registerName("systemUptime"));
+	down = mouse(1, point, time);
+	up = mouse(2, point, time + .001);
+	CHECK(down && up);
+	inputstart = CFAbsoluteTimeGetCurrent();
+	((void (*)(id, SEL, id, signed char))objc_msgSend)(application,
+	    sel_registerName("postEvent:atStart:"), up, 1);
+	((void (*)(id, SEL, id))objc_msgSend)(stateview,
+	    sel_registerName("mouseDown:"), down);
+	event = ((id (*)(id, SEL, unsigned long, id, id, signed char))
+	    objc_msgSend)(application,
+	    sel_registerName("nextEventMatchingMask:untilDate:"
+	        "inMode:dequeue:"),
+	    1UL << 2, object((id)objc_getClass("NSDate"), "distantPast"),
+	    (id)kCFRunLoopDefaultMode, 1);
+	if (event)
+		((void (*)(id, SEL, id))objc_msgSend)(stateview,
+		    sel_registerName("mouseUp:"), event);
+	CFRunLoopRunInMode(kCFRunLoopDefaultMode, .05, 0);
+	CHECK(popups == 1 && !statuswindows());
 }
 
 static CGSize
@@ -463,7 +544,16 @@ fits(id self, SEL selector)
 		    1000 * (CFAbsoluteTimeGetCurrent() - statestart),
 		    statemode == 2 ? "unbacked-model" : "none");
 		fflush(report);
-		staterestore();
+		if (popupmode) {
+			statephase = 3;
+			CFRunLoopTimerInvalidate(statetimer);
+			CFRelease(statetimer);
+			statetimer = NULL;
+			if (inputmode)
+				clickmodel();
+		} else {
+			staterestore();
+		}
 	}
 	return size;
 }
@@ -496,6 +586,56 @@ hosting(id view)
 			return found;
 	}
 	return nil;
+}
+
+static void
+shown(id self, SEL selector, CGRect rect, id view, unsigned long edge)
+{
+	((void (*)(id, SEL, CGRect, id, unsigned long))showpopup)(self,
+	    selector, rect, view, edge);
+	if (statephase == 3) {
+		CHECK(!statepopupwindow);
+		statepopupwindow = object(object(object(self,
+		    "contentViewController"), "view"), "window");
+		CHECK(statepopupwindow);
+		object(statepopupwindow, "retain");
+		CHECK(((signed char (*)(id, SEL))objc_msgSend)(self,
+		    sel_registerName("isShown")));
+		CHECK(object(statepopupwindow, "parentWindow") == statewindow);
+		CHECK(!statuswindows());
+		CHECK(number(statewindow, "windowNumber") == -1);
+		CHECK(number(statehost, "windowNumber") == -1);
+		CHECK(!object_getIvar(stateitem, class_getInstanceVariable(
+		    objc_getClass("NSStatusItem"), "_fWindow")));
+		CHECK(!object_getIvar(stateitem, class_getInstanceVariable(
+		    objc_getClass("NSStatusItem"), "_cgsItem")));
+		popups++;
+		fprintf(report, "retiredPopups=%u\n", popups);
+		if (inputmode)
+			fprintf(report, "inputToPopupMs=%.3f\n",
+			    1000 * (CFAbsoluteTimeGetCurrent() - inputstart));
+		fflush(report);
+	}
+}
+
+static signed char
+modelvisible(id self, SEL selector)
+{
+	if (self == statewindow && statephase == 3)
+		return 1;
+	return ((signed char (*)(id, SEL))visiblewindow)(self, selector);
+}
+
+static void
+moved(id self, SEL selector, CGPoint point)
+{
+	if (self == statehost && statephase == 3) {
+		CHECK(popups && !statuswindows());
+		staterestore();
+		perform(statepopupwindow, "release");
+		statepopupwindow = nil;
+	}
+	((void (*)(id, SEL, CGPoint))movepanel)(self, selector, point);
 }
 
 static void
@@ -612,9 +752,10 @@ removed(id self, SEL selector, id item)
 		        sel_registerName("fittingSize")).width,
 		    initialsize.width);
 		CHECK(statephase == 2);
-		fputs("PASS: SwiftUI state updates without server windows "
+		fprintf(report, "PASS: SwiftUI %s without source backing "
 		    "and native restoration.\n",
-		    report);
+		    inputmode ? "input and popup" :
+		    popupmode ? "popup" : "state updates");
 		fflush(report);
 		method_setImplementation(method("NSStatusItem",
 		    "_wakeStatusItem", "v16@0:8"), wake);
@@ -626,6 +767,18 @@ removed(id self, SEL selector, id item)
 		    "v16@0:8"), awake);
 		method_setImplementation(method("NSPanel",
 		    "orderFrontRegardless", "v16@0:8"), frontpanel);
+		if (popupmode) {
+			CHECK(popups == 1);
+			method_setImplementation(method("NSWindow",
+			    "isVisible", "B16@0:8"), visiblewindow);
+			method_setImplementation(method("NSPopover",
+			    "showRelativeToRect:ofView:preferredEdge:",
+			    "v64@0:8{CGRect={CGPoint=dd}{CGSize=dd}}16@48Q56"),
+			    showpopup);
+			method_setImplementation(method("NSPanel",
+			    "setFrameOrigin:", "v32@0:8{CGPoint=dd}16"),
+			    movepanel);
+		}
 		((void (*)(id, SEL, id))removeitem)(self, selector, item);
 		perform(stateconstraints, "release");
 		perform(stateparent, "release");
@@ -700,6 +853,14 @@ start(void)
 	if (statemode &&
 	    !strcmp(getenv("MAK4_SWIFT_STATUS_STATE"), "attached"))
 		statemode = 2;
+	popupmode = getenv("MAK4_SWIFT_STATUS_POPUP") &&
+	    *getenv("MAK4_SWIFT_STATUS_POPUP");
+	inputmode = getenv("MAK4_SWIFT_STATUS_INPUT") &&
+	    *getenv("MAK4_SWIFT_STATUS_INPUT");
+	if (inputmode)
+		popupmode = 1;
+	if (popupmode)
+		statemode = 2;
 	if (statemode) {
 		method = class_getInstanceMethod(objc_getClass("NSPanel"),
 		    sel_registerName("orderFrontRegardless"));
@@ -707,6 +868,25 @@ start(void)
 		frontpanel = method_getImplementation(method);
 		class_replaceMethod(objc_getClass("NSPanel"),
 		    sel_registerName("orderFrontRegardless"), (IMP)fronted,
+		    method_getTypeEncoding(method));
+	}
+	if (popupmode) {
+		method = class_getInstanceMethod(objc_getClass("NSWindow"),
+		    sel_registerName("isVisible"));
+		CHECK(method);
+		visiblewindow = method_setImplementation(method,
+		    (IMP)modelvisible);
+		method = class_getInstanceMethod(objc_getClass("NSPopover"),
+		    sel_registerName("showRelativeToRect:ofView:"
+		        "preferredEdge:"));
+		CHECK(method);
+		showpopup = method_setImplementation(method, (IMP)shown);
+		method = class_getInstanceMethod(objc_getClass("NSPanel"),
+		    sel_registerName("setFrameOrigin:"));
+		CHECK(method);
+		movepanel = method_getImplementation(method);
+		class_replaceMethod(objc_getClass("NSPanel"),
+		    sel_registerName("setFrameOrigin:"), (IMP)moved,
 		    method_getTypeEncoding(method));
 	}
 }

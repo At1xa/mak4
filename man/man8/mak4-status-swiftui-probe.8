@@ -8,6 +8,10 @@
 .Cm make probe-status-swiftui-model
 .Pp
 .Cm make probe-status-swiftui-state
+.Pp
+.Cm make probe-status-swiftui-popup
+.Pp
+.Cm make probe-status-swiftui-input
 .Sh DESCRIPTION
 The probes run
 .Pa scripts/custom-status-probe.swift
@@ -31,7 +35,22 @@ raster contents before restoration.
 Restores both original window models before the fixture's popup checks.
 The fixture must then pass its existing anchoring, movement and restoration
 checks too.
+.It Cm probe-status-swiftui-popup
+Keeps both source windows retired through the fixture's first popup.
+The unbacked model reports logical visibility so SwiftUI presents the popup.
+Checks that the real popup's parent is that model and that neither native
+registration nor source backing returns.
+The source census excludes only the window obtained from that popup.
+.It Cm probe-status-swiftui-input
+Forwards a mouse press and release directly to the hosting view while both
+source windows remain retired.
+Requires the button's action to open the popup before the fixture sets its
+presentation binding.
+Restores native backing before the subsequent movement and restoration checks.
 .El
+.Pp
+\f(CRinputToPopupMs\fR measures event forwarding through the return of popup presentation.
+The measurement excludes completion of the native popup animation.
 .Pp
 The native routines, instruction hashes and build admission are documented in
 .Xr mak4-status-lifecycle 9 .
@@ -44,6 +63,10 @@ selects the state probe with an unbacked model.
 tests the same state mutation with no window object attached.
 The detached diagnostic exits nonzero when the view fails to reflect the
 state change.
+.It Ev MAK4_SWIFT_STATUS_POPUP
+A nonempty value selects the popup probe.
+.It Ev MAK4_SWIFT_STATUS_INPUT
+A nonempty value selects the input and popup probe.
 .El
 .Sh FILES
 .Bl -tag -width Ds
@@ -59,7 +82,7 @@ Nonzero means an assertion, fixture check, load or child process failed.
 .Xr mak4-status-items 7 ,
 .Xr mak4-status-lifecycle 9
 .Sh CAVEATS
-The state probe covers one fixture and restores native backing before popup
-checks.
-Input, accessibility and popup anchoring while backing is retired
-remain unproved.
+The probes cover one fixture.
+Accessibility, other event types and movement during retirement remain unproved.
+The state probe restores native backing before popup checks; popup and input
+probes restore backing before movement checks.
