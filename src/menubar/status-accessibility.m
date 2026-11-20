@@ -2,36 +2,29 @@
 #import <objc/runtime.h>
 
 #include "status-accessibility.h"
-
-static int
-enabled(NSView *view)
-{
-	return view && (![view isKindOfClass:NSControl.class] ||
-	    [(NSControl *)view isEnabled]);
-}
+#include "status-ax-target.h"
 
 NSDictionary *
 mak4_status_accessibility(NSView *view, int menu)
 {
 	NSString *label;
-	int actionable;
+	id target;
 
 	@try {
+		target = (__bridge id)mak4_status_ax_target((__bridge void *)view);
 		label = view.accessibilityLabel;
+		if (!label.length)
+			label = [target accessibilityLabel];
 		if (!label.length && [view isKindOfClass:NSButton.class])
 			label = [(NSButton *)view title];
 		if (!label.length)
 			label = view.toolTip;
 		if (!label.length)
 			label = NSProcessInfo.processInfo.processName;
-		actionable = menu || ([view isKindOfClass:NSButton.class] ?
-		    [(NSButton *)view action] != NULL :
-		    class_getMethodImplementation(view.class,
-		    @selector(accessibilityPerformPress)) !=
-		    class_getMethodImplementation(NSView.class,
-		    @selector(accessibilityPerformPress)));
 		return @{ @"axLabel": label ?: @"",
-		    @"axEnabled": @(enabled(view) && actionable) };
+		    @"axEnabled": @(mak4_status_ax_enabled((__bridge void *)view) &&
+		        (menu || (target && mak4_status_ax_enabled(
+		            (__bridge void *)target)))) };
 	} @catch (NSException *exception) {
 		(void)exception;
 		return @{ @"axLabel": @"", @"axEnabled": @NO };
@@ -42,17 +35,20 @@ int
 mak4_status_accessibility_press(NSView *view)
 {
 	NSButton *button;
+	id target;
 
 	@try {
-		if (!enabled(view))
+		target = (__bridge id)mak4_status_ax_target((__bridge void *)view);
+		if (!mak4_status_ax_enabled((__bridge void *)view) ||
+		    !mak4_status_ax_enabled((__bridge void *)target))
 			return 0;
 		/* AppKit refuses AX press on a windowless NSStatusBarButton. */
-		if ([view isKindOfClass:NSButton.class]) {
-			button = (NSButton *)view;
+		if ([target isKindOfClass:NSButton.class]) {
+			button = (NSButton *)target;
 			return button.action && [button sendAction:button.action
 			    to:button.target];
 		}
-		return [view accessibilityPerformPress];
+		return [target accessibilityPerformPress];
 	} @catch (NSException *exception) {
 		(void)exception;
 		return 0;

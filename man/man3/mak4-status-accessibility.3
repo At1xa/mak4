@@ -1,0 +1,66 @@
+.Dd $Mdocdate$
+.Dt MAK4-STATUS-ACCESSIBILITY 3
+.Os mak4
+.Sh NAME
+.Nm mak4-status-accessibility
+.Nd select an item's public accessibility action
+.Sh SYNOPSIS
+.Bd -literal
+#include \(dqstatus-ax-target.h\(dq
+
+void *mak4_status_ax_target(void *root);
+int mak4_status_ax_enabled(void *value);
+.Ed
+.Sh DESCRIPTION
+Call on the main thread with own-process Cocoa accessibility objects.
+The C module uses public selectors and keeps no cached action objects.
+.Pp
+.Fn mak4_status_ax_target
+prefers the root's explicit action.
+Otherwise the function selects a unique action among the root's accessibility
+children, stopping descent at each action.
+Selection rejects multiple action targets rather than guessing.
+Traversal is limited to 256 objects and 16 descendant levels.
+Cycles and oversized trees return null.
+.Pp
+.Fn mak4_status_ax_enabled
+checks control enablement for views and public
+accessibility enablement for other accessibility objects.
+Disabled controls remain disabled.
+Missing enablement selectors do not disable an otherwise valid object.
+.Pp
+The Cocoa bridge in
+.Pa status-accessibility.m
+preserves an explicit root label
+and otherwise uses the selected target's label.
+The bridge invokes the target's press action and keeps exception handling and
+native button dispatch in Objective-C.
+The bridge's menu path remains available when no direct press action exists.
+.Sh RETURN VALUES
+.Fn mak4_status_ax_target
+returns the borrowed action object or null.
+The result belongs to the current accessibility tree; do not cache the result.
+.Pp
+.Fn mak4_status_ax_enabled
+returns 1 for an enabled object and 0 for a disabled
+or null object.
+.Sh TESTS
+.Sy make test-status-ax-target
+checks unique descendants, disabled controls,
+multiple targets and a cyclic tree.
+.Pp
+.Sy make test-tray-accessibility
+checks the Cocoa bridge and panel action.
+.Pp
+.Sy make probe-status-swiftui-accessibility
+checks the real retired SwiftUI
+button's metadata, popup action and moved-slot anchoring.
+See
+.Xr mak4-status-swiftui-probe 8 .
+.Sh SEE ALSO
+.Xr mak4-status-swiftui-probe 8 ,
+.Xr mak4-status-lifecycle 9
+.Sh CAVEATS
+This module selects one action and does not forward an arbitrary accessibility
+hierarchy or provide navigation among multiple controls.
+The Cocoa bridge catches exceptions from application accessibility methods.
