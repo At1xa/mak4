@@ -59,8 +59,14 @@ updated fitting width to survive native restoration.
 Loads the status runtime and receives its actual IOSurface publications.
 Requires a changed frame after observed state changes, before manual drawing
 or input can mask a stale renderer.
-Sends mouse input through \f(CRremote-input\fR, checks popup presentation without
-source backing, and restores the same native model and view parent.
+Sends mouse input through \f(CRremote-input\fR and checks popup presentation
+without source backing.
+.Pp
+Moves the slot by -250,-300 points and opens a second popup at the new
+anchor before native restoration.
+Checks zero source backings at each popup and after movement.
+Waits for the second popup's dismissal before restoring the same native
+model and view parent.
 .El
 .Pp
 \f(CRinputToPopupMs\fR measures event forwarding through the return of popup presentation.
@@ -103,6 +109,7 @@ Nonzero means an assertion, fixture check, load or child process failed.
 .Xr mak4-status-lifecycle 9
 .Sh CAVEATS
 The probes cover one fixture.
-Accessibility, other event types and movement during retirement remain unproved.
+Accessibility and other event types remain unproved.
+The runtime probe covers a moved slot, not Space or display transitions.
 The state probe restores native backing before popup checks; popup and input
 probes restore backing before movement checks.

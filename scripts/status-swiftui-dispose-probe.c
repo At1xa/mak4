@@ -2,6 +2,7 @@
 #include <CoreGraphics/CoreGraphics.h>
 #include <dlfcn.h>
 #include <errno.h>
+#include <math.h>
 #include <objc/message.h>
 #include <objc/runtime.h>
 #include <ptrauth.h>
@@ -117,6 +118,7 @@ static int popupmode;
 static unsigned popups;
 static IMP showpopup, movepanel;
 static id statepopupwindow;
+static id statepopover;
 static int inputmode;
 static CFAbsoluteTime inputstart;
 static int lifecyclemode;
@@ -580,6 +582,7 @@ clickmodel(void)
 	CGRect bounds;
 	CGPoint point;
 	id application, down, up, event;
+	unsigned before = popups;
 	double time;
 
 	application = object((id)objc_getClass("NSApplication"),
@@ -630,7 +633,7 @@ clickmodel(void)
 		}
 	}
 	CFRunLoopRunInMode(kCFRunLoopDefaultMode, .05, 0);
-	CHECK(popups == 1 && !statuswindows());
+	CHECK(popups == before + 1 && !statuswindows());
 }
 
 static CGSize
@@ -718,6 +721,7 @@ shown(id self, SEL selector, CGRect rect, id view, unsigned long edge)
 		statepopupwindow = object(object(object(self,
 		    "contentViewController"), "view"), "window");
 		CHECK(statepopupwindow);
+		statepopover = self;
 		object(statepopupwindow, "retain");
 		CHECK(((signed char (*)(id, SEL))objc_msgSend)(self,
 		    sel_registerName("isShown")));
@@ -749,9 +753,65 @@ moved(id self, SEL selector, CGPoint point)
 {
 	if (self == statehost && statephase == 3) {
 		CHECK(popups && !statuswindows());
-		staterestore();
 		perform(statepopupwindow, "release");
 		statepopupwindow = nil;
+		if (runtimecall) {
+			char layout[512];
+			CGRect anchor, popup;
+			id parent;
+			unsigned i;
+
+			snprintf(layout, sizeof(layout),
+			    "[{\"window\":%llu,\"visible\":true,"
+			    "\"frame\":\"{{750,500},{80,48}}\","
+			    "\"cell\":\"{80,48}\",\"scale\":1}]",
+			    (unsigned long long)runtimeidentity);
+			runtimecall("remote-layout", layout);
+			for (i = 0; i < 20; i++) {
+				anchor = ((CGRect (*)(id, SEL))objc_msgSend)(
+				    statewindow, sel_registerName("frame"));
+				if (anchor.origin.x == 750 &&
+				    anchor.origin.y == 500)
+					break;
+				CFRunLoopRunInMode(kCFRunLoopDefaultMode,
+				    .01, 0);
+			}
+			CHECK(i < 20 && !statuswindows());
+			clickmodel();
+			CHECK(popups == 2 && statepopupwindow);
+			parent = object(statepopupwindow, "parentWindow");
+			anchor = ((CGRect (*)(id, SEL))objc_msgSend)(parent,
+			    sel_registerName("frame"));
+			popup = ((CGRect (*)(id, SEL))objc_msgSend)(
+			    statepopupwindow, sel_registerName("frame"));
+			CHECK(anchor.origin.x >= 750 &&
+			    CGRectGetMaxX(anchor) <= 830);
+			CHECK(anchor.origin.y >= 500 &&
+			    CGRectGetMaxY(anchor) <= 548);
+			CHECK(CGRectGetMaxX(popup) >= CGRectGetMinX(anchor) &&
+			    CGRectGetMinX(popup) <= CGRectGetMaxX(anchor));
+			CHECK(fabs(CGRectGetMaxY(popup) -
+			    CGRectGetMinY(anchor)) < 40 ||
+			    fabs(CGRectGetMinY(popup) -
+			    CGRectGetMaxY(anchor)) < 40);
+			CHECK(!statuswindows());
+			fputs("retiredMovement=-250,-300 popupAnchored=1\n",
+			    report);
+			((void (*)(id, SEL, id))objc_msgSend)(statepopover,
+			    sel_registerName("performClose:"), nil);
+			for (i = 0; i < 100; i++) {
+				if (!((signed char (*)(id, SEL))objc_msgSend)(
+				    statepopupwindow,
+				    sel_registerName("isVisible")))
+					break;
+				CFRunLoopRunInMode(kCFRunLoopDefaultMode,
+				    .01, 0);
+			}
+			CHECK(i < 100);
+			perform(statepopupwindow, "release");
+			statepopupwindow = nil;
+		}
+		staterestore();
 	}
 	((void (*)(id, SEL, CGPoint))movepanel)(self, selector, point);
 }
@@ -944,7 +1004,7 @@ removed(id self, SEL selector, id item)
 		method_setImplementation(method("NSPanel",
 		    "orderFrontRegardless", "v16@0:8"), frontpanel);
 		if (popupmode) {
-			CHECK(popups == 1);
+			CHECK(popups == (runtimecall ? 2U : 1U));
 			method_setImplementation(method("NSPopover",
 			    "showRelativeToRect:ofView:preferredEdge:",
 			    "v64@0:8{CGRect={CGPoint=dd}{CGSize=dd}}16@48Q56"),
