@@ -91,7 +91,7 @@ disposebackings(NSStatusItem *item)
 	entry[@"disposing"] = @YES;
 	@try {
 		if (entry[@"modelWindow"] ?
-		    mak4_status_window_term((__bridge void *)item,
+		    mak4_status_model_dispose((__bridge void *)item,
 		        (__bridge void *)window) :
 		    mak4_status_dispose_backings((__bridge void *)item,
 		        (__bridge void *)window) != 0)

@@ -94,6 +94,51 @@ mak4_status_model_hold(void *value)
 	return 1;
 }
 
+int
+mak4_status_model_dispose(void *value, void *retired)
+{
+	id item = value, application, window;
+	CFArrayRef windows;
+	CFIndex i;
+	Class base = objc_getClass("NSStatusItem");
+	Method method;
+	SEL selector = sel_registerName("statusItem");
+	int result = 1;
+
+	if (!item || !retired || !pthread_main_np() || !mak4_status_contract())
+		return 0;
+	if (object_getIvar(item,
+	    class_getInstanceVariable(base, "_fWindow")) ||
+	    object_getIvar(item, class_getInstanceVariable(base, "_cgsItem")))
+		return 0;
+	if (!mak4_status_window_term(item, retired))
+		return 0;
+	application = ((id (*)(id, SEL))objc_msgSend)(
+	    (id)objc_getClass("NSApplication"),
+	    sel_registerName("sharedApplication"));
+	windows = (CFArrayRef)((id (*)(id, SEL))objc_msgSend)(application,
+	    sel_registerName("windows"));
+	windows = CFArrayCreateCopy(NULL, windows);
+	if (!windows)
+		return 0;
+	CFAutorelease(windows);
+	for (i = 0; i < CFArrayGetCount(windows); i++) {
+		window = (id)CFArrayGetValueAtIndex(windows, i);
+		if (window == retired)
+			continue;
+		method = class_getInstanceMethod(object_getClass(window),
+		    selector);
+		if (!method ||
+		    strcmp(method_getTypeEncoding(method), "@16@0:8") ||
+		    ((id (*)(id, SEL))objc_msgSend)(window, selector) != item)
+			continue;
+		if (!mak4_status_model_hold(window) ||
+		    !mak4_status_window_term(item, window))
+			result = 0;
+	}
+	return result;
+}
+
 void
 mak4_status_model_awake(void *window)
 {

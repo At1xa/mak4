@@ -31,6 +31,14 @@ input and state updates are admitted.
 Removed items release their retained model while the recreation gate remains
 active until lifecycle shutdown.
 .Pp
+.Fn mak4_status_model_dispose
+also terminates orphan backings belonging to
+the same item after both native fields have been cleared.
+The routine snapshots the owner's windows during disposal, gates each orphan's
+backing recreation and preserves unrelated windows.
+Disposal retries keep their model pending; completed items do not enumerate
+windows during drawing or layout.
+.Pp
 .Fn mak4_status_lifecycle_inert
 also retires the window of an inert item, the
 clock the panel draws itself.
@@ -156,6 +164,7 @@ window model with a drawing view and KVO observation.
 Uses the production
 .Pa status-model.c
 backing gate and restoration call.
+Creates another model for the item and checks orphan disposal.
 .Pp
 Retired phases require no own-process layer-25 window, no native item window
 field and no registration after wake, metrics, replication and frame pressure.
