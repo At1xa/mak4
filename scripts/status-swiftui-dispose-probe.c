@@ -5,6 +5,7 @@
 #include <objc/runtime.h>
 #include <ptrauth.h>
 #include <signal.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -97,6 +98,16 @@ static id pauseditem, pausedwindow;
 static IMP wake, metrics, replicas, awake;
 static IMP removeitem, finishlaunch, closepanel;
 static void *fixturepool;
+static id stateview, stateparent, statehost, stateitem, statewindow;
+static id stateconstraints;
+static IMP frontpanel, fitting;
+static Method fittingmethod;
+static CGSize initialsize;
+static int statemode, statephase;
+static unsigned fitcalls;
+static CFRunLoopTimerRef statetimer;
+static uint64_t pixelhash, initialhash;
+static CFAbsoluteTime statestart;
 static unsigned blocked, resized;
 static int tested;
 
@@ -231,7 +242,7 @@ gatereplicas(id self, SEL selector)
 static void
 gateawake(id self, SEL selector)
 {
-	if (self == pausedwindow)
+	if (self == pausedwindow || (statephase != 2 && self == statehost))
 		++blocked;
 	else
 		((void (*)(id, SEL))awake)(self, selector);
@@ -245,6 +256,7 @@ pixels(id view)
 	id bitmap;
 	unsigned char *bytes;
 	unsigned long length, i, count = 0;
+	unsigned long stride, pixelbytes;
 
 	pool = objc_autoreleasePoolPush();
 	bounds = ((CGRect (*)(id, SEL))objc_msgSend)(view,
@@ -259,8 +271,18 @@ pixels(id view)
 	bytes = ((unsigned char *(*)(id, SEL))objc_msgSend)(bitmap,
 	    sel_registerName("bitmapData"));
 	length = number(bitmap, "bytesPerRow") * number(bitmap, "pixelsHigh");
-	for (i = 0; bytes && i < length; i++)
+	stride = number(bitmap, "bytesPerRow");
+	pixelbytes = number(bitmap, "pixelsWide") *
+	    number(bitmap, "bitsPerPixel") / 8;
+	CHECK(stride && pixelbytes <= stride);
+	pixelhash = UINT64_C(14695981039346656037);
+	for (i = 0; bytes && i < length; i++) {
 		count += bytes[i] != 0;
+		if (i % stride < pixelbytes) {
+			pixelhash ^= bytes[i];
+			pixelhash *= UINT64_C(1099511628211);
+		}
+	}
 	objc_autoreleasePoolPop(pool);
 	return count;
 }
@@ -389,10 +411,230 @@ experiment(id item)
 }
 
 static void
+staterestore(void)
+{
+	Ivar windowfield;
+
+	statephase = 2;
+	CFRunLoopTimerInvalidate(statetimer);
+	CFRelease(statetimer);
+	statetimer = NULL;
+	windowfield = class_getInstanceVariable(objc_getClass("NSStatusItem"),
+	    "_fWindow");
+	object_setIvarWithStrongDefault(stateitem, windowfield, statewindow);
+	((void (*)(id, SEL))awake)(statewindow,
+	    sel_registerName("_commonAwake"));
+	((void (*)(id, SEL))awake)(statehost,
+	    sel_registerName("_commonAwake"));
+	((void (*)(id, SEL, id))objc_msgSend)(stateparent,
+	    sel_registerName("addSubview:"), stateview);
+	((void (*)(id, SEL, id))objc_msgSend)(
+	    (id)objc_getClass("NSLayoutConstraint"),
+	    sel_registerName("activateConstraints:"), stateconstraints);
+	pauseditem = pausedwindow = nil;
+	perform(stateitem, "_wakeStatusItem");
+	((void (*)(id, SEL))frontpanel)(statehost,
+	    sel_registerName("orderFrontRegardless"));
+}
+
+static CGSize
+fits(id self, SEL selector)
+{
+	CGSize size;
+
+	size = ((CGSize (*)(id, SEL))fitting)(self, selector);
+	fitcalls++;
+	if (self == stateview && statephase == 1 &&
+	    size.width > initialsize.width + 10) {
+		CHECK(object(stateview, "window") ==
+		    (statemode == 2 ? statewindow : nil));
+		CHECK(!statuswindows());
+		CHECK(pixels(stateview) && pixelhash != initialhash);
+		CHECK(!statuswindows());
+		CHECK(number(statewindow, "windowNumber") == -1 &&
+		    number(statehost, "windowNumber") == -1);
+		CHECK(!object_getIvar(stateitem, class_getInstanceVariable(
+		    objc_getClass("NSStatusItem"), "_fWindow")));
+		CHECK(!object_getIvar(stateitem, class_getInstanceVariable(
+		    objc_getClass("NSStatusItem"), "_cgsItem")));
+		fprintf(report, "stateWidth=%.3f initialWidth=%.3f "
+		    "stateUpdateMs=%.3f windowContext=%s\n",
+		    size.width, initialsize.width,
+		    1000 * (CFAbsoluteTimeGetCurrent() - statestart),
+		    statemode == 2 ? "unbacked-model" : "none");
+		fflush(report);
+		staterestore();
+	}
+	return size;
+}
+
+static void
+statepoll(CFRunLoopTimerRef timer, void *context)
+{
+	(void)timer;
+	(void)context;
+	if (statephase == 1)
+		fits(stateview, sel_registerName("fittingSize"));
+}
+
+static id
+hosting(id view)
+{
+	Class class;
+	CFArrayRef children;
+	CFIndex i;
+	id found;
+
+	for (class = object_getClass(view); class;
+	    class = class_getSuperclass(class))
+		if (strstr(class_getName(class), "NSHostingView"))
+			return view;
+	children = (CFArrayRef)object(view, "subviews");
+	for (i = 0; children && i < CFArrayGetCount(children); i++) {
+		found = hosting((id)CFArrayGetValueAtIndex(children, i));
+		if (found)
+			return found;
+	}
+	return nil;
+}
+
+static void
+fronted(id self, SEL selector)
+{
+	CFArrayRef windows;
+	CFIndex i;
+	id candidate, item;
+	Ivar windowfield, cgsfield;
+	void *pool;
+
+	if (statehost || statephase ||
+	    object_getClass(self) != objc_getClass("NSPanel") ||
+	    !(stateview = hosting(object(self, "contentView")))) {
+		((void (*)(id, SEL))frontpanel)(self, selector);
+		return;
+	}
+	CHECK(mak4_status_contract());
+	hash("_termWindowIfOwner", 0x10c,
+	    "013562d2e3c61db3f58413a03c52f60b3"
+	    "d71bd5057fe93a78fb00ed74a192b22");
+	hash("_commonAwake", 0x6f8,
+	    "9224ec5d8248fc3513fd2a2a42ca0ae4"
+	    "673605b072b88f90bbd67385ccbf51c0");
+	windows = (CFArrayRef)object(object((id)objc_getClass("NSApplication"),
+	    "sharedApplication"), "windows");
+	for (i = 0; i < CFArrayGetCount(windows); i++) {
+		candidate = (id)CFArrayGetValueAtIndex(windows, i);
+		if (!class_getInstanceMethod(object_getClass(candidate),
+		    sel_registerName("statusItem")))
+			continue;
+		item = object(candidate, "statusItem");
+		if (object(item, "view") == stateview) {
+			stateitem = object(item, "retain");
+			statewindow = object(candidate, "retain");
+			break;
+		}
+	}
+	CHECK(stateitem && statewindow);
+	statehost = object(self, "retain");
+	stateview = object(stateview, "retain");
+	stateparent = object(object(stateview, "superview"), "retain");
+	stateconstraints = object(object(stateparent, "constraints"), "copy");
+	fittingmethod = class_getInstanceMethod(object_getClass(stateview),
+	    sel_registerName("fittingSize"));
+	CHECK(fittingmethod);
+	fitting = method_getImplementation(fittingmethod);
+	initialsize = ((CGSize (*)(id, SEL))fitting)(stateview,
+	    sel_registerName("fittingSize"));
+	objc_autoreleasePoolPop(fixturepool);
+	fixturepool = NULL;
+	wake = method_setImplementation(method("NSStatusItem",
+	    "_wakeStatusItem", "v16@0:8"), (IMP)gatewake);
+	metrics = method_setImplementation(method("NSStatusItem",
+	    "_updateItemForMetrics:", "v24@0:8@16"), (IMP)gatemetrics);
+	replicas = method_setImplementation(method("NSStatusItem",
+	    "_updateReplicants", "v16@0:8"), (IMP)gatereplicas);
+	awake = method_setImplementation(method("NSWindow", "_commonAwake",
+	    "v16@0:8"), (IMP)gateawake);
+	pauseditem = stateitem;
+	pausedwindow = statewindow;
+	windowfield = class_getInstanceVariable(objc_getClass("NSStatusItem"),
+	    "_fWindow");
+	cgsfield = class_getInstanceVariable(objc_getClass("NSStatusItem"),
+	    "_cgsItem");
+	pool = objc_autoreleasePoolPush();
+	((void (*)(id, SEL, signed char))objc_msgSend)(
+	    object_getIvar(stateitem, cgsfield),
+	    sel_registerName("setInstalled:"), 0);
+	perform(stateitem, "_removeAllReplicants");
+	perform(stateview, "removeFromSuperview");
+	object_setIvarWithStrongDefault(stateitem, windowfield, nil);
+	object_setIvarWithStrongDefault(stateitem, cgsfield, nil);
+	perform(statewindow, "close");
+	perform(statewindow, "_termWindowIfOwner");
+	perform(statehost, "_termWindowIfOwner");
+	objc_autoreleasePoolPop(pool);
+	for (i = 0; i < 20 && statuswindows(); i++)
+		CFRunLoopRunInMode(kCFRunLoopDefaultMode, .01, 0);
+	CHECK(!statuswindows() && !object(stateview, "window"));
+	if (statemode == 2)
+		((void (*)(id, SEL, id))objc_msgSend)(
+		    object(statewindow, "contentView"),
+		    sel_registerName("addSubview:"), stateview);
+	CHECK(pixels(stateview));
+	initialhash = pixelhash;
+	statephase = 1;
+	statestart = CFAbsoluteTimeGetCurrent();
+	statetimer = CFRunLoopTimerCreate(NULL, statestart + .005,
+	    .005, 0, 0, statepoll, NULL);
+	CHECK(statetimer);
+	CFRunLoopAddTimer(CFRunLoopGetMain(), statetimer,
+	    kCFRunLoopCommonModes);
+	fputs("SwiftUI state mutation starts without native windows.\n",
+	    report);
+	fflush(report);
+}
+
+static void
 removed(id self, SEL selector, id item)
 {
 	id view;
 	Class class;
+
+	if (statemode) {
+		if (item != stateitem) {
+			((void (*)(id, SEL, id))removeitem)(self, selector,
+			    item);
+			return;
+		}
+		fprintf(report, "statePhase=%d polls=%u finalWidth=%.3f "
+		    "initialWidth=%.3f\n", statephase, fitcalls,
+		    ((CGSize (*)(id, SEL))fitting)(stateview,
+		        sel_registerName("fittingSize")).width,
+		    initialsize.width);
+		CHECK(statephase == 2);
+		fputs("PASS: SwiftUI state updates without server windows "
+		    "and native restoration.\n",
+		    report);
+		fflush(report);
+		method_setImplementation(method("NSStatusItem",
+		    "_wakeStatusItem", "v16@0:8"), wake);
+		method_setImplementation(method("NSStatusItem",
+		    "_updateItemForMetrics:", "v24@0:8@16"), metrics);
+		method_setImplementation(method("NSStatusItem",
+		    "_updateReplicants", "v16@0:8"), replicas);
+		method_setImplementation(method("NSWindow", "_commonAwake",
+		    "v16@0:8"), awake);
+		method_setImplementation(method("NSPanel",
+		    "orderFrontRegardless", "v16@0:8"), frontpanel);
+		((void (*)(id, SEL, id))removeitem)(self, selector, item);
+		perform(stateconstraints, "release");
+		perform(stateparent, "release");
+		perform(stateview, "release");
+		perform(statehost, "release");
+		perform(statewindow, "release");
+		perform(stateitem, "release");
+		return;
+	}
 
 	view = object(item, "view");
 	for (class = object_getClass(view); class && !tested;
@@ -453,5 +695,19 @@ start(void)
 	closepanel = method_getImplementation(method);
 	class_replaceMethod(objc_getClass("NSPanel"),
 	    sel_registerName("close"), (IMP)closed, "v16@0:8");
+	statemode = getenv("MAK4_SWIFT_STATUS_STATE") &&
+	    *getenv("MAK4_SWIFT_STATUS_STATE");
+	if (statemode &&
+	    !strcmp(getenv("MAK4_SWIFT_STATUS_STATE"), "attached"))
+		statemode = 2;
+	if (statemode) {
+		method = class_getInstanceMethod(objc_getClass("NSPanel"),
+		    sel_registerName("orderFrontRegardless"));
+		CHECK(method);
+		frontpanel = method_getImplementation(method);
+		class_replaceMethod(objc_getClass("NSPanel"),
+		    sel_registerName("orderFrontRegardless"), (IMP)fronted,
+		    method_getTypeEncoding(method));
+	}
 }
 #endif
