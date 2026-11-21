@@ -279,6 +279,42 @@ int main()
 			printf("%-4s %-46s max %5.1f from unblurred\n", fine ? "ok" : "FAIL", "2x 8 px backdrop is blurred", worst);
 			ok &= fine;
 		}
+		// Mission Control's Spaces strip grows and shrinks a few pixels a frame from one
+		// edge. KWin's blur of the exact region changes smoothly with its height, so the
+		// backdrop must equal KWin at every height it passes through, through one reused set
+		// of level textures, or its brightness pulses as it animates.
+		{
+			const kawase::ColorMatrix M = kawase::saturationMatrix(1.5);
+			double worst = 0;
+			int at = 0;
+			for (int h = 4; h <= 96; h += 4) {
+				Scene grow = scene2;
+				grow.height = h;
+				auto o = render(img, grow);
+				std::vector<kawase::Image> blurred;
+				for (int c = 0; c < 3; c++) {
+					kawase::Image in(BW, h);
+					for (int y = 0; y < h; y++)
+						for (int x = 0; x < BW; x++)
+							in.p[(size_t)y * BW + x] = under2[((BY + y) * W + BX + x) * 4 + c];
+					blurred.push_back(kawase::kwin(in, 2, 15));
+				}
+				for (int y = 0; y < h; y++)
+					for (int x = 0; x < BW; x++)
+						for (int c = 0; c < 3; c++) {
+							int k = 2 - c;
+							size_t i = (size_t)y * BW + x;
+							double v = 255 * (M.m[k * 5] * blurred[2].p[i] / 255 + M.m[k * 5 + 1] * blurred[1].p[i] / 255 + M.m[k * 5 + 2] * blurred[0].p[i] / 255);
+							double e = std::fabs(std::clamp(v, 0.0, 255.0) - o[((BY + y) * W + BX + x) * 4 + c]);
+							if (e > worst)
+								worst = e, at = h;
+						}
+			}
+			// Unrounded: the 8-bit levels of this target each lose up to half a level.
+			bool fine = worst < 2;
+			printf("%-4s %-46s max %5.1f (at %d px)\n", fine ? "ok" : "FAIL", "2x growing backdrop vs KWin, 4-96 px", worst, at);
+			ok &= fine;
+		}
 		// WindowServer composites in the display's space and KWin blurs in its output's encoding:
 		// on a Display P3 half-float target, KWin of the target's own values, in levels of 255.
 		{
