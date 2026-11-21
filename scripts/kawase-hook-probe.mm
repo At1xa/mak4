@@ -175,6 +175,26 @@ static bool compare(const char *tag, const std::vector<uint8_t> &a, const std::v
 	return ok;
 }
 
+// KWin of the backdrop's device pixels as the hook works on them: out to the 2^iterations
+// grid of the logical space, edge pixels repeated (the capture is the backdrop, so
+// expandSize adds none), and the backdrop cut back out.
+static kawase::Image aligned(const kawase::Image &in, int scale, int strength)
+{
+	int grid = 1 << kawase::strengths()[strength - 1].first;
+	int gx = BX / scale / grid * grid, gy = BY / scale / grid * grid;
+	int gw = ((BX + BW) / scale + grid - 1) / grid * grid - gx, gh = ((BY + BH) / scale + grid - 1) / grid * grid - gy;
+	int ox = BX - gx * scale, oy = BY - gy * scale;
+	kawase::Image work(gw * scale, gh * scale);
+	for (int y = 0; y < work.h; y++)
+		for (int x = 0; x < work.w; x++)
+			work.p[(size_t)y * work.w + x] = in.at(std::clamp(x - ox, 0, BW - 1), std::clamp(y - oy, 0, BH - 1));
+	kawase::Image blurred = kawase::kwin(work, scale, strength), out(BW, BH);
+	for (int y = 0; y < BH; y++)
+		for (int x = 0; x < BW; x++)
+			out.p[(size_t)y * BW + x] = blurred.at(x + ox, y + oy);
+	return out;
+}
+
 // KWin of the backdrop's pixels in the unblurred output, 8-bit, saturation as given.
 static std::vector<uint8_t> model(const std::vector<uint8_t> &plain, int scale, int strength, double saturation)
 {
@@ -185,7 +205,7 @@ static std::vector<uint8_t> model(const std::vector<uint8_t> &plain, int scale, 
 		for (int y = 0; y < BH; y++)
 			for (int x = 0; x < BW; x++)
 				in.p[(size_t)y * BW + x] = plain[((H - 1 - (BY + y)) * W + BX + x) * 4 + c];
-		blurred.push_back(kawase::kwin(in, scale, strength));
+		blurred.push_back(aligned(in, scale, strength));
 	}
 	const kawase::ColorMatrix M = kawase::saturationMatrix(saturation);
 	for (int y = 0; y < BH; y++)
@@ -275,7 +295,7 @@ int main()
 				for (int y = 0; y < BH; y++)
 					for (int x = 0; x < BW; x++)
 						in.p[(size_t)y * BW + x] = 255 * under[((H - 1 - (BY + y)) * W + BX + x) * 4 + c];
-				blurred.push_back(kawase::kwin(in, 2, 15));
+				blurred.push_back(aligned(in, 2, 15));
 			}
 			const kawase::ColorMatrix M = kawase::saturationMatrix(1.5);
 			double worst = 0, sq = 0;

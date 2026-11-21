@@ -267,6 +267,7 @@ inline id<MTLTexture> noiseFor(id<MTLDevice> device,int strength){
 struct Levels {void *queue;MTLPixelFormat format;int width,height,iterations;NSArray<id<MTLTexture>> *textures;};
 inline std::mutex levelsLock;
 inline std::vector<Levels> levelCache;
+inline std::atomic<unsigned> levelSets{0};
 inline NSArray<id<MTLTexture>> *levelsFor(id<MTLCommandBuffer> buffer,MTLPixelFormat format,int width,int height,int iterations){
  std::lock_guard<std::mutex> hold(levelsLock);
  void *queue=(__bridge void *)buffer.commandQueue;
@@ -275,6 +276,7 @@ inline NSArray<id<MTLTexture>> *levelsFor(id<MTLCommandBuffer> buffer,MTLPixelFo
   Levels l=*found;levelCache.erase(found);levelCache.push_back(l);
   return l.textures;
  }
+ ++levelSets;
  NSMutableArray<id<MTLTexture>> *textures=[NSMutableArray new];
  for(int i=0;i<=iterations;i++){
   MTLTextureDescriptor *d=[MTLTextureDescriptor texture2DDescriptorWithPixelFormat:format
@@ -293,8 +295,10 @@ inline NSArray<id<MTLTexture>> *levelsFor(id<MTLCommandBuffer> buffer,MTLPixelFo
 }
 
 // One pass over the target rect, whose previous texels are not read; uv spans the source
-// rect, halfpixel is 0.5 / the size of the texture being read, as in blur.cpp.
-inline void pass(id<MTLCommandBuffer> buffer,id<MTLRenderPipelineState> state,id<MTLTexture> from,MTLRegion fromRect,id<MTLTexture> to,MTLRegion toRect,double offset,
+// rect {x, y, width, height} in normalized coordinates, halfpixel is 0.5 / the size of the
+// texture being read, as in blur.cpp.
+constexpr float whole[4]={0,0,1,1};
+inline void pass(id<MTLCommandBuffer> buffer,id<MTLRenderPipelineState> state,id<MTLTexture> from,const float uv[4],id<MTLTexture> to,MTLRegion toRect,double offset,
  const Colour *colour=nullptr,id<MTLCounterSampleBuffer> samples=nil,NSUInteger start=MTLCounterDontSample,NSUInteger end=MTLCounterDontSample,id<MTLTexture> noise=nil){
  MTLRenderPassDescriptor *rp=[MTLRenderPassDescriptor renderPassDescriptor];
  if(samples){
@@ -308,8 +312,7 @@ inline void pass(id<MTLCommandBuffer> buffer,id<MTLRenderPipelineState> state,id
  id<MTLRenderCommandEncoder> e=[buffer renderCommandEncoderWithDescriptor:rp];
  [e setRenderPipelineState:state];
  [e setViewport:(MTLViewport){double(toRect.origin.x),double(toRect.origin.y),double(toRect.size.width),double(toRect.size.height),0,1}];
- float r[4]={float(fromRect.origin.x)/from.width,float(fromRect.origin.y)/from.height,float(fromRect.size.width)/from.width,float(fromRect.size.height)/from.height};
- [e setVertexBytes:r length:sizeof r atIndex:0];
+ [e setVertexBytes:uv length:4*sizeof *uv atIndex:0];
  struct {float x,y,offset,pad;} u={0.5f/from.width,0.5f/from.height,float(offset),0};
  [e setFragmentBytes:&u length:sizeof u atIndex:0];
  if(colour)[e setFragmentBytes:colour length:sizeof *colour atIndex:1];
@@ -321,10 +324,12 @@ inline void pass(id<MTLCommandBuffer> buffer,id<MTLRenderPipelineState> state,id
 inline uint64_t field(const void *base,size_t offset){uint64_t v;memcpy(&v,static_cast<const char *>(base)+offset,sizeof v);return v;}
 // Why the last blur() call on this thread left a backdrop to QuartzCore.
 inline thread_local const char *refused=nullptr;
+// The logical region the last blur() on this thread worked on: x, y, width, height.
+inline thread_local int working[4];
 // blur.cpp allocates qRound(size / 2^i) for each level and draws no blur when one is empty.
 constexpr const char *tooSmall="too small, unblurred as in KWin";
 // The last marked blur_surface calls, oldest first, for kawase-trace.
-struct Call {const char *result;int texture[2],bounds[4],dest[4],destTexture[2];double ratio,device;float radius[2];uint32_t flags=0;int out[3]{};float offset[2]{},s0=0,s1=0;};
+struct Call {const char *result;int texture[2],bounds[4],dest[4],destTexture[2];double ratio,device;float radius[2];uint32_t flags=0;int out[3]{},work[4]{};float offset[2]{},s0=0,s1=0;};
 inline std::mutex callsLock;
 inline std::vector<Call> calls;
 inline void record(const Call &c){
@@ -333,8 +338,13 @@ inline void record(const Call &c){
  calls.push_back(c);
 }
 
-// blur.cpp on the source region: textures[0] is the region at logical size, each level
-// qRound(size / 2^i), and the last upsample draws at device size. matrix is the colorMatrix
+// blur.cpp on the source region: textures[0] is the working region at logical size, each
+// level qRound(size / 2^i), and the last upsample draws the region at device size. The
+// working region is the region grown by KWin's expandSize over captured pixels, then out to
+// the 2^iterations grid of the destination's logical space: every level divides evenly, and
+// a backdrop that does not change keeps its texel grid while the region moves or resizes,
+// as Mission Control's materials do each frame. Texels past the capture repeat its edge.
+// The region and its size checks stay KWin's blur shape. matrix is the colorMatrix
 // QuartzCore fused into the blur (BlurParams+0x10, CAColorMatrix order), or null. flags are
 // create_surface's. Returns the pool surface holding the result over the region, or null.
 inline void *blur(void *context,void *surface,int value,int noiseStrength,double ratio,const float *matrix,uint32_t flags){
@@ -352,15 +362,23 @@ inline void *blur(void *context,void *surface,int value,int noiseStrength,double
  if(!iterations||std::lround(lw/double(1<<iterations))<1||std::lround(lh/double(1<<iterations))<1){refused=tooSmall;return nullptr;}
  // Mission Control draws windows scaled down, so a capture's logical size can pass the
  // texture limit; Metal's descriptor validation aborts WindowServer on such a level.
+ static const int expandSize[4]={10,20,50,150};
+ int grid=1<<iterations,vx1=b[0]+std::min(b[2],int(source.width)),vy1=b[1]+std::min(b[3],int(source.height));
+ double margin=expandSize[iterations-1]*ratio;
+ auto down=[&](double v){return int(std::floor(v/ratio/grid))*grid;};
+ auto up=[&](double v){return int(std::ceil(v/ratio/grid))*grid;};
+ int gx=down(std::max(x0-margin,double(b[0]))),gy=down(std::max(y0-margin,double(b[1])));
+ int aw=up(std::min(x1+margin,double(vx1)))-gx,ah=up(std::min(y1+margin,double(vy1)))-gy;
+ working[0]=gx;working[1]=gy;working[2]=aw;working[3]=ah;
  int limit=[source.device supportsFamily:MTLGPUFamilyApple3]?16384:8192;
- if(lw>limit||lh>limit){refused="past texture limit";return nullptr;}
+ if(aw>limit||ah>limit){refused="past texture limit";return nullptr;}
  id<MTLCommandBuffer> buffer=(__bridge id<MTLCommandBuffer>)(void *)field(context,0xba0);
  if(!buffer){refused="no command buffer";return nullptr;}
  const int bounds[4]={x0,y0,w,h};
  void *out=newSurface(context,1,bounds,flags);
  id<MTLTexture> target=out?(__bridge id<MTLTexture>)(void *)field(out,0x60):nil;
  const Pipelines *p=target?pipelinesFor(source.device,target.pixelFormat):nullptr;
- NSArray<id<MTLTexture>> *levels=p?levelsFor(buffer,target.pixelFormat,lw,lh,iterations):nil;
+ NSArray<id<MTLTexture>> *levels=p?levelsFor(buffer,target.pixelFormat,aw,ah,iterations):nil;
  if(!levels||target.width<NSUInteger(w)||target.height<NSUInteger(h)){
   if(out)releaseSurfaceTo(context,out);
   refused="no blur surface";return nullptr;
@@ -371,17 +389,19 @@ inline void *blur(void *context,void *surface,int value,int noiseStrength,double
  switch(target.pixelFormat){case MTLPixelFormatRGBA16Float:case MTLPixelFormatRGBA32Float:case MTLPixelFormatRG11B10Float:case MTLPixelFormatRGB9E5Float:break;default:colour.normalized=1;}
  colour.origin[0]=x0;colour.origin[1]=y0;
  if(matrix)for(int k=0;k<4;k++){for(int j=0;j<4;j++)colour.matrix[j*4+k]=matrix[k*5+j];colour.bias[k]=matrix[k*5+4];}
- colour.lo[0]=float(x0-b[0]+0.5)/source.width;colour.lo[1]=float(y0-b[1]+0.5)/source.height;
- colour.hi[0]=float(x1-b[0]-0.5)/source.width;colour.hi[1]=float(y1-b[1]-0.5)/source.height;
+ colour.lo[0]=0.5f/source.width;colour.lo[1]=0.5f/source.height;
+ colour.hi[0]=float(vx1-b[0]-0.5)/source.width;colour.hi[1]=float(vy1-b[1]-0.5)/source.height;
+ const float copyRect[4]={float((gx*ratio-b[0])/source.width),float((gy*ratio-b[1])/source.height),float(aw*ratio/source.width),float(ah*ratio/source.height)};
+ const float destRect[4]={float((x0/ratio-gx)/aw),float((y0/ratio-gy)/ah),float(w/ratio/aw),float(h/ratio/ah)};
  flush(context);stop(context);
- auto whole=[](id<MTLTexture> t){return MTLRegionMake2D(0,0,t.width,t.height);};
+ auto all=[](id<MTLTexture> t){return MTLRegionMake2D(0,0,t.width,t.height);};
  Timer *timer=timerFor(source.device);
  id<MTLCounterSampleBuffer> samples=timer?timer->samples:nil;
  NSUInteger slot=timer?timer->next++%timerSlots*2:0;
- pass(buffer,p->copy,source,MTLRegionMake2D(x0-b[0],y0-b[1],w,h),levels[0],whole(levels[0]),0,&colour,samples,slot);
- for(int i=0;i<iterations;i++)pass(buffer,p->down,levels[i],whole(levels[i]),levels[i+1],whole(levels[i+1]),offset);
- for(int i=iterations;i>1;i--)pass(buffer,p->up,levels[i],whole(levels[i]),levels[i-1],whole(levels[i-1]),offset);
- pass(buffer,p->last,levels[1],whole(levels[1]),target,MTLRegionMake2D(0,0,w,h),offset,&colour,samples,MTLCounterDontSample,slot+1,noiseFor(source.device,noiseStrength));
+ pass(buffer,p->copy,source,copyRect,levels[0],all(levels[0]),0,&colour,samples,slot);
+ for(int i=0;i<iterations;i++)pass(buffer,p->down,levels[i],whole,levels[i+1],all(levels[i+1]),offset);
+ for(int i=iterations;i>1;i--)pass(buffer,p->up,levels[i],whole,levels[i-1],all(levels[i-1]),offset);
+ pass(buffer,p->last,levels[1],destRect,target,MTLRegionMake2D(0,0,w,h),offset,&colour,samples,MTLCounterDontSample,slot+1,noiseFor(source.device,noiseStrength));
  if(samples)[buffer addCompletedHandler:^(id<MTLCommandBuffer>){
   NSData *data=[samples resolveCounterRange:NSMakeRange(slot,2)];
   auto ts=static_cast<const MTLCounterResultTimestamp *>(data.bytes);
@@ -495,7 +515,9 @@ extern "C" __attribute__((used,visibility("hidden"))) void mak4_kawase_blur(uint
  uint32_t extra;memcpy(&extra,params+0x2c,4);
  uint32_t format;memcpy(&format,static_cast<char *>(mark.surface)+0x44,4);
  uint32_t flags=(uint32_t(params[0x30]&4)<<15^0x20000)|extra|(format&0x30);
+ memset(working,0,sizeof working);
  void *out=refused?nullptr:blur(context,mark.surface,settingStrength,settingNoise,ratio,saturationMatrix(matrix),flags);
+ memcpy(call.work,working,sizeof working);
  call.flags=flags;memcpy(call.offset,params+8,8);memcpy(&call.s0,&regs[10],4);memcpy(&call.s1,&regs[12],4);
  if(out)if(id<MTLTexture> t=(__bridge id<MTLTexture>)(void *)field(out,0x60)){call.out[0]=int(t.width);call.out[1]=int(t.height);call.out[2]=int(t.pixelFormat);}
  if(!out){
@@ -718,6 +740,7 @@ void report(std::ostream &out){
  original&=*at(captureScale)==captureScaleWord;
  if(mode==Off&&!original){out<<"ERROR: Kawase blur off, but QuartzCore's blur entry points are not its original instructions.\n";return;}
  out<<"PASS: Kawase blur "<<name()<<(original?" (QuartzCore's original instructions)":"")<<"; "<<renders<<" gaussianBlur render(s), "<<surfaces<<" blur_surface call(s), "<<marked<<" marked, "<<blurred<<" with KWin's passes, "<<unblurred<<" too small to blur, "<<fallbacks<<" left to QuartzCore";
+ out<<", "<<levelSets<<" blur pyramid(s) allocated";
  if(unsigned n=gpuBlurs)out<<"; GPU "<<gpuNanos/n/1e6<<" ms per blur (mean of "<<n<<")";
  if(last.strength)out<<"; last marked: strength "<<last.strength<<", "<<last.width<<"x"<<last.height<<" px at "<<last.ratio<<" px/pt ("<<last.logicalWidth<<"x"<<last.logicalHeight<<" logical), pixel format "<<last.format<<(last.width?", blurred in format "+std::to_string(last.blurFormat):std::string())<<(last.matrixed?", colour matrix applied":"")<<(last.width?", noise "+std::to_string(last.noise):std::string());
  out<<"; "<<dropped<<" Apple backdrop filter(s) dropped, "<<(captured()?"captures at device scale":"captures at Apple's scales")<<"; settings: BlurStrength "<<settingStrength<<", Saturation "<<settingSaturation<<", NoiseStrength "<<settingNoise;
@@ -732,7 +755,7 @@ void trace(std::ostream &out){
  out<<calls.size()<<" marked backdrop(s), oldest first:\n";
  for(auto &c:calls)out<<"  "<<(c.result?c.result:"failed")<<": texture "<<c.texture[0]<<"x"<<c.texture[1]<<" bounds "<<c.bounds[0]<<","<<c.bounds[1]<<" "<<c.bounds[2]<<"x"<<c.bounds[3]
   <<", dest "<<c.dest[0]<<","<<c.dest[1]<<" "<<c.dest[2]<<"x"<<c.dest[3]<<" texture "<<c.destTexture[0]<<"x"<<c.destTexture[1]
-  <<", radius "<<c.radius[0]<<","<<c.radius[1]<<", "<<c.ratio<<" px/pt, device "<<c.device<<", flags 0x"<<std::hex<<c.flags<<std::dec<<", out "<<c.out[0]<<"x"<<c.out[1]<<" format "<<c.out[2]<<", offset "<<c.offset[0]<<","<<c.offset[1]<<", s0 "<<c.s0<<" s1 "<<c.s1<<"\n";
+  <<", radius "<<c.radius[0]<<","<<c.radius[1]<<", "<<c.ratio<<" px/pt, device "<<c.device<<", flags 0x"<<std::hex<<c.flags<<std::dec<<", out "<<c.out[0]<<"x"<<c.out[1]<<" format "<<c.out[2]<<", work "<<c.work[0]<<","<<c.work[1]<<" "<<c.work[2]<<"x"<<c.work[3]<<", offset "<<c.offset[0]<<","<<c.offset[1]<<", s0 "<<c.s0<<" s1 "<<c.s1<<"\n";
 }
 // Admits the image and both functions (original or hooked by this image), then hooks them.
 void install(Patch patch,Mode m,Settings settings,std::ostream &out){
@@ -743,7 +766,7 @@ void install(Patch patch,Mode m,Settings settings,std::ostream &out){
  if(*at(captureScale)!=captureScaleWord&&!captured())throw std::runtime_error("QuartzCore's backdrop capture scale does not match its recovered instruction");
  flush=(Flush)admit(arrayFlush);stop=(Flush)admit(stopEncoders);floatValue=(FloatKey)admit(floatKey);
  newSurface=(CreateSurface)admit(createSurface);releaseSurfaceTo=(ReleaseSurface)admit(releaseSurface);
- if(mode==Off){renders=surfaces=marked=blurred=fallbacks=unblurred=gpuBlurs=0;gpuNanos=0;last={};dropped=0;std::lock_guard<std::mutex> held(callersLock);callers.clear();std::lock_guard<std::mutex> kept(recentLock);recent.clear();std::lock_guard<std::mutex> traced(callsLock);calls.clear();}
+ if(mode==Off){renders=surfaces=marked=blurred=fallbacks=unblurred=gpuBlurs=levelSets=0;gpuNanos=0;last={};dropped=0;std::lock_guard<std::mutex> held(callersLock);callers.clear();std::lock_guard<std::mutex> kept(recentLock);recent.clear();std::lock_guard<std::mutex> traced(callsLock);calls.clear();}
  for(auto &s:sites)continuation(s);
  mode=m;
  for(auto &s:sites)if(!hooked(s)){uint32_t words[4];stub(s,words);patch(at(s.routine.address),words,4);}
