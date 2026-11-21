@@ -90,7 +90,10 @@ dock_pid=$(pgrep -x Dock)
 sleep 8.5
 cat "$out/client.log"
 rg -q '^minimized=1$' "$out/client.log"
+rg -q '^minimized_onscreen=0$' "$out/client.log"
 rg -q '^restored=1$' "$out/client.log"
+rg -q '^restored_onscreen=1$' "$out/client.log"
+rg -q '^restored_buttons=1$' "$out/client.log"
 rg -q '^fullscreen=1$' "$out/client.log"
 rg -q '^windowed=1$' "$out/client.log"
 [[ $(pgrep -x Dock) == "$dock_pid" ]]

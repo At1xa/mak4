@@ -120,6 +120,10 @@ build/dock-autohide-probe: scripts/dock-autohide-probe.c
 test-dock-retirement-live: build/dock-retirement-probe.dylib build/dock-retirement-client build/dock-reservation-probe build/dock-autohide-probe
 	bash tests/dock-retirement.sh
 
+.PHONY: test-dock-minimize-live
+test-dock-minimize-live: build/dock-retirement-client
+	bash tests/dock-minimize.sh
+
 build/dock-services.dylib: src/dock/services.cpp src/dock/port.hpp src/iconcache.hpp
 	@mkdir -p build
 	$(CXX) $(DYLIB) $< $(CACHE_LIBS) -o $@
