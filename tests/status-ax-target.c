@@ -44,6 +44,7 @@ main(void)
 {
 	Class groupclass;
 	id group, first, second, values[2];
+	void *targets[2] = {NULL, NULL};
 
 	object((id)objc_getClass("NSApplication"), "sharedApplication");
 	groupclass = objc_allocateClassPair(objc_getClass("NSView"),
@@ -73,9 +74,13 @@ main(void)
 	CHECK(!mak4_status_ax_enabled(first));
 	setchildren(group, values, 2);
 	CHECK(!mak4_status_ax_target(group));
+	CHECK(mak4_status_ax_targets(group, targets, 2) == 2);
+	CHECK(targets[0] == first && targets[1] == second);
+	CHECK(mak4_status_ax_targets(group, targets, 1) < 0);
 	values[0] = group;
 	setchildren(group, values, 1);
 	CHECK(!mak4_status_ax_target(group));
+	CHECK(mak4_status_ax_targets(group, targets, 2) < 0);
 	setchildren(group, NULL, 0);
 	CHECK(!mak4_status_ax_target(group));
 	CHECK(!mak4_status_ax_target(NULL) &&

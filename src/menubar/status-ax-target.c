@@ -1,6 +1,7 @@
 #include <CoreFoundation/CoreFoundation.h>
 #include <objc/message.h>
 #include <objc/runtime.h>
+#include <string.h>
 
 #include "status-ax-target.h"
 
@@ -62,19 +63,26 @@ actionable(id value)
 	    class_getMethodImplementation(objc_getClass("NSView"), press);
 }
 
+struct Walk {
+	id seen[256], targets[256];
+	unsigned visited, count;
+};
+
 static int
-find(id value, unsigned depth, unsigned *budget, id *target)
+find(id value, unsigned depth, struct Walk *walk)
 {
 	CFArrayRef children;
 	CFIndex i;
+	unsigned j;
 
-	if (!value || !*budget || depth > 16)
+	if (!value || walk->visited == 256 || depth > 16)
 		return 0;
-	--*budget;
-	if (actionable(value)) {
-		if (*target && *target != value)
+	for (j = 0; j < walk->visited; j++)
+		if (walk->seen[j] == value)
 			return 0;
-		*target = value;
+	walk->seen[walk->visited++] = value;
+	if (actionable(value)) {
+		walk->targets[walk->count++] = value;
 		return 1;
 	}
 	if (!responds(value, "accessibilityChildren"))
@@ -82,16 +90,29 @@ find(id value, unsigned depth, unsigned *budget, id *target)
 	children = (CFArrayRef)object(value, "accessibilityChildren");
 	for (i = 0; children && i < CFArrayGetCount(children); i++)
 		if (!find((id)CFArrayGetValueAtIndex(children, i), depth + 1,
-		    budget, target))
+		    walk))
 			return 0;
 	return 1;
+}
+
+int
+mak4_status_ax_targets(void *root, void *targets, unsigned capacity)
+{
+	struct Walk walk;
+
+	walk.visited = walk.count = 0;
+	if (!targets || !find(root, 0, &walk) || walk.count > capacity)
+		return -1;
+	memcpy(targets, walk.targets, walk.count * sizeof(*walk.targets));
+	return (int)walk.count;
 }
 
 void *
 mak4_status_ax_target(void *root)
 {
-	id target = nil;
-	unsigned budget = 256;
+	struct Walk walk;
 
-	return find(root, 0, &budget, &target) ? target : nil;
+	walk.visited = walk.count = 0;
+	return find(root, 0, &walk) && walk.count == 1 ?
+	    walk.targets[0] : nil;
 }

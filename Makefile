@@ -973,6 +973,14 @@ test-tray-accessibility: build/tray-accessibility-test
 	./build/tray-accessibility-test
 test: test-tray-accessibility
 
+build/status-accessibility-runtime-test: tests/status-accessibility-runtime.m build/status-pixels.o build/tray-accessibility.o
+	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc $< build/status-pixels.o build/tray-accessibility.o -framework AppKit -framework IOSurface -lbsm -o $@
+
+.PHONY: test-status-accessibility-runtime
+test-status-accessibility-runtime: build/status-accessibility-runtime-test build/menubar-status-test.dylib
+	./build/status-accessibility-runtime-test "$(CURDIR)/build/menubar-status-test.dylib"
+test: test-status-accessibility-runtime
+
 build/tray-grid.o: src/panel/tray-grid.c src/panel/tray-grid.h
 	@mkdir -p build
 	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -c $< -o $@
