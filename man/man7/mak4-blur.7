@@ -83,13 +83,15 @@ Source captures are read-only.
 QuartzCore retains and damages each capture
 across frames.
 .Pp
-The passes work on the region grown by KWin's expandSize over captured pixels.
-That region is aligned to the 2\(haiterations grid of the logical space.
-Every level then divides evenly and keeps at least one texel.
-An unchanged backdrop keeps its texel grid while the region moves or resizes.
-Only the region itself is drawn.
+The passes blur the capture clipped to the destination, as KWin blurs its
+background rectangle.
+Each downsample level keeps at least one texel, so a
+region thinner than the levels require is still blurred.
 .Pp
-Intermediate textures are reused per command queue, keyed by the aligned size.
+Intermediate textures are reused per command queue at sizes rounded up to 64
+texels.
+Each level fills a corner of its texture, and every tap is clamped to
+that corner, as GL_CLAMP_TO_EDGE clamps a texture of the level's size.
 Nonuniform or incompatible capture
 scales retain QuartzCore's filter chain.
 .Pp
