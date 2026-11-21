@@ -41,6 +41,7 @@ struct Scene {
 	CGColorSpaceRef target = nullptr;
 	int frames = 3;
 	bool partial = false, mover = false; // see the mover below
+	bool bar = false, damaged = false; // a full-height mover; redraw only QuartzCore's damage
 	double radius = 30; // Apple's inputRadius, which also dilates the damage QuartzCore recaptures
 	double stretch = 1;
 	int height = BH; // device px, from BY
@@ -82,7 +83,7 @@ static std::vector<uint8_t> render(const std::vector<uint8_t> &img, const Scene 
 	if (s.mover || s.partial) {
 		mover = [CALayer layer];
 		mover.backgroundColor = CGColorGetConstantColor(kCGColorWhite);
-		mover.frame = CGRectMake(s.partial ? 97 : 103, 40, 4, 4);
+		mover.frame = CGRectMake(s.partial ? 97 : 103, s.bar ? 0 : 40, 4, s.bar ? H / s.scale : 4);
 		[box addSublayer:mover];
 	}
 	if (s.backdrop) {
@@ -115,12 +116,12 @@ static std::vector<uint8_t> render(const std::vector<uint8_t> &img, const Scene 
 		if (s.partial && f == 1) {
 			[CATransaction begin];
 			[CATransaction setDisableActions:YES];
-			mover.frame = CGRectMake(103, 40, 4, 4);
+			mover.frame = CGRectMake(103, s.bar ? 0 : 40, 4, s.bar ? H / s.scale : 4);
 			[CATransaction commit];
 			[CATransaction flush];
 		}
 		[r beginFrameAtTime:CACurrentMediaTime() timeStamp:NULL];
-		[r addUpdateRect:s.partial && f ? CGRectMake(BX + BW / 3, 0, 24, H) : r.bounds];
+		[r addUpdateRect:s.partial && f ? s.damaged ? r.updateBounds : CGRectMake(BX + BW / 3, 0, 24, H) : r.bounds];
 		[r render];
 		[r endFrame];
 	}
@@ -258,6 +259,13 @@ int main()
 		full.radius = 2;
 		full.mover = true;
 		ok &= compare("2x partial redraws vs full redraw", render(img, partial), render(img, full), 1);
+		// A full-height bar moving under the backdrop, redrawn over only the damage QuartzCore
+		// derives: KWin's blur reaches past Apple's radius-2 dilation, so that damage must grow
+		// to KWin's expandSize, as KWin grows its repaints below a blur.
+		Scene barPartial = partial, barFull = full;
+		barPartial.bar = barFull.bar = true;
+		barPartial.damaged = true;
+		ok &= compare("2x moving bar, QuartzCore's damage vs full", render(img, barPartial), render(img, barFull), 1);
 		Scene low = scene2;
 		low.captureScale = 0.25;
 		ok &= compare("2x capture scale 0.25 -> device scale", render(img, low), model(under2, 2, 15, 1.5), 1);
