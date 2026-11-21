@@ -82,9 +82,14 @@ Returns the result surface to the native pool after composition.
 Source captures are read-only.
 QuartzCore retains and damages each capture
 across frames.
-Intermediate textures are reused per command queue.
-Regions too small for the
-required downsample levels remain unblurred.
+.Pp
+The passes work on the region grown by KWin's expandSize over captured pixels.
+That region is aligned to the 2\(haiterations grid of the logical space.
+Every level then divides evenly and keeps at least one texel.
+An unchanged backdrop keeps its texel grid while the region moves or resizes.
+Only the region itself is drawn.
+.Pp
+Intermediate textures are reused per command queue, keyed by the aligned size.
 Nonuniform or incompatible capture
 scales retain QuartzCore's filter chain.
 .Pp
