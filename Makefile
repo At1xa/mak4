@@ -4,7 +4,10 @@ CXX := clang++
 CXXFLAGS := -std=c++17 -O2 -Wall -Wextra
 # Injected dylibs must be arm64e (boot-args -arm64e_preview_abi).
 ARCH := $(shell uname -m | sed 's/^arm64$$/arm64e/')
-DYLIB := -arch $(ARCH) -std=c++17 -g -O2 -Wall -Wextra -dynamiclib
+# Injected images are loaded by content hash and a loaded image stays mapped, so a rebuild of
+# the same source must give the same bytes: clang's loop vectorizer orders some lanes
+# differently from run to run, and the linked debug map names clang's temporary objects.
+DYLIB := -arch $(ARCH) -std=c++17 -g -O2 -Wall -Wextra -dynamiclib -fno-vectorize -Wl,-S
 CACHE_LIBS := -framework CoreFoundation -framework CoreGraphics -framework ImageIO -lobjc -lz
 
 CORES := build/mak4 build/mak4-root build/mak4-askpass build/mak4-stat build/mak4-hash build/mak4-sync build/mak4-report build/appicon-core build/foldericon-core build/dock-call build/mak4-inject build/mak4-reclaim build/mak4-windowserver build/window-buttons
