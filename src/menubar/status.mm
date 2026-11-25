@@ -29,7 +29,7 @@
 #include "popup-anchor.hpp"
 #include "popup-content.h"
 #include "native-events.hpp"
-#include "../panel/icon-highlight.hpp"
+#include "../panel/icon-highlight.h"
 #ifndef MAK4_STATUS_CLASS
 #define MAK4_STATUS_CLASS MAK4StatusView
 #endif
@@ -441,7 +441,7 @@ void setActive(MAK4_STATUS_ENTRY *entry,bool active){
     CGContextRef context=CGBitmapContextCreate(nullptr,width,height,8,width*4,space,kCGImageAlphaPremultipliedLast);
     CGColorSpaceRelease(space);if(!context)return;
     CGContextDrawImage(context,CGRectMake(0,0,width,height),rep.CGImage);
-    kirigamiIcon::highlight((uint8_t *)CGBitmapContextGetData(context),width*height);
+    mak4_icon_highlight((uint8_t *)CGBitmapContextGetData(context),width*height,0.7);
     CGImageRef image=CGBitmapContextCreateImage(context);CGContextRelease(context);
     if(!image)return;
     container.wantsLayer=YES;

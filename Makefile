@@ -36,11 +36,11 @@ build/%-core: src/%.cpp src/iconcache.hpp src/fit.hpp src/preview.hpp
 
 # --- injected dylibs (native loads; LLDB for Finder launch-time loading) ---
 build/menubar-bar.dylib build/menubar-status.dylib build/menubar-status-test.dylib build/menubar-status-second.dylib build/menubar-bar build/menubar-status: src/menubar/control-port.hpp
-build/menubar-icons.dylib build/menubar-icon-host-test: src/panel/applet-hover.hpp src/panel/icon-highlight.hpp
+build/menubar-icons.dylib build/menubar-icon-host-test: src/panel/applet-hover.hpp src/panel/icon-highlight.h
 build/menubar-icons.dylib build/menubar-icon-host-test: src/menubar/status-activation.hpp
 build/menubar-status.dylib build/menubar-status-test.dylib build/menubar-status-second.dylib build/menubar-status-test: src/menubar/tray-geometry.hpp
 build/panel-row-test: src/menubar/tray-geometry.hpp
-build/menubar-bar.dylib build/menubar-bar-test build/panel-items build/panel-host-test: src/panel/applet-hover.hpp src/panel/icon-highlight.hpp
+build/menubar-bar.dylib build/menubar-bar-test build/panel-items build/panel-host-test: src/panel/applet-hover.hpp src/panel/icon-highlight.h
 build/panel-items build/panel-host-test build/panel-fallback-test build/panel-fallback-model-test: src/panel/window-moves.hpp src/menubar/native-visibility.hpp src/menubar/native-presentation.hpp src/menubar/native-menu-frames.hpp
 build/panel-items build/panel-host-test build/panel-fallback-test build/panel-fallback-model-test: src/menubar/reveal-state.hpp
 
@@ -272,8 +272,10 @@ build/status-model.o: src/menubar/status-model.c src/menubar/status-model.h src/
 build/popup-material.o: src/menubar/popup-material.m src/menubar/popup-material.h
 	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc -c $< -o $@
 
+
 build/popup-content.o: src/menubar/popup-content.m src/menubar/popup-content.h src/menubar/popup-place.h
 	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc -c $< -o $@
+
 
 build/status-order.o: src/menubar/status-order.c src/menubar/status-order.h
 	@mkdir -p build
@@ -315,10 +317,10 @@ test-module-icons: build/module-icons-test assets/oxygen-tray/colors
 	./build/module-icons-test assets/oxygen-tray
 test: test-module-icons
 
-build/menubar-icons.dylib build/menubar-icon-host-test build/menubar-wifi-native-test: $(ICON_OWNER) src/menubar/icon-owner.h src/menubar/module-icons.h build/clock-line.o src/panel/clock-line.h
+build/menubar-icons.dylib build/menubar-icon-host-test build/menubar-wifi-native-test: $(ICON_OWNER) src/menubar/icon-owner.h src/menubar/module-icons.h build/clock-line.o src/panel/clock-line.h build/icon-highlight.o src/panel/icon-highlight.h build/tray-art.o src/panel/tray-art.h
 build/menubar-icons.dylib: src/menubar/icons.cpp src/menubar/wifi-events.hpp src/panel/clock-renderer.hpp src/menubar/clock.hpp src/dock/port.hpp src/inject/unload.h src/iconcache.hpp src/menubar/battery-icon.h src/panel/tray-battery.h src/panel/tray-playing.h src/panel/tray-sound.h build/battery-icon.o build/tray-battery.o build/tray-sound.o build/tray-playing.o
 	@mkdir -p build
-	$(CXX) $(DYLIB) $< build/clock-line.o build/battery-icon.o build/tray-battery.o build/tray-sound.o build/tray-playing.o $(ICON_OWNER) $(CACHE_LIBS) -framework AppKit -framework CoreAudio -framework CoreText -framework IOKit -framework Carbon -o $@
+	$(CXX) $(DYLIB) $< build/clock-line.o build/battery-icon.o build/tray-battery.o build/tray-sound.o build/tray-playing.o $(ICON_OWNER) $(CACHE_LIBS) -framework AppKit -framework CoreAudio -framework CoreText -framework IOKit -framework Carbon build/icon-highlight.o build/tray-art.o -o $@
 
 # Front end, root commands after one password, and peak RSS for the run summary.
 build/mak4: src/mak4.c src/icons.c src/icons.h src/menubar/module-icons.c src/menubar/module-icons.h src/theme.c src/theme.h src/command.h src/util.c src/util.h src/arg.h
@@ -533,7 +535,7 @@ test-window-coverage: build/window-coverage-test
 	./build/window-coverage-test
 test: test-window-coverage
 
-build/menu-panel.o: build/panel-image.o build/raster-cache.o build/raster-stretch.o build/mask-image.o build/presentation-cache.o build/task-theme.o build/task-model.o build/clock-line.o build/preview-metrics.o build/row-geometry.o build/window-coverage.o
+build/menu-panel.o: build/panel-image.o build/raster-cache.o build/raster-stretch.o build/mask-image.o build/presentation-cache.o build/task-theme.o build/task-model.o build/clock-line.o build/preview-metrics.o build/row-geometry.o build/window-coverage.o build/icon-highlight.o
 	ld -arch $(ARCH) -r -keep_private_externs $^ -o $@
 
 build/presentation-cache-test: tests/presentation-cache.m build/presentation-cache.o
@@ -1036,8 +1038,8 @@ test: test-status-record
 # Separate, configurable surface; opt-in preview until geometry/status parity is verified.
 MENU_PANEL_DEPS := src/menubar/popup-place.h src/menubar/remote-surface.hpp src/menubar/native-status-items.hpp src/menubar/popup-anchor.hpp src/menubar/space-windows.hpp src/menubar/panel-geometry.hpp src/menubar/panel-background.hpp src/menubar/panel-appearance.hpp src/menubar/panel-covered.hpp src/menubar/panel-image.hpp src/menubar/native-presentation.hpp src/menubar/native-overview.hpp src/dock/frame.hpp src/iconcache.hpp build/menu-panel.o
 build/panel-items build/panel-host-test build/panel-fallback-test build/panel-fallback-model-test: src/panel/remote-view.hpp
-build/remote-surface-test: tests/remote-surface.mm tests/check.hpp src/panel/remote-view.hpp src/panel/fade-sources.h src/menubar/remote-surface.hpp src/dock/menubar-fade.hpp src/dock/import-page.hpp src/inject/calls.h build/import-page.o build/calls.o $(PANEL_TRAY)
-	$(CXX) -arch $(ARCH) $(CXXFLAGS) -fobjc-arc $< -framework AppKit -framework QuartzCore build/import-page.o build/calls.o $(PANEL_TRAY) $(TRAY_APPLET_LIBS) -o $@
+build/remote-surface-test: tests/remote-surface.mm tests/check.hpp src/panel/remote-view.hpp src/panel/fade-sources.h src/menubar/remote-surface.hpp src/dock/menubar-fade.hpp src/dock/import-page.hpp src/inject/calls.h build/import-page.o build/calls.o $(PANEL_TRAY) build/icon-highlight.o
+	$(CXX) -arch $(ARCH) $(CXXFLAGS) -fobjc-arc $< -framework AppKit -framework QuartzCore build/import-page.o build/calls.o $(PANEL_TRAY) $(TRAY_APPLET_LIBS) build/icon-highlight.o -o $@
 .PHONY: test-remote-surface
 test-remote-surface: build/remote-surface-test
 	./build/remote-surface-test
@@ -1257,8 +1259,8 @@ build/tray-applets.o: src/panel/tray-applets.c src/panel/tray-applets.h src/pane
 	@mkdir -p build
 	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -c $< -o $@
 
-build/tray-battery-test: tests/tray-battery.c src/panel/tray-art.h src/panel/tray-battery.h build/tray-art.o build/tray-battery.o build/battery-icon.o
-	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra $< build/tray-art.o build/tray-battery.o build/battery-icon.o -framework CoreFoundation -framework CoreGraphics -framework CoreText -framework ImageIO -framework IOKit -o $@
+build/tray-battery-test: tests/tray-battery.c src/panel/tray-art.h src/panel/tray-battery.h build/tray-art.o build/icon-highlight.o build/tray-battery.o build/battery-icon.o
+	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra $< build/tray-art.o build/icon-highlight.o build/tray-battery.o build/battery-icon.o -framework CoreFoundation -framework CoreGraphics -framework CoreText -framework ImageIO -framework IOKit -o $@
 
 .PHONY: test-tray-battery
 test-tray-battery: build/tray-battery-test assets
@@ -1289,16 +1291,16 @@ test-tray-keyboard: build/tray-keyboard-test
 	./build/tray-keyboard-test
 test: test-tray-keyboard
 
-build/tray-applets-test: tests/tray-applets.c src/panel/tray-applets.h src/panel/tray-art.h $(TRAY_APPLETS)
-	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra $< $(TRAY_APPLETS) -framework CoreFoundation -framework CoreGraphics $(TRAY_APPLET_LIBS) -o $@
+build/tray-applets-test: tests/tray-applets.c src/panel/tray-applets.h src/panel/tray-art.h $(TRAY_APPLETS) build/icon-highlight.o
+	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra $< $(TRAY_APPLETS) build/icon-highlight.o -framework CoreFoundation -framework CoreGraphics $(TRAY_APPLET_LIBS) -o $@
 
 .PHONY: test-tray-applets
 test-tray-applets: build/tray-applets-test assets
 	./build/tray-applets-test assets/oxygen-tray
 test: test-tray-applets
 
-build/tray-expander-test: tests/tray-expander.m src/panel/tray-expander.h src/panel/tray-art.h build/tray-expander.o build/tray-art.o
-	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc $< build/tray-expander.o build/tray-art.o -framework QuartzCore -framework CoreGraphics -framework Foundation -framework CoreText -framework ImageIO -o $@
+build/tray-expander-test: tests/tray-expander.m src/panel/tray-expander.h src/panel/tray-art.h build/tray-expander.o build/tray-art.o build/icon-highlight.o
+	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc $< build/tray-expander.o build/tray-art.o build/icon-highlight.o -framework QuartzCore -framework CoreGraphics -framework Foundation -framework CoreText -framework ImageIO -o $@
 
 .PHONY: test-tray-expander
 test-tray-expander: build/tray-expander-test assets
@@ -1527,14 +1529,14 @@ build/menubar-control-port-test: tests/menubar-control-port.mm src/menubar/contr
 
 build/menubar-icon-host-test: tests/menubar-icon-host.mm src/menubar/icons.cpp src/menubar/battery-icon.h src/panel/tray-battery.h src/panel/tray-playing.h src/panel/tray-sound.h build/battery-icon.o build/tray-battery.o build/tray-sound.o build/tray-playing.o src/menubar/wifi-events.hpp src/dock/port.hpp src/inject/unload.h src/iconcache.hpp src/menubar/status-pixels.h src/menubar/status-view.h build/status-pixels.o build/status-view.o build/status-canvas.o
 	@mkdir -p build
-	$(CXX) -arch arm64e $(CXXFLAGS) -Wno-auto-var-id $< build/clock-line.o build/status-pixels.o build/status-view.o build/status-canvas.o build/battery-icon.o build/tray-battery.o build/tray-sound.o build/tray-playing.o $(ICON_OWNER) $(CACHE_LIBS) -framework AppKit -framework CoreAudio -framework CoreText -framework IOKit -framework Carbon -framework IOSurface -framework QuartzCore -lbsm -o $@
+	$(CXX) -arch arm64e $(CXXFLAGS) -Wno-auto-var-id $< build/clock-line.o build/status-pixels.o build/status-view.o build/status-canvas.o build/battery-icon.o build/tray-battery.o build/tray-sound.o build/tray-playing.o $(ICON_OWNER) $(CACHE_LIBS) -framework AppKit -framework CoreAudio -framework CoreText -framework IOKit -framework Carbon -framework IOSurface -framework QuartzCore -lbsm build/icon-highlight.o build/tray-art.o -o $@
 
 build/menubar-icon-host-test build/menubar-wifi-native-test: src/panel/clock-renderer.hpp src/panel/DigitalClock.hpp src/menubar/clock.hpp
 
 
 build/menubar-wifi-native-test: tests/menubar-wifi-native.mm src/menubar/icons.cpp src/menubar/wifi-events.hpp src/dock/port.hpp src/inject/unload.h src/iconcache.hpp src/menubar/battery-icon.h src/panel/tray-battery.h src/panel/tray-playing.h src/panel/tray-sound.h build/battery-icon.o build/tray-battery.o build/tray-sound.o build/tray-playing.o
 	@mkdir -p build
-	$(CXX) -arch arm64e $(CXXFLAGS) -Wno-auto-var-id $< build/clock-line.o build/battery-icon.o build/tray-battery.o build/tray-sound.o build/tray-playing.o $(ICON_OWNER) $(CACHE_LIBS) -framework AppKit -framework CoreAudio -framework CoreText -framework IOKit -framework Carbon -o $@
+	$(CXX) -arch arm64e $(CXXFLAGS) -Wno-auto-var-id $< build/clock-line.o build/battery-icon.o build/tray-battery.o build/tray-sound.o build/tray-playing.o $(ICON_OWNER) $(CACHE_LIBS) -framework AppKit -framework CoreAudio -framework CoreText -framework IOKit -framework Carbon build/icon-highlight.o build/tray-art.o -o $@
 
 
 
@@ -1545,7 +1547,7 @@ build/menubar-layers-test: tests/menubar-layers.mm src/menubar/runtime.cpp build
 
 
 # Independent panel task model: public LaunchServices/Workspace, no native Dock host.
-TASK_APPLET_DEPS := src/menubar/popup-anchor.hpp src/menubar/popup-place.h src/dock/app-menu.hpp src/panel/dock-options.hpp src/panel/task-badge.hpp src/panel/clock-renderer.hpp src/panel/row-geometry.h src/panel/task-applet.mm src/panel/task-applet.hpp src/panel/task-image.hpp src/panel/icon-highlight.hpp src/panel/task-geometry.hpp src/dock/frame.hpp
+TASK_APPLET_DEPS := src/menubar/popup-anchor.hpp src/menubar/popup-place.h src/dock/app-menu.hpp src/panel/dock-options.hpp src/panel/task-badge.hpp src/panel/clock-renderer.hpp src/panel/row-geometry.h src/panel/task-applet.mm src/panel/task-applet.hpp src/panel/task-image.hpp src/panel/icon-highlight.h src/panel/task-geometry.hpp src/dock/frame.hpp
 # Signed for task ports of apps, which hold their Dock client ports (src/dock/app-menu.hpp).
 build/server-settings.o: src/panel/server-settings.c src/panel/server-settings.h
 	@mkdir -p build
@@ -1648,9 +1650,9 @@ assets/oxygen-tasks/pieces.tsv: build/tasks-export | kde-sources
 	QT_QPA_PLATFORM=offscreen ./build/tasks-export oxygen/desktoptheme/oxygen/widgets/tasks.svg assets/oxygen-tasks
 	QT_QPA_PLATFORM=offscreen ./build/tasks-export --frames oxygen/desktoptheme/oxygen/widgets/tasks.svg assets/oxygen-tasks 16 96
 
-build/task-applet-test: tests/task-applet.mm tests/check.hpp src/panel/dock-items.mm src/panel/dock-items.hpp $(TASK_APPLET_DEPS) build/presentation-cache.o build/task-theme.o build/raster-cache.o build/task-model.o
+build/task-applet-test: tests/task-applet.mm tests/check.hpp src/panel/dock-items.mm src/panel/dock-items.hpp $(TASK_APPLET_DEPS) build/presentation-cache.o build/task-theme.o build/raster-cache.o build/task-model.o build/icon-highlight.o
 	@mkdir -p build
-	$(CXX) -arch $(ARCH) $(CXXFLAGS) -fobjc-arc tests/task-applet.mm src/panel/dock-items.mm src/panel/task-applet.mm build/presentation-cache.o build/task-theme.o build/raster-cache.o build/task-model.o -framework AppKit -framework ApplicationServices -framework QuartzCore -framework UniformTypeIdentifiers $(filter-out -lobjc,$(CACHE_LIBS)) -o $@
+	$(CXX) -arch $(ARCH) $(CXXFLAGS) -fobjc-arc tests/task-applet.mm src/panel/dock-items.mm src/panel/task-applet.mm build/presentation-cache.o build/task-theme.o build/raster-cache.o build/task-model.o -framework AppKit -framework ApplicationServices -framework QuartzCore -framework UniformTypeIdentifiers $(filter-out -lobjc,$(CACHE_LIBS)) build/icon-highlight.o -o $@
 
 # Foreground integration: only this signed windowless fixture is opened/terminated.
 build/PanelReopen.app/Contents/MacOS/PanelReopen: tests/panel-reopen-fixture.mm
@@ -1661,9 +1663,9 @@ build/PanelReopen.app/Contents/MacOS/PanelReopen: tests/panel-reopen-fixture.mm
 	/usr/bin/plutil -insert CFBundleExecutable -string PanelReopen build/PanelReopen.app/Contents/Info.plist
 	/usr/bin/plutil -insert CFBundlePackageType -string APPL build/PanelReopen.app/Contents/Info.plist
 	/usr/bin/codesign --force --sign - build/PanelReopen.app
-build/panel-reopen-test: tests/panel-reopen.mm src/panel/dock-items.mm src/panel/dock-items.hpp
+build/panel-reopen-test: tests/panel-reopen.mm src/panel/dock-items.mm src/panel/dock-items.hpp build/task-model.o
 	@mkdir -p build
-	$(CXX) $(CXXFLAGS) -fobjc-arc tests/panel-reopen.mm src/panel/dock-items.mm -framework AppKit -framework ApplicationServices -o $@
+	$(CXX) -arch $(ARCH) $(CXXFLAGS) -fobjc-arc tests/panel-reopen.mm src/panel/dock-items.mm build/task-model.o -framework AppKit -framework ApplicationServices -o $@
 .PHONY: test-panel-reopen
 test-panel-reopen: build/PanelReopen.app/Contents/MacOS/PanelReopen build/panel-reopen-test
 	@mkdir -p build/probe/panel-reopen
@@ -1924,3 +1926,10 @@ test: test-minimize-target
 build/minimize-target-probe.o: src/dock/minimize-target.c src/dock/minimize-target.h src/inject/calls.h
 	@mkdir -p build
 	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -DMAK4_MINIMIZE_PROBE -c $< -o $@
+
+build/icon-highlight.o: src/panel/icon-highlight.c src/panel/icon-highlight.h
+	@mkdir -p build
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -c $< -o $@
+
+build/tray-art.o: src/panel/icon-highlight.h
+
