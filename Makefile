@@ -235,7 +235,7 @@ probe-buttons-restore: build/buttons-restore-probe
 	@mkdir -p build/probe
 	./build/buttons-restore-probe "$(PREFIX)/libexec/mak4/build/window-buttons.dylib" "$(PREFIX)/libexec/mak4/assets/oxygen-buttons" > build/probe/buttons-restore.txt
 
-SERVER_OBJECTS := build/kawase.o build/filter-chain.o build/calls.o build/window-drag.o
+SERVER_OBJECTS := build/kawase.o build/filter-chain.o build/calls.o build/window-drag.o build/server-channel.o
 
 build/filter-chain.o: src/menubar/filter-chain.c src/menubar/filter-chain.h
 	@mkdir -p build
@@ -257,7 +257,7 @@ build/companion-policy.o: src/menubar/companion-policy.c src/menubar/companion-p
 	@mkdir -p build
 	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -c $< -o $@
 
-build/menubar.dylib: src/menubar/runtime.cpp build/raster-cache.o build/companion-policy.o $(SERVER_OBJECTS) src/menubar/kawase.h src/menubar/window-drag.h src/menubar/server-skylight.hpp src/menubar/server-outputs.hpp src/menubar/server-menu-status.hpp src/menubar/server-companions.hpp src/menubar/server-visibility.hpp src/menubar/server-tracking.hpp src/menubar/reveal-state.hpp src/dock/frame.hpp src/iconcache.hpp
+build/menubar.dylib: src/menubar/runtime.cpp build/raster-cache.o build/companion-policy.o $(SERVER_OBJECTS) src/menubar/kawase.h src/menubar/window-drag.h src/menubar/server-channel.h src/menubar/server-skylight.hpp src/menubar/server-outputs.hpp src/menubar/server-menu-status.hpp src/menubar/server-companions.hpp src/menubar/server-visibility.hpp src/menubar/server-tracking.hpp src/menubar/reveal-state.hpp src/dock/frame.hpp src/iconcache.hpp
 	@mkdir -p build
 	$(CXX) $(DYLIB) $< build/raster-cache.o build/companion-policy.o $(SERVER_OBJECTS) $(CACHE_LIBS) -framework IOSurface -Wl,-exported_symbol,_menubar_run -framework Metal -framework Foundation -o $@
 
@@ -1863,3 +1863,16 @@ probe-window-drag: build/window-drag.o
 	@mkdir -p build/probe/window-drag
 	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra scripts/window-drag-probe.c build/window-drag.o -framework CoreFoundation -framework CoreGraphics -o build/probe/window-drag/probe
 	build/probe/window-drag/probe
+
+build/server-channel.o: src/menubar/server-channel.c src/menubar/server-channel.h src/inject/calls.h src/inject/unload.h
+	@mkdir -p build
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -c $< -o $@
+
+build/server-unload-test: tests/server-unload.c
+	@mkdir -p build
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra $< -o $@
+
+.PHONY: test-server-unload
+test-server-unload: build/server-unload-test build/menubar.dylib
+	./build/server-unload-test "$(CURDIR)/build/menubar.dylib"
+test: test-server-unload

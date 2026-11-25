@@ -33,6 +33,8 @@ void mak4_kawase_report(FILE *out);
 void mak4_kawase_trace(FILE *out);
 /* Whether any QuartzCore instruction is still this module's. */
 int mak4_kawase_hooked(void);
+/* After hooks are removed and the image's call group has drained. */
+void mak4_kawase_destroy(void);
 #ifdef __cplusplus
 }
 #endif

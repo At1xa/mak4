@@ -282,6 +282,7 @@ struct Grow {
 };
 /* What one render thread carries from one hook to the next. */
 struct Local {
+	struct Local *next;
 	/* Why the last blur() on this thread left a backdrop to QuartzCore. */
 	const char *refused;
 	/* The device rect blur()'s last pass drew over: x, y, width, height.
@@ -329,6 +330,8 @@ setting(const int *value)
  * again. */
 static pthread_key_t localkey;
 static dispatch_once_t localonce;
+static struct Local *locals;
+static pthread_mutex_t locallock = PTHREAD_MUTEX_INITIALIZER;
 
 static void
 makekey(void *context)
@@ -351,6 +354,10 @@ local(void)
 	l->leading = "none";
 	if (pthread_setspecific(localkey, l))
 		abort();
+	pthread_mutex_lock(&locallock);
+	l->next = locals;
+	locals = l;
+	pthread_mutex_unlock(&locallock);
 	return l;
 }
 
@@ -2308,4 +2315,37 @@ mak4_kawase_remove(Mak4KawasePatch patch, FILE *out)
 	__atomic_store_n(&mode, MAK4_KAWASE_OFF, __ATOMIC_RELAXED);
 	mak4_kawase_report(out);
 	return NULL;
+}
+
+void
+mak4_kawase_destroy(void)
+{
+	struct Local *next;
+	size_t i;
+	int k;
+
+	for (i = 0; i < nlevels; i++)
+		for (k = 0; k <= levelcache[i].iterations; k++)
+			release(levelcache[i].textures[k]);
+	nlevels = 0;
+	for (i = 0; i < npipelines; i++) {
+		release(pipelines[i].down);
+		release(pipelines[i].up);
+		release(pipelines[i].last);
+		release(pipelines[i].copy);
+	}
+	npipelines = 0;
+	for (i = 0; i < ntimers; i++)
+		release(timers[i].samples);
+	ntimers = 0;
+	for (i = 0; i < nnoises; i++)
+		release(noises[i].texture);
+	nnoises = 0;
+	if (localonce)
+		pthread_key_delete(localkey);
+	while (locals) {
+		next = locals->next;
+		free(locals);
+		locals = next;
+	}
 }
