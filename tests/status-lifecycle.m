@@ -209,6 +209,42 @@ retainedmodels(void)
 	[NSStatusBar.systemStatusBar removeStatusItem:item];
 }
 
+static void
+inertitems(void)
+{
+	NSStatusItem *item, *removed;
+	NSStatusBarButton *button;
+	Method method;
+	Ivar window, cgs;
+
+	window = class_getInstanceVariable(NSStatusItem.class, "_fWindow");
+	cgs = class_getInstanceVariable(NSStatusItem.class, "_cgsItem");
+	item = [NSStatusBar.systemStatusBar statusItemWithLength:24];
+	removed = [NSStatusBar.systemStatusBar statusItemWithLength:24];
+	button = item.button;
+	CHECK(mak4_status_lifecycle_hook(changed, 1));
+	mak4_status_lifecycle_inert(item);
+	mak4_status_lifecycle_inert(removed);
+	CHECK(!object_getIvar(item, window) && !button.window);
+	CHECK(!object_getIvar(removed, window));
+	[NSStatusBar.systemStatusBar removeStatusItem:removed];
+	method = class_getClassMethod(objc_getClass("NSStatusBarWindow"),
+	    @selector(allocWithZone:));
+	allocation = method_setImplementation(method, (IMP)allocate);
+	failallocation = 1;
+	CHECK(!mak4_status_lifecycle_unhook());
+	CHECK(!mak4_status_lifecycle_active(item));
+	CHECK(!object_getIvar(item, window) && !object_getIvar(item, cgs));
+	CHECK(!button.window);
+	failallocation = 0;
+	method_setImplementation(method, allocation);
+	CHECK(mak4_status_lifecycle_unhook());
+	CHECK(object_getIvar(item, window) && object_getIvar(item, cgs));
+	CHECK(button.window == object_getIvar(item, window));
+	CHECK(!object_getIvar(removed, window));
+	[NSStatusBar.systemStatusBar removeStatusItem:item];
+}
+
 int
 main(void)
 {
@@ -435,6 +471,10 @@ main(void)
 		retainedmodels();
 		puts("PASS: retained model backing, orphan cleanup, "
 		    "contract rejection and reentrant disposal recovery");
+	}
+	@autoreleasepool {
+		inertitems();
+		puts("PASS: inert restoration retry and removed inert items");
 	}
 	return 0;
 }
