@@ -11,6 +11,7 @@
 #include "server-skylight.hpp"
 #include "server-outputs.hpp"
 #include "kawase.h"
+#include "window-drag.h"
 #include "server-tracking.hpp"
 extern "C" void *objc_autoreleasePoolPush(void);
 extern "C" void objc_autoreleasePoolPop(void *);
@@ -301,10 +302,14 @@ int execute(const std::string &command,const char *path,std::ostream &out){
   std::istringstream words(cmd.substr(15));int r,g,b,bar;
   need(bool(words>>r>>g>>b>>bar)&&r>=0&&r<256&&g>=0&&g<256&&b>=0&&b<256&&bar>=0&&bar<=256,
    "outputs-retire takes the panel background as R G B, 0-255, and its top strip, 0-256 pt");
-  const float background[3]={r/255.0f,g/255.0f,b/255.0f};serverOutputs::retire(background,bar,out);return 0;
+  const char *error=mak4_window_drag_install(skylight::slide(),bar,serverOutputs::patch);
+  if(error)throw std::runtime_error(error);
+  const float background[3]={r/255.0f,g/255.0f,b/255.0f};
+  try{serverOutputs::retire(background,bar,out);}catch(...){mak4_window_drag_remove(serverOutputs::patch);throw;}
+  return 0;
  }
- if(cmd=="outputs-restore"){serverOutputs::restore(out);return 0;}
- if(cmd=="outputs-status"){serverOutputs::report(out);return 0;}
+ if(cmd=="outputs-restore"){serverOutputs::restore(out);mak4_window_drag_remove(serverOutputs::patch);return 0;}
+ if(cmd=="outputs-status"){serverOutputs::report(out);out<<"Window drag exclusion "<<(mak4_window_drag_installed()?"installed":"native")<<", "<<mak4_window_drag_calls()<<" rectangle(s).\n";return 0;}
  if(cmd=="outputs-trace"){serverOutputs::trace(out);return 0;}
  if(cmd=="track-status"){serverTracking::report(out);return 0;}
  // KWin's blur for every blurred backdrop (kawase.c); independent of the layer styling.
