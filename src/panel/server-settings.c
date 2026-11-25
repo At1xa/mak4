@@ -20,12 +20,12 @@ mak4_panel_server_settings(const char *command, const char *root)
 	const char *path;
 	CFStringRef source, directory;
 	id data, config;
-	long rgb[3];
+	long rgb[3], bar;
 	int settings, blur[3], result;
 
 	settings = !strcmp(command, "server-settings");
 	if (!settings && strcmp(command, "background") &&
-	    strcmp(command, "blur"))
+	    strcmp(command, "bar") && strcmp(command, "blur"))
 		return -1;
 	path = getenv("MAK4_MENU_CONFIG");
 	if (!path)
@@ -52,12 +52,16 @@ mak4_panel_server_settings(const char *command, const char *root)
 	    (id)objc_getClass("NSJSONSerialization"),
 	    sel_registerName("JSONObjectWithData:options:error:"), data, 0,
 	    NULL) : nil;
-	result = mak4_panel_settings_values(config, rgb, blur);
+	result = mak4_panel_settings_values(config, rgb, &bar, blur);
 	if (result)
 		return result;
-	if (settings || !strcmp(command, "background"))
-		printf("%s%ld %ld %ld\n", settings ? "outputs-retire " : "",
-		    rgb[0], rgb[1], rgb[2]);
+	if (settings)
+		printf("outputs-retire %ld %ld %ld %ld\n", rgb[0], rgb[1],
+		    rgb[2], bar);
+	else if (!strcmp(command, "background"))
+		printf("%ld %ld %ld\n", rgb[0], rgb[1], rgb[2]);
+	else if (!strcmp(command, "bar"))
+		printf("%ld\n", bar);
 	if (settings || !strcmp(command, "blur")) {
 		if (settings && !blur[0])
 			puts("kawase-off");

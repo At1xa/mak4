@@ -47,7 +47,7 @@ static const char *verbs[] = {
 
 static const char *patterns[] = {
 	"^kawase-(on|passive) [0-9]{1,2} [0-9]{3} [0-9]{1,2}$",
-	"^outputs-retire [0-9]{1,3} [0-9]{1,3} [0-9]{1,3}$",
+	"^outputs-retire [0-9]{1,3} [0-9]{1,3} [0-9]{1,3} [0-9]{1,3}$",
 };
 
 static pid_t ws;

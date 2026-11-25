@@ -15,7 +15,11 @@
 // 0x185cf95d4..0x185cf95f8 (mode), then walks companions as 0x185cf97e8..
 // 0x185cf9844 does. Its block invoke 0x185cfc1a8 takes (block, PKGSpace,
 // CGXWindow) and reads only the captures: mode +0x20, bar bounds +0x28..+0x40,
-// travel +0x48, Space +0x50. None of them is the output.
+// travel +0x48, Space +0x50. None of them is the output. It moves the window's
+// top to bar.y+bar.height-travel, so a bar of the panel's height keeps a
+// revealed companion under the panel; travel spans the same height, so a hidden
+// companion stays where Apple's bar leaves it. Display+0xd8, Apple's height,
+// is not changed: every app's AppKit caches it.
 #include "reveal-state.hpp"
 #include "server-skylight.hpp"
 #include <CoreGraphics/CoreGraphics.h>
@@ -63,6 +67,7 @@ inline Native native;
 struct Resume {const CGRect *rect;uintptr_t epilogue;};
 inline Resume resume{};
 inline void (*place)(void *space,unsigned conn,double reveal);
+inline double barHeight=0; // the panel's top strip in points; 0 keeps Apple's bar
 inline unsigned entries=0,nullSpaces=0,placements=0,moves=0; // since install, for outputs-status
 // Bounded trace for outputs-trace: one line per placement and per moved window.
 inline std::vector<std::string> trace;
@@ -73,6 +78,7 @@ inline std::string rect(CGRect r){char b[96];snprintf(b,sizeof b,"{%.0f,%.0f,%.0
 inline void walkCompanions(void *space,unsigned conn,double reveal){
  auto &n=native;
  double height=n.height(space);CGRect bar=n.bounds(space);float offset=n.offset(space);int stationary=n.stationary(space);
+ if(barHeight>bar.size.height)bar.size.height=barHeight;
  Literal literal{};
  literal.travel=menuReveal::travel(reveal,bar.size.height,height,offset,stationary);
  literal.bar=bar;literal.space=space;
@@ -140,8 +146,9 @@ extern "C" void mak4_companion_stub();
 
 namespace serverCompanions {
 // The stub branches to this image; a replacement image re-points it to itself.
-inline void install(void (*patch)(uint32_t *,const uint32_t *,size_t)){
+inline void install(void (*patch)(uint32_t *,const uint32_t *,size_t),double height){
  auto block=site();
+ barHeight=height;
  auto &n=native;using skylight::resolve;
  n.height=(double (*)(void *))resolve(companionHeight);n.bounds=(CGRect (*)(void *))resolve(barBounds);
  n.offset=(float (*)(void *))resolve(maximumOffset);n.stationary=(int (*)(void *))resolve(stationary);
@@ -159,5 +166,6 @@ inline void install(void (*patch)(uint32_t *,const uint32_t *,size_t)){
 inline void remove(void (*patch)(uint32_t *,const uint32_t *,size_t)){
  if(!mak4_companion_policy(skylight::slide(),0,patch))throw std::runtime_error("SkyLight companion visibility policy does not match its recovered instructions");
  if(installed())patch(site(),nullWords,4);
+ barHeight=0;
 }
 }

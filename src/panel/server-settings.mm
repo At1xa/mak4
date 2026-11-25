@@ -3,12 +3,31 @@
 
 /* Bridge to the shared panel configuration until that module moves to C. */
 int
-mak4_panel_settings_values(void *value, long rgb[3], int blur_values[3])
+mak4_panel_settings_values(void *value, long rgb[3], long *bar,
+    int blur_values[3])
 {
 	NSDictionary *config = (__bridge NSDictionary *)value;
 	if (![config isKindOfClass:NSDictionary.class] ||
 	    !menuSurface::validate(config).empty())
 		return 1;
+	/*
+	 * A top panel's strip: fullscreen docks it, and WindowServer reveals
+	 * fullscreen companions under it.
+	 */
+	*bar = 0;
+	if (menuSurface::panelConfig(config).location ==
+	    kdePanel::Location::Top) {
+		NSScreen *first = NSScreen.screens.firstObject;
+		NSMutableDictionary *docked = [config mutableCopy];
+		NSRect screen;
+
+		if (!first)
+			return 1;
+		screen = first.frame;
+		docked[@"floating"] = @NO;
+		*bar = lround(NSMaxY(screen) -
+		    NSMinY(menuSurface::surface(docked, screen).frame));
+	}
 	NSColor *background = menuSurface::background(config);
 	rgb[0] = lround(background.redComponent * 255);
 	rgb[1] = lround(background.greenComponent * 255);

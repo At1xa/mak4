@@ -85,14 +85,15 @@ inline void rebuild(){
  passing(0,^bool(void *){return true;});
 }
 inline void report(std::ostream &out){
- out<<"PASS: native menu-bar outputs "<<(gated()?"retired":"produced")<<"; "<<outputs()<<" output(s) on menu Spaces; companions placed by "<<(serverCompanions::installed()?"mak4 ("+std::to_string(serverCompanions::entries)+" entries, "+std::to_string(serverCompanions::nullSpaces)+" without a Space, "+std::to_string(serverCompanions::placements)+" placements, "+std::to_string(serverCompanions::moves)+" windows)":"Apple")
+ out<<"PASS: native menu-bar outputs "<<(gated()?"retired":"produced")<<"; "<<outputs()<<" output(s) on menu Spaces; companions placed by "<<(serverCompanions::installed()?"mak4 ("+std::to_string(serverCompanions::entries)+" entries, "+std::to_string(serverCompanions::nullSpaces)+" without a Space, "+std::to_string(serverCompanions::placements)+" placements, "+std::to_string(serverCompanions::moves)+" windows, bar "+std::to_string(int(serverCompanions::barHeight))+" pt)":"Apple")
   <<"; status state of "<<serverMenuStatus::updates<<" retired Space rebuild(s) updated ("<<(serverMenuStatus::appearance?"dark":"light")<<")"<<"; visibility answered by "<<(serverVisibility::installed()?"mak4 ("+std::to_string(serverVisibility::answers)+" answers, "+std::to_string(serverVisibility::visible)+" visible)":"Apple")<<".\n";
 }
 // Companion placement, the visibility answer and the status state are installed before
 // any Space loses its output and removed after every output is back.
 // background: the panel's sRGB colour, which decides its status items' appearance.
-inline void retire(const float background[3],std::ostream &out){
- serverCompanions::install(patch);serverVisibility::install(patch);serverMenuStatus::install(patch,background);write(retired);rebuild();
+// bar: the panel's top strip in points, under which fullscreen companions reveal.
+inline void retire(const float background[3],double bar,std::ostream &out){
+ serverCompanions::install(patch,bar);serverVisibility::install(patch);serverMenuStatus::install(patch,background);write(retired);rebuild();
  if(unsigned left=outputs()){write(sessionByte);rebuild();serverMenuStatus::remove(patch);serverVisibility::remove(patch);serverCompanions::remove(patch);throw std::runtime_error(std::to_string(left)+" native menu-bar output(s) remained; production restored");}
  report(out);
 }

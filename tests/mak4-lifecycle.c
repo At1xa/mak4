@@ -245,7 +245,7 @@ fixture(int argc, char **argv)
 		if (!strcmp(argv[1], "server-settings")) {
 			if (fail && !strcmp(fail, "server-settings"))
 				return 1;
-			puts("outputs-retire 41 46 51\nkawase-off");
+			puts("outputs-retire 41 46 51 48\nkawase-off");
 		}
 		else if (!strcmp(argv[1], "blur"))
 			puts("0 100 1");
