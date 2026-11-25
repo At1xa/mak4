@@ -317,7 +317,6 @@ static NSString *drawnApplet(NSDictionary *item){
  NSMutableDictionary<NSNumber *,NSNumber *> *_statusRebinds;
  unsigned long _trayPixelRejects;
  dispatch_source_t _trayPixelSource;
- id _trayPixelRetryObserver;
  MAK4SourceLayouts *_sourceLayouts;
  NSMutableDictionary<NSNumber *,NSArray *> *_menuSurfaces;
  NSUInteger _fallbackToken;
@@ -334,7 +333,6 @@ static NSString *drawnApplet(NSDictionary *item){
  mak4_status_launches_stop(_statusLaunches);
  mak4_status_host_stop(_trayTransport);
  for(NSValue *watch in _ownerExits.allValues)mak4_owner_watch_stop((struct mak4_owner_watch *)watch.pointerValue);
- if(_trayPixelRetryObserver)[NSDistributedNotificationCenter.defaultCenter removeObserver:_trayPixelRetryObserver];
  if(_trayPixelSource)dispatch_source_cancel(_trayPixelSource);
 }
 - (instancetype)initWithRoot:(NSString *)root configuration:(NSDictionary *)configuration {
@@ -1163,11 +1161,6 @@ static bool disposableOwner(pid_t pid){
  mach_port_t port=_trayPixelPort;
  dispatch_source_set_cancel_handler(_trayPixelSource,^{mak4_status_pixels_close(port);});
  dispatch_resume(_trayPixelSource);
- _trayPixelRetryObserver=[NSDistributedNotificationCenter.defaultCenter addObserverForName:remoteSurface::channel(@"org.mak4.panel.status-pixels-retry") object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note){
-  MAK4PanelHost *owner=weak;if(!owner || ![note.object isKindOfClass:NSString.class] || [note.object intValue]<=0)return;
-  [owner readTrayPixels];
-  [NSDistributedNotificationCenter.defaultCenter postNotificationName:remoteSurface::channel(@"org.mak4.panel.status-pixels-ready") object:note.object userInfo:nil deliverImmediately:YES];
- }];
 }
 - (void)repairDock:(NSRunningApplication *)app {
  if(!self.ownsSessionEndpoint || !_running)return;
@@ -1329,7 +1322,6 @@ static void appletsChanged(void *context){
  for(NSValue *watch in _ownerExits.allValues)mak4_owner_watch_stop((struct mak4_owner_watch *)watch.pointerValue);
  [_ownerExits removeAllObjects];
  mak4_status_host_stop(_trayTransport);_trayTransport=nullptr;
- if(_trayPixelRetryObserver){[NSDistributedNotificationCenter.defaultCenter removeObserver:_trayPixelRetryObserver];_trayPixelRetryObserver=nil;}
  if(_trayPixelSource){dispatch_source_cancel(_trayPixelSource);_trayPixelSource=nil;}
  _trayPixelPort=MACH_PORT_NULL;
  [_trayPixels removeAllObjects];
