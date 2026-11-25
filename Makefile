@@ -1432,9 +1432,9 @@ probe-kawase-metal:
 
 # The WindowServer Kawase hook (kawase.c) in an own-process CARenderer, against KWin.
 .PHONY: probe-kawase-hook
-probe-kawase-hook: $(SERVER_OBJECTS)
+probe-kawase-hook: build/kawase-probe.o build/filter-chain.o build/calls.o
 	@mkdir -p build/probe/kawase-hook
-	$(CXX) -arch $(ARCH) $(CXXFLAGS) -fobjc-arc -Iscripts scripts/kawase-hook-probe.mm $(SERVER_OBJECTS) -framework Metal -framework Foundation -framework QuartzCore -framework CoreGraphics -o build/probe/kawase-hook/probe
+	$(CXX) -arch $(ARCH) $(CXXFLAGS) -fobjc-arc -DMAK4_KAWASE_PROBE -Iscripts scripts/kawase-hook-probe.mm build/kawase-probe.o build/filter-chain.o build/calls.o -framework Metal -framework Foundation -framework QuartzCore -framework CoreGraphics -o build/probe/kawase-hook/probe
 	build/probe/kawase-hook/probe
 
 # WindowServer's backdrop blur, set up as the panel's, against KWin's on an edge.
@@ -1876,3 +1876,22 @@ build/server-unload-test: tests/server-unload.c
 test-server-unload: build/server-unload-test build/menubar.dylib
 	./build/server-unload-test "$(CURDIR)/build/menubar.dylib"
 test: test-server-unload
+
+build/kawase-probe.o: src/menubar/kawase.c src/menubar/kawase.h src/menubar/filter-chain.h src/inject/calls.h
+	@mkdir -p build
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -DMAK4_KAWASE_PROBE -c $< -o $@
+
+build/probe/blur-damage-live: scripts/blur-damage-live.m
+	@mkdir -p build/probe
+	$(CC) -arch $(ARCH) -fobjc-arc -O2 -Wall -Wextra $< -framework AppKit -framework QuartzCore -o $@
+
+.PHONY: probe-blur-damage
+probe-blur-damage: build/probe/blur-damage-live
+	pgrep -fl 'panel-items panel'
+	build/probe/blur-damage-live
+
+.PHONY: probe-kawase-unload
+probe-kawase-unload: build/menubar.dylib
+	@mkdir -p build/probe/kawase-unload
+	$(CXX) -arch $(ARCH) $(CXXFLAGS) -fobjc-arc -DMAK4_KAWASE_DYNAMIC -Iscripts scripts/kawase-hook-probe.mm -framework Metal -framework Foundation -framework QuartzCore -framework CoreGraphics -o build/probe/kawase-unload/probe
+	build/probe/kawase-unload/probe "$(CURDIR)/build/menubar.dylib"
