@@ -10,7 +10,7 @@
 #include <pthread.h>
 #include "server-skylight.hpp"
 #include "server-outputs.hpp"
-#include "server-kawase.hpp"
+#include "kawase.h"
 #include "server-tracking.hpp"
 extern "C" void *objc_autoreleasePoolPush(void);
 extern "C" void objc_autoreleasePoolPop(void *);
@@ -280,6 +280,14 @@ void stopWatching(){
  if(method_getImplementation(nameMethod)==(IMP)named)method_setImplementation(nameMethod,originalName);
  CGDisplayRemoveReconfigurationCallback(displayChanged,nullptr);
 }
+// A kawase.c call: its report into out, its refusal thrown.
+template<class Call> void kawase(std::ostream &out,Call call){
+ char *text=nullptr;size_t size=0;FILE *f=open_memstream(&text,&size);
+ need(f,"Cannot buffer the blur report");
+ const char *error=call(f);fclose(f);
+ if(text){out<<text;free(text);}
+ if(error)throw std::runtime_error(error);
+}
 int execute(const std::string &command,const char *path,std::ostream &out){
  std::string cmd=command=="toggle"?(assets?"restore":"set"):command;
  if(cmd=="dump"){for(auto r:roots())dumpLayer(out,r,0);return 0;}
@@ -299,17 +307,18 @@ int execute(const std::string &command,const char *path,std::ostream &out){
  if(cmd=="outputs-status"){serverOutputs::report(out);return 0;}
  if(cmd=="outputs-trace"){serverOutputs::trace(out);return 0;}
  if(cmd=="track-status"){serverTracking::report(out);return 0;}
- // KWin's blur for every blurred backdrop (server-kawase.mm); independent of the layer styling.
+ // KWin's blur for every blurred backdrop (kawase.c); independent of the layer styling.
  // "kawase-on|kawase-passive [STRENGTH SATURATION NOISE]": KWin's Effect-blur settings, its defaults without.
  if(cmd.rfind("kawase-on",0)==0||cmd.rfind("kawase-passive",0)==0){
-  std::istringstream words(cmd);std::string verb;serverKawase::Settings settings;words>>verb;
+  std::istringstream words(cmd);std::string verb;Mak4KawaseSettings settings{15,150,5};words>>verb;
   if(verb!="kawase-on"&&verb!="kawase-passive")throw std::runtime_error("Unknown command: "+cmd);
   int strength,saturation,noise;if(words>>strength>>saturation>>noise)settings={strength,saturation,noise};
-  serverKawase::install(serverOutputs::patch,verb=="kawase-on"?serverKawase::Active:serverKawase::Passive,settings,out);return 0;
+  int mode=verb=="kawase-on"?MAK4_KAWASE_ACTIVE:MAK4_KAWASE_PASSIVE;
+  kawase(out,[&](FILE *f){return mak4_kawase_install(serverOutputs::patch,mode,&settings,f);});return 0;
  }
- if(cmd=="kawase-off"){serverKawase::remove(serverOutputs::patch,out);return 0;}
- if(cmd=="kawase-status"){serverKawase::report(out);return 0;}
- if(cmd=="kawase-trace"){serverKawase::trace(out);return 0;}
+ if(cmd=="kawase-off"){kawase(out,[](FILE *f){return mak4_kawase_remove(serverOutputs::patch,f);});return 0;}
+ if(cmd=="kawase-status"){kawase(out,[](FILE *f){mak4_kawase_report(f);return (const char *)nullptr;});return 0;}
+ if(cmd=="kawase-trace"){kawase(out,[](FILE *f){mak4_kawase_trace(f);return (const char *)nullptr;});return 0;}
  // Styling and title suppression act on Apple's bar, which the panel's retirement removed.
  need(!serverOutputs::gated()||(cmd!="set"&&cmd!="set-over"&&cmd!="refresh"&&cmd!="titles-hide"&&cmd!="titles-show"),
   "Native menu-bar outputs are retired by the panel; menu-bar styling is unavailable");

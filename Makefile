@@ -235,7 +235,7 @@ probe-buttons-restore: build/buttons-restore-probe
 	@mkdir -p build/probe
 	./build/buttons-restore-probe "$(PREFIX)/libexec/mak4/build/window-buttons.dylib" "$(PREFIX)/libexec/mak4/assets/oxygen-buttons" > build/probe/buttons-restore.txt
 
-SERVER_BLUR := build/server-kawase.o build/filter-chain.o
+SERVER_BLUR := build/kawase.o build/filter-chain.o build/calls.o
 
 build/filter-chain.o: src/menubar/filter-chain.c src/menubar/filter-chain.h
 	@mkdir -p build
@@ -249,15 +249,15 @@ test-filter-chain: build/filter-chain-test
 	./build/filter-chain-test
 test: test-filter-chain
 
-build/server-kawase.o: src/menubar/server-kawase.mm src/menubar/server-kawase.hpp src/menubar/server-skylight.hpp src/menubar/filter-chain.h
+build/kawase.o: src/menubar/kawase.c src/menubar/kawase.h src/menubar/filter-chain.h src/inject/calls.h
 	@mkdir -p build
-	$(CXX) -arch $(ARCH) -std=c++17 -g -O2 -Wall -Wextra -fobjc-arc -c $< -o $@
+	clang -arch $(ARCH) -std=c99 -g -O2 -Wall -Wextra -c $< -o $@
 
 build/companion-policy.o: src/menubar/companion-policy.c src/menubar/companion-policy.h
 	@mkdir -p build
 	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -c $< -o $@
 
-build/menubar.dylib: src/menubar/runtime.cpp build/raster-cache.o build/companion-policy.o $(SERVER_BLUR) src/menubar/server-kawase.hpp src/menubar/server-skylight.hpp src/menubar/server-outputs.hpp src/menubar/server-menu-status.hpp src/menubar/server-companions.hpp src/menubar/server-visibility.hpp src/menubar/server-tracking.hpp src/menubar/reveal-state.hpp src/dock/frame.hpp src/iconcache.hpp
+build/menubar.dylib: src/menubar/runtime.cpp build/raster-cache.o build/companion-policy.o $(SERVER_BLUR) src/menubar/kawase.h src/menubar/server-skylight.hpp src/menubar/server-outputs.hpp src/menubar/server-menu-status.hpp src/menubar/server-companions.hpp src/menubar/server-visibility.hpp src/menubar/server-tracking.hpp src/menubar/reveal-state.hpp src/dock/frame.hpp src/iconcache.hpp
 	@mkdir -p build
 	$(CXX) $(DYLIB) $< build/raster-cache.o build/companion-policy.o $(SERVER_BLUR) $(CACHE_LIBS) -framework IOSurface -Wl,-exported_symbol,_menubar_run -framework Metal -framework Foundation -o $@
 
@@ -1430,7 +1430,7 @@ probe-kawase-metal:
 	$(CXX) -arch $(ARCH) $(CXXFLAGS) -std=c++20 -fobjc-arc -Iscripts scripts/kawase-metal-probe.mm -framework Metal -framework Foundation -framework QuartzCore -o build/probe/kawase-metal/probe
 	build/probe/kawase-metal/probe
 
-# The WindowServer Kawase hook (server-kawase.mm) in an own-process CARenderer, against KWin.
+# The WindowServer Kawase hook (kawase.c) in an own-process CARenderer, against KWin.
 .PHONY: probe-kawase-hook
 probe-kawase-hook: $(SERVER_BLUR)
 	@mkdir -p build/probe/kawase-hook
