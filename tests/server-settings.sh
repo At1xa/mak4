@@ -9,15 +9,9 @@ export MAK4_MENU_CONFIG=$directory/config.json
 
 check()
 {
-	reserve=$("$program" reserve "$root")
 	background=$("$program" background "$root")
 	blur=$("$program" blur "$root")
 	{
-		if [ "$reserve" = 0 ]; then
-			printf 'height-restore\n'
-		else
-			printf 'height %s %s\n' "$reserve" "$("$program" displays)"
-		fi
 		printf 'outputs-retire %s\n' "$background"
 		case $blur in
 		'0 '*) printf 'kawase-off\n' ;;
@@ -42,4 +36,4 @@ for invalid in 'null' '{' '{"blurStrength":16}' '{"location":"left"}'; do
 	fi
 	test ! -s "$directory/actual"
 done
-echo 'PASS: combined settings preserve geometry, colour and blur; invalid snapshots emit no commands'
+echo 'PASS: combined settings carry colour and blur, never a menu-bar height; invalid snapshots emit no commands'

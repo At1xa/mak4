@@ -17,14 +17,18 @@
 // CGXWindow) and reads only the captures: mode +0x20, bar bounds +0x28..+0x40,
 // travel +0x48, Space +0x50. None of them is the output.
 #include "reveal-state.hpp"
-#include "server-height.hpp"
+#include "server-skylight.hpp"
+#include <CoreGraphics/CoreGraphics.h>
+#include <cstdio>
+#include <string>
+#include <vector>
 #include <cstddef>
 extern "C" {
 #include "companion-policy.h"
 }
 
 namespace serverCompanions {
-using serverHeight::Routine;
+using skylight::Routine;
 constexpr uint64_t nullBlock=0x185cf95bc,epilogue=0x185cf9b10,sessionControlRef=0x1e7090338,nullRect=0x1ed552a70;
 // Null checks, null block and epilogue head; then the native walk's capture stores.
 constexpr uint64_t checks=0x185cf9510;
@@ -72,7 +76,7 @@ inline void walkCompanions(void *space,unsigned conn,double reveal){
  Literal literal{};
  literal.travel=menuReveal::travel(reveal,bar.size.height,height,offset,stationary);
  literal.bar=bar;literal.space=space;
- auto chain=*reinterpret_cast<uint8_t **>(sessionControlRef+serverHeight::slide());
+ auto chain=*reinterpret_cast<uint8_t **>(sessionControlRef+skylight::slide());
  for(size_t off:{size_t(0x20),size_t(0xe0),size_t(0x290)})if(chain)chain=*reinterpret_cast<uint8_t **>(chain+off);
  if(chain)literal.mode=*reinterpret_cast<uint64_t *>(chain+0x10);
  ++placements;
@@ -99,17 +103,17 @@ inline void walkCompanions(void *space,unsigned conn,double reveal){
  });
 }
 
-inline uint32_t *at(uint64_t address){return reinterpret_cast<uint32_t *>(address+serverHeight::slide());}
+inline uint32_t *at(uint64_t address){return reinterpret_cast<uint32_t *>(address+skylight::slide());}
 inline bool installed(){return !memcmp(at(nullBlock),jump,sizeof jump);}
 // Admits the image and every recovered instruction; returns the null block.
 inline uint32_t *site(){
- if(!serverHeight::slide())throw std::runtime_error("SkyLight is not the reverse-engineered build; companions left to WindowServer");
+ if(!skylight::slide())throw std::runtime_error("SkyLight is not the reverse-engineered build; companions left to WindowServer");
  auto same=[](uint64_t address,const uint32_t *words,size_t size){return !memcmp(at(address),words,size);};
  if(!same(checks,checkWords,sizeof checkWords)||!same(epilogue,epilogueWords,sizeof epilogueWords)||
     !same(captures,captureWords,sizeof captureWords)||!same(modeLoad,modeWords,sizeof modeWords)||
     (!installed()&&!same(nullBlock,nullWords,sizeof nullWords))||at(nullBlock)[4]!=nullWords[4])
   throw std::runtime_error("SkyLight companion placement does not match its recovered instructions");
- serverHeight::resolve(reposition);
+ skylight::resolve(reposition);
  return at(nullBlock);
 }
 }
@@ -138,14 +142,14 @@ namespace serverCompanions {
 // The stub branches to this image; a replacement image re-points it to itself.
 inline void install(void (*patch)(uint32_t *,const uint32_t *,size_t)){
  auto block=site();
- auto &n=native;using serverHeight::resolve;
+ auto &n=native;using skylight::resolve;
  n.height=(double (*)(void *))resolve(companionHeight);n.bounds=(CGRect (*)(void *))resolve(barBounds);
  n.offset=(float (*)(void *))resolve(maximumOffset);n.stationary=(int (*)(void *))resolve(stationary);
  n.walk=(void (*)(void *,void (^)(void *,void *)))resolve(walk);n.invoke=(void (*)(Literal *,void *,void *))resolve(invoke);
  n.windowBounds=(CGRect (*)(void *))resolve(windowBounds);
  n.appBarInfo=(void *(*)(unsigned,void *))resolve(appBarInfo);
- if(!mak4_companion_policy(serverHeight::slide(),1,patch))throw std::runtime_error("SkyLight companion visibility policy does not match its recovered instructions");
- resume={*reinterpret_cast<const CGRect **>(nullRect+serverHeight::slide()),uintptr_t(epilogue+serverHeight::slide())};
+ if(!mak4_companion_policy(skylight::slide(),1,patch))throw std::runtime_error("SkyLight companion visibility policy does not match its recovered instructions");
+ resume={*reinterpret_cast<const CGRect **>(nullRect+skylight::slide()),uintptr_t(epilogue+skylight::slide())};
  if(!place)place=walkCompanions;
  if(!installed()){entries=nullSpaces=placements=moves=0;trace.clear();}
  auto stub=uint64_t(ptrauth_strip((void *)&mak4_companion_stub,ptrauth_key_function_pointer));
@@ -153,7 +157,7 @@ inline void install(void (*patch)(uint32_t *,const uint32_t *,size_t)){
  patch(block,words,4);
 }
 inline void remove(void (*patch)(uint32_t *,const uint32_t *,size_t)){
- if(!mak4_companion_policy(serverHeight::slide(),0,patch))throw std::runtime_error("SkyLight companion visibility policy does not match its recovered instructions");
+ if(!mak4_companion_policy(skylight::slide(),0,patch))throw std::runtime_error("SkyLight companion visibility policy does not match its recovered instructions");
  if(installed())patch(site(),nullWords,4);
 }
 }

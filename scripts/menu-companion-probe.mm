@@ -36,8 +36,8 @@ int main(){@autoreleasepool{
  try{
   auto block=serverCompanions::site();
   if(!policy(0)){puts("FAIL: native missing-output branch");return 1;}
-  if(*reinterpret_cast<const CGRect **>(serverCompanions::nullRect+serverHeight::slide())!=&CGRectZero){puts("FAIL: null block's rect is not CGRectZero");return 1;}
-  auto reposition=(CGRect (*)(void *,unsigned,double,double *))serverHeight::resolve(serverCompanions::reposition);
+  if(*reinterpret_cast<const CGRect **>(serverCompanions::nullRect+skylight::slide())!=&CGRectZero){puts("FAIL: null block's rect is not CGRectZero");return 1;}
+  auto reposition=(CGRect (*)(void *,unsigned,double,double *))skylight::resolve(serverCompanions::reposition);
   auto page=uintptr_t(block)&~uintptr_t(vm_page_size-1);
   std::vector<uint8_t> original(vm_page_size);memcpy(original.data(),(void *)page,vm_page_size);
   alignas(16) unsigned char space[0x200]{};
