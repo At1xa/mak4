@@ -56,20 +56,12 @@ build/dock-tile.dylib: src/dock/tile.cpp src/dock/image.hpp src/dock/port.hpp sr
 	$(CXX) $(DYLIB) $< build/calls.o $(CACHE_LIBS) -o $@
 
 build/import-page.o: src/dock/import-page.c src/dock/import-page.h
-	@mkdir -p build
-	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -c $< -o $@
 
 build/calls.o: src/inject/calls.c src/inject/calls.h
-	@mkdir -p build
-	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -c $< -o $@
 
 build/dock-lifecycle.o: src/dock/lifecycle.c src/dock/lifecycle.h src/dock/import-page.h src/inject/calls.h
-	@mkdir -p build
-	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -c $< -o $@
 
 build/frame-gate.o: src/dock/frame-gate.c src/dock/frame-gate.h src/dock/minimize-target.h src/dock/import-page.h src/dock/lifecycle.h src/inject/calls.h
-	@mkdir -p build
-	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -c $< -o $@
 
 build/dock-background.dylib: src/dock/background.cpp src/dock/menubar-fade.hpp src/dock/import-page.hpp src/dock/frame-gate.h src/dock/frame.hpp src/dock/port.hpp src/inject/unload.h src/inject/calls.h src/iconcache.hpp build/import-page.o build/frame-gate.o build/minimize-target.o build/dock-lifecycle.o build/calls.o
 	@mkdir -p build
@@ -238,8 +230,6 @@ probe-buttons-restore: build/buttons-restore-probe
 SERVER_OBJECTS := build/kawase.o build/filter-chain.o build/calls.o build/window-drag.o build/server-channel.o
 
 build/filter-chain.o: src/menubar/filter-chain.c src/menubar/filter-chain.h
-	@mkdir -p build
-	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -c $< -o $@
 
 build/filter-chain-test: tests/filter-chain.c build/filter-chain.o
 	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra $< build/filter-chain.o -o $@
@@ -254,8 +244,6 @@ build/kawase.o: src/menubar/kawase.c src/menubar/kawase.h src/menubar/filter-cha
 	clang -arch $(ARCH) -std=c99 -g -O2 -Wall -Wextra -c $< -o $@
 
 build/companion-policy.o: src/menubar/companion-policy.c src/menubar/companion-policy.h
-	@mkdir -p build
-	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -c $< -o $@
 
 build/menubar.dylib: src/menubar/runtime.cpp build/raster-cache.o build/companion-policy.o $(SERVER_OBJECTS) src/menubar/kawase.h src/menubar/window-drag.h src/menubar/server-channel.h src/menubar/server-skylight.hpp src/menubar/server-outputs.hpp src/menubar/server-menu-status.hpp src/menubar/server-companions.hpp src/menubar/server-visibility.hpp src/menubar/server-tracking.hpp src/menubar/reveal-state.hpp src/dock/frame.hpp src/iconcache.hpp
 	@mkdir -p build
@@ -266,20 +254,12 @@ ICON_OWNER := build/icon-owner.o build/status-contract.o build/module-icons.o
 STATUS_MODELS := build/status-lifecycle.o build/status-model.o build/status-contract.o build/status-order.o build/status-accessibility.o build/status-ax-target.o build/popup-content.o
 
 build/status-model.o: src/menubar/status-model.c src/menubar/status-model.h src/menubar/status-contract.h
-	@mkdir -p build
-	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -c $< -o $@
 
 build/popup-material.o: src/menubar/popup-material.m src/menubar/popup-material.h
-	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc -c $< -o $@
-
 
 build/popup-content.o: src/menubar/popup-content.m src/menubar/popup-content.h src/menubar/popup-place.h
-	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc -c $< -o $@
-
 
 build/status-order.o: src/menubar/status-order.c src/menubar/status-order.h
-	@mkdir -p build
-	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -c $< -o $@
 
 build/status-order-test: tests/status-order.c build/status-order.o
 	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra $< build/status-order.o -o $@
@@ -290,12 +270,8 @@ test-status-order: build/status-order-test
 test: test-status-order
 
 build/status-contract.o: src/menubar/status-contract.c src/menubar/status-contract.h
-	@mkdir -p build
-	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -c $< -o $@
 
 build/icon-owner.o: src/menubar/icon-owner.m src/menubar/icon-owner.h src/menubar/status-contract.h
-	@mkdir -p build
-	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc -c $< -o $@
 
 build/icon-owner-test: tests/icon-owner.m build/icon-owner.o $(STATUS_MODELS)
 	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc $< build/icon-owner.o $(STATUS_MODELS) -framework AppKit -o $@
@@ -306,8 +282,6 @@ test-icon-owner: build/icon-owner-test
 test: test-icon-owner
 
 build/module-icons.o: src/menubar/module-icons.c src/menubar/module-icons.h
-	@mkdir -p build
-	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -c $< -o $@
 
 build/module-icons-test: tests/module-icons.c build/module-icons.o
 	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra $< build/module-icons.o -o $@
@@ -490,20 +464,12 @@ build/panel-image.o: src/menubar/panel-image.cpp src/menubar/panel-image.hpp src
 	$(CXX) -arch $(ARCH) $(CXXFLAGS) -fvisibility=hidden -fvisibility-inlines-hidden -c $< -o $@
 
 build/raster-stretch.o: src/menubar/raster-stretch.c src/menubar/raster-stretch.h
-	@mkdir -p build
-	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fvisibility=hidden -c $< -o $@
 
 build/mask-image.o: src/menubar/mask-image.m src/menubar/mask-image.h
-	@mkdir -p build
-	$(CC) -arch $(ARCH) -fobjc-arc -O2 -Wall -Wextra -fvisibility=hidden -c $< -o $@
 
 build/presentation-cache.o: src/panel/presentation-cache.m src/panel/presentation-cache.h
-	@mkdir -p build
-	$(CC) -arch $(ARCH) -fobjc-arc -O2 -Wall -Wextra -fvisibility=hidden -c $< -o $@
 
 build/task-theme.o: src/panel/task-theme.c src/panel/task-theme.h src/menubar/raster-cache.h
-	@mkdir -p build
-	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fvisibility=hidden -c $< -o $@
 
 build/task-theme-test: tests/task-theme.c build/task-theme.o build/raster-cache.o
 	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra $^ -framework CoreGraphics -framework CoreFoundation -o $@
@@ -514,8 +480,6 @@ test-task-theme: build/task-theme-test
 test: test-task-theme
 
 build/task-model.o: src/panel/task-model.m src/panel/task-model.h
-	@mkdir -p build
-	$(CC) -arch $(ARCH) -fobjc-arc -O2 -Wall -Wextra -fvisibility=hidden -c $< -o $@
 
 build/task-model-test: tests/task-model.m build/task-model.o
 	$(CC) -arch $(ARCH) -fobjc-arc -O2 -Wall -Wextra $^ -framework AppKit -o $@
@@ -526,8 +490,6 @@ test-task-model: build/task-model-test
 test: test-task-model
 
 build/window-coverage.o: src/menubar/window-coverage.c src/menubar/window-coverage.h
-	@mkdir -p build
-	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -c $< -o $@
 build/window-coverage-test: tests/window-coverage.m build/window-coverage.o
 	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc $^ -framework Foundation -framework CoreGraphics -o $@
 .PHONY: test-window-coverage
@@ -713,8 +675,6 @@ build/mak4-inject: src/inject/main.cpp src/inject/bootstrap.S src/inject/api.hpp
 	codesign --force --sign - --entitlements src/inject/entitlements.plist $@
 
 build/inject-reclaim.o: src/inject/reclaim.c src/inject/reclaim.h src/inject/request.h
-	@mkdir -p build
-	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -c $< -o $@
 
 build/mak4-reclaim: src/inject/reclaim-main.c build/inject-reclaim.o src/inject/entitlements.plist
 	@mkdir -p build
@@ -786,8 +746,6 @@ PANEL_TRAY := $(TRAY_APPLETS) build/tray-expander.o build/status-record.o build/
 PANEL_TRAY += build/minimize-targets.o build/docking.o build/space-state.o build/dock-session.o build/menu-query.o
 
 build/space-state.o: src/panel/space-state.c src/panel/space-state.h src/panel/docking.h
-	@mkdir -p build
-	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -c $< -o $@
 
 build/space-state-test: tests/space-state.c build/space-state.o build/docking.o
 	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra $< build/space-state.o build/docking.o -framework CoreFoundation -o $@
@@ -800,8 +758,6 @@ test: test-space-state
 build/panel-items build/panel-host-test build/panel-fallback-test build/panel-fallback-model-test: src/panel/space-state.h
 
 build/menu-query.o: src/panel/menu-query.c src/panel/menu-query.h
-	@mkdir -p build
-	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -fblocks -c $< -o $@
 
 build/menu-query-test: tests/menu-query.c build/menu-query.o
 	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fblocks $< build/menu-query.o -framework ApplicationServices -o $@
@@ -826,14 +782,10 @@ test-dock-session: build/dock-session-test
 test: test-dock-session
 
 build/docking.o: src/panel/docking.c src/panel/docking.h
-	@mkdir -p build
-	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -c $< -o $@
 
 build/panel-items build/panel-host-test: build/docking.o src/panel/docking.h build/dock-session.o src/panel/dock-session.h
 
 build/menu-window-set.o: src/menubar/menu-window-set.c src/menubar/menu-window-set.h
-	@mkdir -p build
-	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -c $< -o $@
 build/menu-window-set-test: tests/menu-window-set.m src/menubar/menu-window-set.c src/menubar/menu-window-set.h
 	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc $< -framework Foundation -framework CoreGraphics -o $@
 .PHONY: test-menu-window-set
@@ -842,12 +794,8 @@ test-menu-window-set: build/menu-window-set-test
 test: test-menu-window-set
 
 build/owner-watch.o: src/panel/owner-watch.c src/panel/owner-watch.h src/panel/status-record.h
-	@mkdir -p build
-	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -fblocks -c $< -o $@
 
 build/status-notice.o: src/panel/status-notice.c src/panel/status-notice.h
-	@mkdir -p build
-	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -fblocks -c $< -o $@
 
 build/status-notice-test: tests/status-notice.c build/status-notice.o
 	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fblocks $^ -framework CoreFoundation -o $@
@@ -867,8 +815,6 @@ test-owner-watch: build/owner-watch-test
 test: test-owner-watch
 
 build/update-schedule.o: src/panel/update-schedule.c src/panel/update-schedule.h
-	@mkdir -p build
-	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -c $< -o $@
 build/update-schedule-test: tests/update-schedule.c build/update-schedule.o
 	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra $^ -o $@
 .PHONY: test-update-schedule
@@ -877,20 +823,12 @@ test-update-schedule: build/update-schedule-test
 test: test-update-schedule
 
 build/menu-notice.o: src/menubar/menu-notice.c src/menubar/menu-notice.h
-	@mkdir -p build
-	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -c $< -o $@
 
 build/source-layout-bridge.o: src/panel/source-layout.m src/panel/source-layout.h src/panel/source-layout-state.h src/panel/retired-keys.h
-	@mkdir -p build
-	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc -c $< -o $@
 
 build/source-layout-state.o: src/panel/source-layout-state.c src/panel/source-layout-state.h
-	@mkdir -p build
-	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -c $< -o $@
 
 build/retired-keys.o: src/panel/retired-keys.c src/panel/retired-keys.h
-	@mkdir -p build
-	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -c $< -o $@
 build/retired-keys-test: tests/retired-keys.m src/panel/retired-keys.c src/panel/retired-keys.h
 	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc $< -framework Foundation -o $@
 .PHONY: test-retired-keys
@@ -902,19 +840,13 @@ build/source-layout.o: build/source-layout-bridge.o build/source-layout-state.o 
 	ld -arch $(ARCH) -r -keep_private_externs $^ -o $@
 
 build/composition-cache.o: src/panel/composition-cache.m src/panel/composition-cache.h src/panel/retired-keys.h
-	@mkdir -p build
-	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc -c $< -o $@
 
 build/menu-signal.o: src/menubar/menu-signal.c src/menubar/menu-signal.h
-	@mkdir -p build
-	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -c $< -o $@
 
 build/panel-items build/panel-host-test build/panel-fallback-test build/panel-fallback-model-test: build/menu-signal.o
 build/menubar-bar.dylib: build/menu-signal.o src/menubar/menu-signal.h build/menu-sources.o src/menubar/menu-sources.h
 
 build/menu-sources.o: src/menubar/menu-sources.c src/menubar/menu-sources.h
-	@mkdir -p build
-	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -c $< -o $@
 
 build/menu-sources-test: tests/menu-sources.c build/menu-sources.o
 	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra $< build/menu-sources.o -framework CoreGraphics -o $@
@@ -949,8 +881,6 @@ test-menu-signal: build/menu-signal-test
 test: test-menu-signal
 
 build/window-query.o: src/panel/window-query.c src/panel/window-query.h
-	@mkdir -p build
-	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -c $< -o $@
 
 build/window-query-test: tests/window-query.m build/window-query.o
 	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc $< build/window-query.o -framework AppKit -framework CoreGraphics -o $@
@@ -961,8 +891,6 @@ test-window-query: build/window-query-test
 test: test-window-query
 
 build/fade-sources.o: src/panel/fade-sources.m src/panel/fade-sources.h src/panel/window-query.h
-	@mkdir -p build
-	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc -c $< -o $@
 
 build/fade-sources-test: tests/fade-sources.m build/fade-sources.o build/window-query.o
 	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc $< build/fade-sources.o build/window-query.o -framework Foundation -framework CoreGraphics -o $@
@@ -973,8 +901,6 @@ test-fade-sources: build/fade-sources-test
 test: test-fade-sources
 
 build/status-ax-target.o: src/menubar/status-ax-target.c src/menubar/status-ax-target.h
-	@mkdir -p build
-	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -c $< -o $@
 
 build/status-ax-target-test: tests/status-ax-target.c build/status-ax-target.o
 	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra $< build/status-ax-target.o -framework AppKit -o $@
@@ -985,12 +911,8 @@ test-status-ax-target: build/status-ax-target-test
 test: test-status-ax-target
 
 build/status-accessibility.o: src/menubar/status-accessibility.m src/menubar/status-accessibility.h src/menubar/status-ax-target.h
-	@mkdir -p build
-	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc -c $< -o $@
 
 build/tray-accessibility.o: src/panel/tray-accessibility.m src/panel/tray-accessibility.h
-	@mkdir -p build
-	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc -c $< -o $@
 
 build/tray-accessibility-test: tests/tray-accessibility.m build/status-accessibility.o build/status-ax-target.o build/tray-accessibility.o
 	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc $< build/status-accessibility.o build/status-ax-target.o build/tray-accessibility.o -framework AppKit -o $@
@@ -1009,12 +931,8 @@ test-status-accessibility-runtime: build/status-accessibility-runtime-test build
 test: test-status-accessibility-runtime
 
 build/tray-grid.o: src/panel/tray-grid.c src/panel/tray-grid.h
-	@mkdir -p build
-	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -c $< -o $@
 
 build/tray-layout.o: src/panel/tray-layout.m src/panel/tray-layout.h src/panel/tray-grid.h src/menubar/status-order.h
-	@mkdir -p build
-	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc -c $< -o $@
 
 build/tray-grid-test: tests/tray-grid.c build/tray-grid.o
 	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra $< build/tray-grid.o -o $@
@@ -1025,8 +943,6 @@ test-tray-grid: build/tray-grid-test
 test: test-tray-grid
 
 build/status-record.o: src/panel/status-record.c src/panel/status-record.h
-	@mkdir -p build
-	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -c $< -o $@
 
 build/status-record-test: tests/status-record.c build/status-record.o
 	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra $< build/status-record.o -o $@
@@ -1056,8 +972,6 @@ build/cache-publish-test: tests/cache-publish.c src/cache-publish.c src/cache-pu
 	$(CC) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement tests/cache-publish.c src/cache-publish.c -o $@
 .PHONY: test-cache-publish
 build/control-client.o: src/menubar/control-client.c src/menubar/control-client.h
-	@mkdir -p build
-	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -c $< -o $@
 
 build/control-client-test: tests/control-client.c src/menubar/control-client.c src/menubar/control-client.h
 	@mkdir -p build
@@ -1134,16 +1048,10 @@ probe-dock-menu:
 	build/probe/dock-menu/probe
 
 build/status-pixels.o: src/menubar/status-pixels.c src/menubar/status-pixels.h
-	@mkdir -p build
-	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -c $< -o $@
 
 build/status-transport.o: src/menubar/status-transport.c src/menubar/status-transport.h src/menubar/status-pixels.h
-	@mkdir -p build
-	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -fblocks -c $< -o $@
 
 build/status-offer.o: src/menubar/status-offer.c src/menubar/status-offer.h
-	@mkdir -p build
-	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -fblocks -c $< -o $@
 
 build/status-transport-test: tests/status-transport.c build/status-transport.o build/status-offer.o build/status-pixels.o src/menubar/status-transport.h src/menubar/status-offer.h
 	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -fblocks $< build/status-transport.o build/status-offer.o build/status-pixels.o -framework IOSurface -framework CoreGraphics -framework CoreFoundation -lbsm -o $@
@@ -1167,8 +1075,6 @@ build/menubar-status: build/status-offer.o src/menubar/status-offer.h
 build/menubar-status.dylib build/menubar-status-test.dylib build/menubar-status-second.dylib build/panel-items build/panel-host-test build/panel-fallback-test build/panel-fallback-model-test: build/status-transport.o src/menubar/status-transport.h
 
 build/status-launch.o: src/panel/status-launch.m src/panel/status-launch.h src/panel/status-record.h
-	@mkdir -p build
-	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc -c $< -o $@
 
 build/status-launch-fixture.o: src/panel/status-launch.m src/panel/status-launch.h src/panel/status-record.h
 	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc -Dproc_pidpath=fixture_proc_pidpath -c $< -o $@
@@ -1208,8 +1114,6 @@ test: test-status-created
 build/menubar-status.dylib build/menubar-status-test.dylib build/menubar-status-second.dylib: $(STATUS_MODELS) build/popup-material.o src/menubar/popup-material.h
 
 build/status-registration.o: src/menubar/status-registration.m src/menubar/status-registration.h
-	@mkdir -p build
-	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc -c $< -o $@
 
 build/status-registration-test: tests/status-registration.m build/status-registration.o
 	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc $< build/status-registration.o -framework AppKit -o $@
@@ -1220,8 +1124,6 @@ test-status-registration: build/status-registration-test
 test: test-status-registration
 
 build/status-views.o: src/menubar/status-views.m src/menubar/status-views.h src/menubar/status-model.h
-	@mkdir -p build
-	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc -c $< -o $@
 
 build/status-views-test: tests/status-views.m build/status-views.o $(STATUS_MODELS)
 	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc -fobjc-arc-exceptions $< build/status-views.o $(STATUS_MODELS) -framework AppKit -o $@
@@ -1232,32 +1134,18 @@ test-status-views: build/status-views-test
 test: test-status-views
 
 build/tray-art.o: src/panel/tray-art.c src/panel/tray-art.h
-	@mkdir -p build
-	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -c $< -o $@
 
 build/tray-battery.o: src/panel/tray-battery.c src/panel/tray-battery.h src/menubar/battery-icon.h
-	@mkdir -p build
-	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -c $< -o $@
 
 build/tray-sound.o: src/panel/tray-sound.c src/panel/tray-sound.h
-	@mkdir -p build
-	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -c $< -o $@
 
 build/tray-playing.o: src/panel/tray-playing.c src/panel/tray-playing.h
-	@mkdir -p build
-	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -c $< -o $@
 
 build/tray-keyboard.o: src/panel/tray-keyboard.c src/panel/tray-keyboard.h
-	@mkdir -p build
-	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -c $< -o $@
 
 build/tray-expander.o: src/panel/tray-expander.m src/panel/tray-expander.h src/panel/tray-art.h
-	@mkdir -p build
-	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc -c $< -o $@
 
 build/tray-applets.o: src/panel/tray-applets.c src/panel/tray-applets.h src/panel/tray-art.h src/panel/tray-battery.h src/panel/tray-sound.h src/panel/tray-playing.h src/panel/tray-keyboard.h
-	@mkdir -p build
-	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -c $< -o $@
 
 build/tray-battery-test: tests/tray-battery.c src/panel/tray-art.h src/panel/tray-battery.h build/tray-art.o build/icon-highlight.o build/tray-battery.o build/battery-icon.o
 	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra $< build/tray-art.o build/icon-highlight.o build/tray-battery.o build/battery-icon.o -framework CoreFoundation -framework CoreGraphics -framework CoreText -framework ImageIO -framework IOKit -o $@
@@ -1308,8 +1196,6 @@ test-tray-expander: build/tray-expander-test assets
 test: test-tray-expander
 
 build/battery-icon.o: src/menubar/battery-icon.c src/menubar/battery-icon.h
-	@mkdir -p build
-	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -c $< -o $@
 
 build/battery-icon-test: tests/battery-icon.c src/menubar/battery-icon.h build/battery-icon.o
 	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra $< build/battery-icon.o -o $@
@@ -1320,16 +1206,10 @@ test-battery-icon: build/battery-icon-test
 test: test-battery-icon
 
 build/popup-place.o: src/menubar/popup-place.c src/menubar/popup-place.h
-	@mkdir -p build
-	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -c $< -o $@
 
 build/status-canvas.o: src/menubar/status-canvas.c src/menubar/status-canvas.h src/menubar/status-pixels.h
-	@mkdir -p build
-	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -c $< -o $@
 
 build/status-view.o: src/menubar/status-view.m src/menubar/status-view.h src/menubar/status-pixels.h src/menubar/status-canvas.h
-	@mkdir -p build
-	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc -c $< -o $@
 
 build/status-view.o build/tray-art.o: src/panel/tray-placement.h
 
@@ -1550,8 +1430,6 @@ build/menubar-layers-test: tests/menubar-layers.mm src/menubar/runtime.cpp build
 TASK_APPLET_DEPS := src/menubar/popup-anchor.hpp src/menubar/popup-place.h src/dock/app-menu.hpp src/panel/dock-options.hpp src/panel/task-badge.hpp src/panel/clock-renderer.hpp src/panel/row-geometry.h src/panel/task-applet.mm src/panel/task-applet.hpp src/panel/task-image.hpp src/panel/icon-highlight.h src/panel/task-geometry.hpp src/dock/frame.hpp
 # Signed for task ports of apps, which hold their Dock client ports (src/dock/app-menu.hpp).
 build/server-settings.o: src/panel/server-settings.c src/panel/server-settings.h
-	@mkdir -p build
-	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -c $< -o $@
 
 .PHONY: test-server-settings
 test-server-settings: build/panel-items
@@ -1676,12 +1554,8 @@ build/panel-session: src/panel/session.c
 	$(CC) -std=c11 -O2 -Wall -Wextra $< -o $@
 
 build/clock-line.o: src/panel/clock-line.c src/panel/clock-line.h
-	@mkdir -p build
-	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -c $< -o $@
 
 build/preview-metrics.o: src/panel/preview-metrics.c src/panel/preview-metrics.h
-	@mkdir -p build
-	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -c $< -o $@
 
 build/preview-metrics-test: tests/preview-metrics.c build/preview-metrics.o
 	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement $< build/preview-metrics.o -framework CoreText -framework CoreFoundation -o $@
@@ -1700,8 +1574,6 @@ test-clock-line: build/clock-line-test build/panel-row-test
 test: test-clock-line
 
 build/row-geometry.o: src/panel/row-geometry.c src/panel/row-geometry.h
-	@mkdir -p build
-	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -c $< -o $@
 
 build/row-geometry-test: tests/row-geometry.c build/row-geometry.o
 	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement $< build/row-geometry.o -o $@
@@ -1857,8 +1729,6 @@ test-status-canvas: build/status-canvas-test
 test: test-status-canvas
 
 build/window-drag.o: src/menubar/window-drag.c src/menubar/window-drag.h
-	@mkdir -p build
-	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -c $< -o $@
 
 .PHONY: probe-window-drag
 probe-window-drag: build/window-drag.o
@@ -1867,8 +1737,6 @@ probe-window-drag: build/window-drag.o
 	build/probe/window-drag/probe
 
 build/server-channel.o: src/menubar/server-channel.c src/menubar/server-channel.h src/inject/calls.h src/inject/unload.h
-	@mkdir -p build
-	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -c $< -o $@
 
 build/server-unload-test: tests/server-unload.c
 	@mkdir -p build
@@ -1907,12 +1775,8 @@ test-minimize-latency-live: build/minimize-latency-fixture build/dock-retirement
 	luajit scripts/minimize-latency
 
 build/minimize-target.o: src/dock/minimize-target.c src/dock/minimize-target.h src/inject/calls.h
-	@mkdir -p build
-	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -c $< -o $@
 
 build/minimize-targets.o: src/panel/minimize-targets.c src/panel/minimize-targets.h src/dock/minimize-target.h
-	@mkdir -p build
-	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -c $< -o $@
 
 build/minimize-target-test: tests/minimize-target.c build/minimize-target-probe.o build/calls.o
 	@mkdir -p build
@@ -1928,8 +1792,60 @@ build/minimize-target-probe.o: src/dock/minimize-target.c src/dock/minimize-targ
 	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -DMAK4_MINIMIZE_PROBE -c $< -o $@
 
 build/icon-highlight.o: src/panel/icon-highlight.c src/panel/icon-highlight.h
-	@mkdir -p build
-	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -c $< -o $@
 
 build/tray-art.o: src/panel/icon-highlight.h
 
+build/import-page.o build/calls.o build/dock-lifecycle.o build/frame-gate.o \
+    build/filter-chain.o build/status-model.o build/status-order.o \
+    build/status-contract.o build/module-icons.o build/menu-notice.o \
+    build/menu-signal.o build/status-ax-target.o build/tray-grid.o \
+    build/status-record.o build/status-pixels.o build/tray-art.o \
+    build/tray-battery.o build/tray-sound.o build/tray-playing.o \
+    build/tray-keyboard.o build/tray-applets.o build/battery-icon.o \
+    build/popup-place.o:
+	@mkdir -p build
+	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -c $< -o $@
+
+build/companion-policy.o build/window-drag.o build/server-channel.o \
+    build/minimize-target.o build/minimize-targets.o:
+	@mkdir -p build
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -c $< -o $@
+
+build/popup-material.o build/popup-content.o:
+	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc -c $< -o $@
+
+build/icon-owner.o build/source-layout-bridge.o build/composition-cache.o \
+    build/fade-sources.o build/status-accessibility.o \
+    build/tray-accessibility.o build/tray-layout.o build/status-launch.o \
+    build/status-registration.o build/status-views.o build/tray-expander.o \
+    build/status-view.o:
+	@mkdir -p build
+	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc -c $< -o $@
+
+build/raster-stretch.o build/task-theme.o:
+	@mkdir -p build
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fvisibility=hidden -c $< -o $@
+
+build/mask-image.o build/presentation-cache.o build/task-model.o:
+	@mkdir -p build
+	$(CC) -arch $(ARCH) -fobjc-arc -O2 -Wall -Wextra -fvisibility=hidden -c $< -o $@
+
+build/window-coverage.o build/inject-reclaim.o build/space-state.o \
+    build/docking.o build/menu-window-set.o build/update-schedule.o \
+    build/source-layout-state.o build/retired-keys.o build/menu-sources.o \
+    build/control-client.o build/server-settings.o build/clock-line.o \
+    build/preview-metrics.o build/row-geometry.o build/icon-highlight.o:
+	@mkdir -p build
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -c $< -o $@
+
+build/menu-query.o build/owner-watch.o build/status-notice.o:
+	@mkdir -p build
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -fblocks -c $< -o $@
+
+build/window-query.o build/status-canvas.o:
+	@mkdir -p build
+	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -c $< -o $@
+
+build/status-transport.o build/status-offer.o:
+	@mkdir -p build
+	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -fblocks -c $< -o $@
