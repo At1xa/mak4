@@ -132,6 +132,17 @@ No captured value reads the output.
 \f(CRinvoke\fR takes \f(CR(block, PKGSpace, CGXWindow)\fR and reads only the four captures.
 A compiler block therefore calls \f(CRinvoke\fR with a literal that holds the four captures.
 \f(CRwalk\fR acts only on tiled, fullscreen Spaces.
+.Sh REVEAL WAKE-UP
+Every reveal step of every Space reaches the stub, fullscreen or not.
+When the reveal of a Space changes, the stub posts the Darwin notification
+\f(CRorg.mak4.panel.reveal\fR.
+The system profile in the WindowServer sandbox allows the notification center.
+.Pp
+The panel host then reads the reveal of each current fullscreen target.
+A fullscreen app without a runtime reveals the panel the same way.
+.Sy outputs-status
+counts the posts and the refusals; the host status reports
+\f(CRserverReveals\fR.
 .Sh LIFECYCLE
 .Bl -tag -width Ds
 .It Sy outputs-retire Em R G B BAR

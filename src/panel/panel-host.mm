@@ -38,6 +38,7 @@ static void milestone(const char *name){
 #include "../menubar/status-pixels.h"
 #include "../menubar/status-transport.h"
 #include <libproc.h>
+#include <notify.h>
 #include <sys/sysctl.h>
 #include "applet-hover.hpp"
 #include "../menubar/native-menu-frames.hpp"
@@ -288,6 +289,7 @@ static NSString *drawnApplet(NSDictionary *item){
  NSArray *_coverage;
  NSMutableDictionary<NSNumber *,NSArray *> *_coverageSpaces;
  unsigned long _snapshots;
+ int _serverRevealToken;bool _serverRevealWatched;unsigned long _serverReveals; // WindowServer reveal wake-ups (server-companions.hpp)
  unsigned long _dockings;
  unsigned long _coverageNotices;
  NSUInteger _generation;
@@ -386,7 +388,7 @@ static NSString *drawnApplet(NSDictionary *item){
  for(NSUInteger i=0;i<_windows.count;++i){
   NSPanel *window=_windows[i];uint32_t display=[_screens[i].deviceDescription[@"NSScreenNumber"] unsignedIntValue];
   [report appendFormat:@"  display=%u space=%llu visible=%d onSpace=%d fullscreen=%d wall=%llu frame=%@ pose=%g\n",display,(unsigned long long)_spaceTargets[i].parent,window.visible,window.onActiveSpace,_spaceTargets[i].fullscreen,(unsigned long long)(_spaceTargets[i].fullscreen?_spaceTargets[i].space:0),NSStringFromRect(window.frame),i<poses.size()?poses[i]:-1.0];
-  [report appendFormat:@"    panelHeight=%g nativeMenuHeight=%d docked=%d dockings=%lu coverageNotices=%lu watchedApps=%zu windowSnapshots=%lu\n",menuSurface::surface(_configuration,_screens[i]).thickness,nativePresentation::menuBarHeight(display),_docked,_dockings,_coverageNotices,_moves.watched(),_snapshots];
+  [report appendFormat:@"    panelHeight=%g nativeMenuHeight=%d docked=%d dockings=%lu coverageNotices=%lu watchedApps=%zu windowSnapshots=%lu serverReveals=%lu\n",menuSurface::surface(_configuration,_screens[i]).thickness,nativePresentation::menuBarHeight(display),_docked,_dockings,_coverageNotices,_moves.watched(),_snapshots,_serverReveals];
   NSUInteger trayLayers=0,menuLayers=0,rasterLayers=0,appletLayers=0;
   NSMutableString *trays=[NSMutableString new];
   for(NSView *child in [self compositionIn:window].subviews)if([child isKindOfClass:MAK4RemoteSurfaceView.class]){
@@ -1043,13 +1045,14 @@ static NSString *drawnApplet(NSDictionary *item){
   else if(notice.reveal)[self revealSpace:notice.space];
  }
 }
+// Space 0: every current fullscreen target, for a wake-up that names no Space.
 - (void)revealSpace:(uint64_t)space {
  if(!_running || _overview.active())return;
  if(_panelReveals.size()!=_spaceTargets.size()){[self scheduleRevealMeasure];return;}
  bool changed=false;
  for(NSUInteger i=0;i<_spaceTargets.size();++i){
   const auto &target=_spaceTargets[i];
-  if(!target.fullscreen || (target.space!=space && target.parent!=space) || ![_currentPanels containsIndex:i])continue;
+  if(!target.fullscreen || (space && target.space!=space && target.parent!=space) || ![_currentPanels containsIndex:i])continue;
   double amount=nativePresentation::spaceReveal(target.space,-1);if(amount<0)continue;
   _nativeReveals[target.space]=amount;_panelReveals[i]=amount;
   changed|=mak4_panel_reveal(_windows[i],_background.baseFrames[i],amount,NSHeight([self compositionIn:_windows[i]].bounds));
@@ -1240,6 +1243,12 @@ static void appletsChanged(void *context){
  if(self.coordinatesStatus)_trayObserver=[NSDistributedNotificationCenter.defaultCenter addObserverForName:@"org.mak4.panel.tray-surfaces" object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note){
   [weak remoteChanged:note.object kind:@"tray"];
  }];
+ // WindowServer wakes the host on every changed reveal, so a fullscreen app without a
+ // runtime reveals the panel too.
+ _serverRevealWatched=notify_register_dispatch("org.mak4.panel.reveal",&_serverRevealToken,dispatch_get_main_queue(),^(int){
+  MAK4PanelHost *owner=weak;if(!owner)return;
+  ++owner->_serverReveals;[owner revealSpace:0];
+ })==NOTIFY_STATUS_OK;
  _remoteMenuObserver=[NSDistributedNotificationCenter.defaultCenter addObserverForName:@"org.mak4.panel.menu-surfaces" object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note){
   [weak remoteChanged:note.object kind:@"menu"];
  }];
@@ -1337,6 +1346,7 @@ static void appletsChanged(void *context){
  [_sourceLayouts clear];
  [_fadeSources updateSurfaces:_traySurfaces];
  _trayLayout=nil;
+ if(_serverRevealWatched)notify_cancel(_serverRevealToken);_serverRevealWatched=false;
  if(_remoteMenuObserver)[NSDistributedNotificationCenter.defaultCenter removeObserver:_remoteMenuObserver];_remoteMenuObserver=nil;
  [_menuSurfaces removeAllObjects];
  if(_menuObserver)[NSDistributedNotificationCenter.defaultCenter removeObserver:_menuObserver];_menuObserver=nil;
