@@ -306,7 +306,12 @@ main(void)
 		CHECK(ownedview.window && fixed.active);
 		CHECK(ownedview.window == ownedwindow);
 		[ownedview.window layoutIfNeeded];
-		CHECK(NSEqualSizes(ownedview.window.frame.size, ownedframe.size));
+		/*
+		 * A direct _initWithStatusBar: window has no height until its
+		 * length is adjusted; the bar's height is the public item's.
+		 */
+		CHECK(NSWidth(ownedview.window.frame) == NSWidth(ownedframe));
+		CHECK(NSHeight(ownedview.window.frame) == NSHeight(original.frame));
 		CHECK(NSEqualRects(ownedview.frame, viewframe));
 		CHECK(object_getIvar(owned, window) == ownedview.window);
 		[NSStatusBar.systemStatusBar removeStatusItem:owned];
