@@ -18,6 +18,7 @@
 #include "remote-surface.hpp"
 #include "status-view.h"
 #include "status-views.h"
+#include "status-slot.h"
 #include "popup-material.h"
 #include "status-registration.h"
 #include "status-lifecycle.h"
@@ -168,29 +169,6 @@ static void setCurrentEvent(NSEvent *event) {
 }
 @end
 
-// Transparent container above the shared panel background. The native content view keeps its
-// own height and is centred inside it.
-@interface MAK4_STATUS_CLASS : NSView
-@property(nonatomic,weak) NSButton *slotButton;
-@end
-@implementation MAK4_STATUS_CLASS
-- (BOOL)isOpaque {return NO;}
-- (NSView *)hitTest:(NSPoint)point {
-    NSPoint local=[self convertPoint:point fromView:self.superview];
-    // NSStatusBarContentView confines its hit test to the native bar height.
-    // The replacement owns this full slot; route it straight to its native button.
-    if(self.slotButton && !self.slotButton.hidden && NSPointInRect(local,self.bounds))return self.slotButton;
-    // A custom item's root follows the original status window, which WindowServer clips to 0x0
-    // without native menu-bar outputs (AppKit keeps a height == 0 constraint on it). Its content
-    // still draws centred, but no hit test enters a 0-high root; the slot goes to the content,
-    // at the point retargetItemEvent: already clamped into it.
-    NSView *content=[self.window isKindOfClass:MAK4_STATUS_PANEL.class]?((MAK4_STATUS_PANEL *)self.window).itemContent:nil;
-    if(!self.slotButton && content.window==self.window && content!=self && NSPointInRect(local,self.bounds))
-        if(NSView *hit=[content hitTest:[content.superview convertPoint:point fromView:self.superview]])return hit;
-    return [super hitTest:point];
-}
-@end
-
 // Everything needed to put one native status window back exactly as it was.
 @interface MAK4_STATUS_ENTRY : NSObject {
 @public
@@ -209,7 +187,7 @@ static void setCurrentEvent(NSEvent *event) {
     NSAutoresizingMaskOptions savedMask;
     BOOL savedPosts;
     NSPanel *host;
-    MAK4_STATUS_CLASS *container;
+    NSView *container;
     NSMutableArray *observers;
     NSRect native; // WindowServer frame in Cocoa coordinates, empty when not on screen
     NSRect panelSlot;
@@ -1153,9 +1131,10 @@ void host(NSWindow *window){
     panel.hidesOnDeactivate=NO;panel.releasedWhenClosed=NO;panel.hasShadow=NO;
     panel.acceptsMouseMovedEvents=YES;
     panel.collectionBehavior=NSWindowCollectionBehaviorCanJoinAllSpaces|NSWindowCollectionBehaviorFullScreenAuxiliary|NSWindowCollectionBehaviorStationary|NSWindowCollectionBehaviorIgnoresCycle;
-    MAK4_STATUS_CLASS *container=[[MAK4_STATUS_CLASS alloc] initWithFrame:frame];
-    if(panelMode)container.slotButton=button;
-    if(panelMode && !button)((MAK4_STATUS_PANEL *)panel).itemContent=windowed?root:getter(window,"itemContentView") ?: root;
+    NSView *content=panelMode && !button?(windowed?root:getter(window,"itemContentView") ?: root):nil;
+    ((MAK4_STATUS_PANEL *)panel).itemContent=content;
+    NSView *container=mak4_status_slot_create(frame,panelMode?button:nil,content);
+    if(!container)throw std::runtime_error("Cannot create status slot view");
     panel.contentView=container;
     entry->host=panel;entry->container=container;
     // A container keeps the host at the bar height; as a direct content view AppKit forces 24 pt.
@@ -1631,7 +1610,7 @@ bool restore(bool keepPanelCache){
     }
     publishedSurfaces=nil;panelMode=false;announcedWidth=-1;panelRight=-1;
     panelBackground.clear();
-    entries=nil;rejected=nil;configuration=nil;skipped=0;hostCustom=false;
+    entries=nil;mak4_status_slot_clear();rejected=nil;configuration=nil;skipped=0;hostCustom=false;
     unhookModules();unhookModuleKey();unhookMonitors();unhookPopUps();mak4_status_views_unhook();mak4_status_registration_unhook();unhookBackgrounds();mak4_popup_material_remove();moduleState="off";
     if(!keepPanelCache){mak4_status_owner_stop(pixelTransport);pixelTransport=nullptr;menuPanel::clear();}
     if(objc_getAssociatedObject(NSApp,retireKey())==(id)retireBlock)
