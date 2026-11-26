@@ -12,6 +12,13 @@ retirement; the remaining stages are in
 status items
 .Pq Xr mak4-status-items 7 .
 .Bl -tag -width Ds
+.It Pa window-moves.c : application window notices
+The host selects regular applications; the C watcher owns one AX observer
+per process and registers six window notifications off the main thread.
+Cancellation removes the run-loop source immediately and clears the owner.
+A pending registration retains its record until main-queue completion, so
+notices cannot call a destroyed host.
+Callback teardown may destroy its owner.
 .It Pa panel-geometry.c : layout , shadows and floating animation
 One C module computes window and content frames, enabled borders, popup
 anchors and shadow tile crops.
