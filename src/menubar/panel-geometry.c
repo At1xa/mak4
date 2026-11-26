@@ -4,6 +4,10 @@
 #include "panel-geometry.h"
 
 static const double motion_duration = MAK4_PANEL_LONG_DURATION / 1000.0;
+const struct mak4_panel_config mak4_panel_default_config = {
+	MAK4_PANEL_LOCATION_TOP, 24, MAK4_PANEL_FILL, MAK4_PANEL_ALIGN_CENTER,
+	0, 0, 0, 0, 1
+};
 
 static int
 min(int a, int b)
@@ -33,7 +37,7 @@ mak4_panel_layout(struct mak4_panel_config c, struct mak4_panel_rect screen,
 	double floating = c.floatingness < 0 ? 0 :
 	    c.floatingness > 1 ? 1 : c.floatingness;
 	int gap = c.floating ?
-	    (int)round(MAK4_PANEL_FLOATING_PADDING * floating) : 0;
+	    (int)round(MAK4_PANEL_FLOATING_GAP * floating) : 0;
 	int total = thick + 2 * gap;
 	int offset = c.align == MAK4_PANEL_ALIGN_CENTER ? 0 : max(0, c.offset);
 	int max_size = max(10, screen.w - offset);
