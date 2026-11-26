@@ -12,6 +12,11 @@ retirement; the remaining stages are in
 status items
 .Pq Xr mak4-status-items 7 .
 .Bl -tag -width Ds
+.It Pa tray-metrics.c , Pa tray-grid.c : tray cells
+Status owners and the panel use the same C row and cell metrics.
+Status injection links only the metrics object.
+The panel allocator normalizes
+each content width once and reuses that width during column placement.
 .It Pa window-moves.c : application window notices
 The host selects regular applications; the C watcher owns one AX observer
 per process and registers six window notifications off the main thread.

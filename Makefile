@@ -38,8 +38,8 @@ build/%-core: src/%.cpp src/iconcache.hpp src/fit.hpp src/preview.hpp
 build/menubar-bar.dylib build/menubar-status.dylib build/menubar-status-test.dylib build/menubar-status-second.dylib build/menubar-bar build/menubar-status: src/menubar/control-port.hpp
 build/menubar-icons.dylib build/menubar-icon-host-test: src/panel/applet-hover.hpp src/panel/icon-highlight.h
 build/menubar-icons.dylib build/menubar-icon-host-test: src/menubar/status-activation.hpp
-build/menubar-status.dylib build/menubar-status-test.dylib build/menubar-status-second.dylib build/menubar-status-test: src/menubar/tray-geometry.hpp
-build/panel-row-test: src/menubar/tray-geometry.hpp
+build/menubar-status.dylib build/menubar-status-test.dylib build/menubar-status-second.dylib build/menubar-status-test: src/panel/tray-grid.h build/tray-metrics.o
+build/panel-row-test: src/panel/tray-grid.h build/tray-metrics.o
 build/menubar-bar.dylib build/menubar-bar-test build/panel-items build/panel-host-test: src/panel/applet-hover.hpp src/panel/icon-highlight.h
 build/panel-items build/panel-host-test build/panel-fallback-test build/panel-fallback-model-test: src/panel/window-moves.h build/window-moves.o src/menubar/native-visibility.hpp src/menubar/native-presentation.hpp src/menubar/native-menu-frames.hpp
 build/panel-items build/panel-host-test build/panel-fallback-test build/panel-fallback-model-test: src/menubar/reveal-state.hpp
@@ -740,7 +740,7 @@ test: test-preview-capture
 TRAY_APPLETS := build/tray-applets.o build/tray-battery.o build/tray-keyboard.o build/tray-playing.o build/tray-sound.o build/tray-art.o build/battery-icon.o
 TRAY_APPLET_LIBS := -framework Carbon -framework CoreAudio -framework CoreText -framework ImageIO -framework IOKit
 # The panel side adds the Core Animation expander (src/panel/tray-expander.m).
-PANEL_TRAY := $(TRAY_APPLETS) build/tray-expander.o build/status-record.o build/status-launch.o build/tray-grid.o build/status-order.o build/tray-layout.o build/tray-accessibility.o build/fade-sources.o build/window-query.o build/source-layout.o build/composition-cache.o build/menu-notice.o build/menu-signal.o build/update-schedule.o build/owner-watch.o build/menu-window-set.o build/status-notice.o
+PANEL_TRAY := $(TRAY_APPLETS) build/tray-expander.o build/status-record.o build/status-launch.o build/tray-grid.o build/tray-metrics.o build/status-order.o build/tray-layout.o build/tray-accessibility.o build/fade-sources.o build/window-query.o build/source-layout.o build/composition-cache.o build/menu-notice.o build/menu-signal.o build/update-schedule.o build/owner-watch.o build/menu-window-set.o build/status-notice.o
 
 PANEL_TRAY += build/input-region.o build/launch-environment.o build/minimize-targets.o build/docking.o build/space-state.o build/dock-session.o build/menu-query.o
 
@@ -952,8 +952,8 @@ build/tray-grid.o: src/panel/tray-grid.c src/panel/tray-grid.h
 
 build/tray-layout.o: src/panel/tray-layout.m src/panel/tray-layout.h src/panel/tray-grid.h src/menubar/status-order.h
 
-build/tray-grid-test: tests/tray-grid.c build/tray-grid.o
-	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra $< build/tray-grid.o -o $@
+build/tray-grid-test: tests/tray-grid.c build/tray-grid.o build/tray-metrics.o
+	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra $< build/tray-grid.o build/tray-metrics.o -o $@
 
 .PHONY: test-tray-grid
 test-tray-grid: build/tray-grid-test
@@ -1018,7 +1018,7 @@ build/menubar-bar: src/menubar/title-controller.mm src/cache-publish.h build/cac
 
 build/menubar-status.dylib: src/menubar/status.mm src/menubar/native-events.hpp src/menubar/surface-config.hpp $(MENU_PANEL_DEPS) | build/mak4-hash
 	@mkdir -p build
-	$(CXX) $(DYLIB) -fobjc-arc -DMAK4_STATUS_CLASS=MAK4StatusView_$$(build/mak4-hash -a 256 $^ | build/mak4-hash -a 256 | cut -c1-16) $< build/menu-panel.o $(filter-out -lobjc,$(CACHE_LIBS)) -framework AppKit -framework QuartzCore build/status-pixels.o build/status-transport.o build/status-view.o build/status-canvas.o build/status-views.o build/status-registration.o $(STATUS_MODELS) build/popup-place.o build/popup-material.o -framework IOSurface -lbsm -o $@
+	$(CXX) $(DYLIB) -fobjc-arc -DMAK4_STATUS_CLASS=MAK4StatusView_$$(build/mak4-hash -a 256 $^ | build/mak4-hash -a 256 | cut -c1-16) $< build/menu-panel.o $(filter-out -lobjc,$(CACHE_LIBS)) -framework AppKit -framework QuartzCore build/status-pixels.o build/status-transport.o build/tray-metrics.o build/status-view.o build/status-canvas.o build/status-views.o build/status-registration.o $(STATUS_MODELS) build/popup-place.o build/popup-material.o -framework IOSurface -lbsm -o $@
 
 build/menubar-status: src/menubar/title-controller.mm src/cache-publish.h build/cache-publish.o src/inject/main.cpp src/inject/bootstrap.S src/inject/api.hpp src/inject/entitlements.plist
 	@mkdir -p build
@@ -1410,12 +1410,12 @@ test: test-status-drawing
 
 build/menubar-status-test.dylib: src/menubar/status.mm src/menubar/native-events.hpp src/menubar/surface-config.hpp $(MENU_PANEL_DEPS) | build/mak4-hash
 	@mkdir -p build
-	$(CXX) $(DYLIB) -fobjc-arc -DMAK4_STATUS_CLASS=MAK4StatusTest_$$(build/mak4-hash -a 256 $^ | build/mak4-hash -a 256 | cut -c1-16) $< build/menu-panel.o $(filter-out -lobjc,$(CACHE_LIBS)) -framework AppKit -framework QuartzCore build/status-pixels.o build/status-transport.o build/status-view.o build/status-canvas.o build/status-views.o build/status-registration.o $(STATUS_MODELS) build/popup-place.o build/popup-material.o -framework IOSurface -lbsm -o $@
+	$(CXX) $(DYLIB) -fobjc-arc -DMAK4_STATUS_CLASS=MAK4StatusTest_$$(build/mak4-hash -a 256 $^ | build/mak4-hash -a 256 | cut -c1-16) $< build/menu-panel.o $(filter-out -lobjc,$(CACHE_LIBS)) -framework AppKit -framework QuartzCore build/status-pixels.o build/status-transport.o build/tray-metrics.o build/status-view.o build/status-canvas.o build/status-views.o build/status-registration.o $(STATUS_MODELS) build/popup-place.o build/popup-material.o -framework IOSurface -lbsm -o $@
 
 # A second build with its own class names, as after an update while one is still loaded.
 build/menubar-status-second.dylib: src/menubar/status.mm src/menubar/native-events.hpp src/menubar/surface-config.hpp $(MENU_PANEL_DEPS) | build/mak4-hash
 	@mkdir -p build
-	$(CXX) $(DYLIB) -fobjc-arc -DMAK4_STATUS_CLASS=MAK4StatusSecond_$$(build/mak4-hash -a 256 $^ | build/mak4-hash -a 256 | cut -c1-16) $< build/menu-panel.o $(filter-out -lobjc,$(CACHE_LIBS)) -framework AppKit -framework QuartzCore build/status-pixels.o build/status-transport.o build/status-view.o build/status-canvas.o build/status-views.o build/status-registration.o $(STATUS_MODELS) build/popup-place.o build/popup-material.o -framework IOSurface -lbsm -o $@
+	$(CXX) $(DYLIB) -fobjc-arc -DMAK4_STATUS_CLASS=MAK4StatusSecond_$$(build/mak4-hash -a 256 $^ | build/mak4-hash -a 256 | cut -c1-16) $< build/menu-panel.o $(filter-out -lobjc,$(CACHE_LIBS)) -framework AppKit -framework QuartzCore build/status-pixels.o build/status-transport.o build/tray-metrics.o build/status-view.o build/status-canvas.o build/status-views.o build/status-registration.o $(STATUS_MODELS) build/popup-place.o build/popup-material.o -framework IOSurface -lbsm -o $@
 
 
 
@@ -1605,7 +1605,7 @@ test: test-row-geometry
 
 build/panel-row-test: tests/panel-row.mm tests/check.hpp src/panel/clock-renderer.hpp src/panel/row-geometry.h build/clock-line.o build/clock-renderer.o build/clock-layout.o build/row-geometry.o
 	@mkdir -p build
-	$(CXX) -arch $(ARCH) $(CXXFLAGS) -fobjc-arc $< build/clock-line.o build/clock-renderer.o build/clock-layout.o build/row-geometry.o -framework AppKit -framework CoreText -o $@
+	$(CXX) -arch $(ARCH) $(CXXFLAGS) -fobjc-arc $< build/clock-line.o build/clock-renderer.o build/clock-layout.o build/row-geometry.o build/tray-metrics.o -framework AppKit -framework CoreText -o $@
 
 .PHONY: test-menu-layout
 test-menu-layout: build/PanelReopen.app/Contents/MacOS/PanelReopen build/panel-reopen-test build/menubar-bar-test build/menubar-bar.dylib
@@ -1821,7 +1821,7 @@ build/import-page.o build/calls.o build/dock-lifecycle.o build/frame-gate.o \
     build/status-record.o build/status-pixels.o build/tray-art.o \
     build/tray-battery.o build/tray-sound.o build/tray-playing.o \
     build/tray-keyboard.o build/tray-applets.o build/battery-icon.o \
-    build/popup-place.o:
+    build/popup-place.o build/tray-metrics.o:
 	@mkdir -p build
 	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -c $< -o $@
 
@@ -1913,3 +1913,5 @@ build/window-moves-test: tests/window-moves.c src/panel/window-moves.c src/panel
 test-window-moves: build/window-moves-test
 	./build/window-moves-test
 test: test-window-moves
+
+build/tray-metrics.o: src/panel/tray-metrics.c src/panel/tray-grid.h
