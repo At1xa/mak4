@@ -12,6 +12,7 @@
 #include "reveal-state.h"
 #include "hosted-panel.h"
 #include "menu-accessibility.h"
+#include "menu-model.h"
 #include "menu-signal.h"
 #include "menu-sources.h"
 #include "native-presentation.hpp"
@@ -24,7 +25,6 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
-#include <memory>
 #include <map>
 #include <string>
 #include <stdexcept>
@@ -36,21 +36,8 @@
 @interface NSWindow (MAK4HostedMenuSource)
 - (void)_setOcclusionStateIsVisible:(BOOL)visible;
 @end
-struct Entry {
-    __strong NSMenuItem *item;
-    __strong id source;      // title or attributed title the line was built from
-    __strong NSString *title; // drawn text, also the accessibility label
-    CTLineRef line,highlightedLine;
-    NSRect rect;
-    double ascent, descent;
-    Entry(NSMenuItem *i, id s, NSString *t, CTLineRef l, CTLineRef h, NSRect r, double a, double d):item(i),source(s),title(t),line(l),highlightedLine(h),rect(r),ascent(a),descent(d){}
-    Entry(Entry &&other) noexcept:item(other.item),source(other.source),title(other.title),line(other.line),highlightedLine(other.highlightedLine),rect(other.rect),ascent(other.ascent),descent(other.descent){other.line=nullptr;other.highlightedLine=nullptr;}
-    Entry(const Entry &)=delete;
-    Entry &operator=(const Entry &)=delete;
-    ~Entry(){if(line)CFRelease(line);if(highlightedLine)CFRelease(highlightedLine);}
-};
-// One immutable model is shared by every panel; views keep it alive while a popup holds an entry.
-using Model=std::shared_ptr<const std::vector<Entry>>;
+using Entry=Mak4MenuEntry;
+using Model=NSObject *;
 static char mainMenuKey;
 
 @class MAK4_BAR_VIEW;
@@ -184,7 +171,7 @@ struct mak4_menu_sources sources;
 @property NSString *panelAssets;
 @property (nonatomic) NSInteger hovered;
 @property (copy) NSArray *elements;
-- (void)adopt:(const Model &)model;
+- (void)adopt:(Model)model;
 - (void)detach;
 - (void)invoke:(NSUInteger)index;
 - (void)openIndex:(NSInteger)index;
@@ -192,8 +179,8 @@ struct mak4_menu_sources sources;
 @end
 
 static const Entry *entryAt(MAK4_BAR_VIEW *view, NSInteger index){
-    if(!view || !view->entries || index<0 || (size_t)index>=view->entries->size())return nullptr;
-    return &(*view->entries)[(size_t)index];
+    if(!view || !view->entries || index<0 || (size_t)index>=mak4_menu_model_count(view->entries))return nullptr;
+    return mak4_menu_model_entry(view->entries,(size_t)index);
 }
 // A remote view's slot on the host's panel; empty when the host does not show it.
 static NSRect hostedFrame(MAK4_BAR_VIEW *view){
@@ -223,7 +210,7 @@ static int axCancel(NSView *view,NSInteger index){
     session.pendingView=nil;session.pending=-1;cancelPopup();return 1;
 }
 static id axIdentity(const void *context,NSUInteger index){
-    return (*(const std::vector<Entry> *)context)[index].item;
+    return mak4_menu_model_entry((__bridge NSObject *)context,index)->item;
 }
 static const Mak4MenuAXCalls axCalls{axLabel,axEnabled,axSelected,axActive,axGeometry,axOpen,axCancel};
 
@@ -244,25 +231,25 @@ static const Mak4MenuAXCalls axCalls{axLabel,axEnabled,axSelected,axActive,axGeo
     if(attached){[NSApp removeObserver:self forKeyPath:@"mainMenu" context:&mainMenuKey];attached=NO;--observing;}
     for(NSTrackingArea *area in self.trackingAreas)if(area.owner==self)[self removeTrackingArea:area];
     for(NSAccessibilityElement *element in self.elements)mak4_menu_ax_bind(element,nil,-1);
-    self.elements=nil;entries.reset();_hovered=-1;
+    self.elements=nil;entries=nil;_hovered=-1;
 }
 - (void)observeValueForKeyPath:(NSString *)key ofObject:(id)object change:(NSDictionary *)change context:(void *)context {
     if(context==&mainMenuKey){scheduleRebuild();return;}
     [super observeValueForKeyPath:key ofObject:object change:change context:context];
 }
-- (void)adopt:(const Model &)model {
+- (void)adopt:(Model)model {
     if(!attached)return;
     if(entries==model){self.needsDisplay=YES;return;}
     Model previous=entries;
-    bool sameItems=previous && previous->size()==model->size();
-    for(size_t i=0;sameItems && i<model->size();++i)sameItems=(*previous)[i].item==(*model)[i].item;
+    bool sameItems=previous && mak4_menu_model_count(previous)==mak4_menu_model_count(model);
+    for(size_t i=0;sameItems && i<mak4_menu_model_count(model);++i)sameItems=mak4_menu_model_entry(previous,i)->item==mak4_menu_model_entry(model,i)->item;
     bool changed=!sameItems;
-    for(size_t i=0;!changed && i<model->size();++i)changed=![(*previous)[i].title isEqual:(*model)[i].title];
+    for(size_t i=0;!changed && i<mak4_menu_model_count(model);++i)changed=![mak4_menu_model_entry(previous,i)->title isEqual:mak4_menu_model_entry(model,i)->title];
     NSArray *elements=self.elements;
-    NSUInteger count=model->size();
+    NSUInteger count=mak4_menu_model_count(model);
     if(!sameItems){
-        Mak4MenuAXModel before{previous.get(),previous?previous->size():0,axIdentity};
-        Mak4MenuAXModel after{model.get(),count,axIdentity};
+        Mak4MenuAXModel before{(__bridge void *)previous,previous?mak4_menu_model_count(previous):0,axIdentity};
+        Mak4MenuAXModel after{(__bridge void *)model,count,axIdentity};
         elements=mak4_menu_ax_update(self,elements,&before,&after,&axCalls);
         if(!elements)throw std::runtime_error("Cannot create menu accessibility items");
     }
@@ -284,8 +271,8 @@ static const Mak4MenuAXCalls axCalls{axLabel,axEnabled,axSelected,axActive,axGeo
 // One area per entry: events arrive only at item boundaries instead of on every mouse move.
 - (void)updateTrackingAreas {
     for(NSTrackingArea *area in self.trackingAreas)if(area.owner==self)[self removeTrackingArea:area];
-    if(attached && entries)for(size_t i=0;i<entries->size();++i)
-        [self addTrackingArea:[[NSTrackingArea alloc] initWithRect:(*entries)[i].rect options:NSTrackingMouseEnteredAndExited|NSTrackingActiveAlways owner:self userInfo:@{@"index":@(i)}]];
+    if(attached && entries)for(size_t i=0;i<mak4_menu_model_count(entries);++i)
+        [self addTrackingArea:[[NSTrackingArea alloc] initWithRect:mak4_menu_model_entry(entries,i)->rect options:NSTrackingMouseEnteredAndExited|NSTrackingActiveAlways owner:self userInfo:@{@"index":@(i)}]];
     [super updateTrackingAreas];
     if(self.window.visible && self.window.onActiveSpace)
         self.hovered=[self indexAtScreenPoint:NSEvent.mouseLocation];
@@ -300,8 +287,8 @@ static const Mak4MenuAXCalls axCalls{axLabel,axEnabled,axSelected,axActive,axGeo
     CGContextRef context=NSGraphicsContext.currentContext.CGContext;
     CGContextSaveGState(context);
     CGContextSetTextMatrix(context,CGAffineTransformIdentity);
-    if(entries)for(size_t i=0;i<entries->size();++i){
-        const Entry &entry=(*entries)[i];
+    if(entries)for(size_t i=0;i<mak4_menu_model_count(entries);++i){
+        const Entry &entry=(*mak4_menu_model_entry(entries,i));
         if(!NSIntersectsRect(entry.rect,dirty))continue;
         bool highlighted=entry.item.enabled && ((session.view==self && session.index==(NSInteger)i) || (NSInteger)i==_hovered);
         CGContextSetAlpha(context,entry.item.enabled?1:0.45);
@@ -315,7 +302,7 @@ static const Mak4MenuAXCalls axCalls{axLabel,axEnabled,axSelected,axActive,axGeo
     CGContextRestoreGState(context);++draws;
 }
 - (NSInteger)indexAt:(NSPoint)point {
-    if(entries)for(size_t i=0;i<entries->size();++i)if(NSPointInRect(point,(*entries)[i].rect))return (NSInteger)i;
+    if(entries)for(size_t i=0;i<mak4_menu_model_count(entries);++i)if(NSPointInRect(point,mak4_menu_model_entry(entries,i)->rect))return (NSInteger)i;
     return -1;
 }
 - (NSInteger)indexAtScreenPoint:(NSPoint)point {
@@ -379,7 +366,8 @@ static const Mak4MenuAXCalls axCalls{axLabel,axEnabled,axSelected,axActive,axGeo
 }
 - (void)track:(NSInteger)index {
     // Hold the model and anchor locally: opening a dynamic menu can rebuild entries.
-    Model model=entries;const Entry *entry=entryAt(self,index);
+    Model model NS_VALID_UNTIL_END_OF_SCOPE=entries;
+    const Entry *entry=mak4_menu_model_entry(model,(NSUInteger)index);
     if(!entry || (!remote && !self.window))return;
     NSMenuItem *item=entry->item;NSRect rect=entry->rect;
     [NSApp.mainMenu update];
@@ -446,8 +434,10 @@ CGFloat menuEnd();
 void publishMenus(bool retiring){
     if(!integrated)return;
     NSMutableArray *titles=[NSMutableArray new];
-    if(!retiring && model)for(const Entry &entry:*model)
+    if(!retiring && model)for(NSUInteger i=0;i<mak4_menu_model_count(model);++i){
+        const Entry &entry=*mak4_menu_model_entry(model,i);
         [titles addObject:@{@"title":entry.title ?: @"",@"x":@(NSMinX(entry.rect)),@"width":@(NSWidth(entry.rect)),@"enabled":@(entry.item.enabled)}];
+    }
     NSMutableArray *surfaces=[NSMutableArray new];
     if(!retiring)for(MAK4_BAR_VIEW *view in sourceViews){
         const struct mak4_menu_source *source=mak4_menu_sources_find(&sources,view->source);
@@ -467,7 +457,7 @@ bool overviewActive;
 // The front app of each Space (target key -> pid), from the panel host (panel-host.mm recordFront).
 std::map<std::string,pid_t> fronts;
 double currentReveal();
-CGFloat menuEnd(){return model && !model->empty()?NSMaxX(model->back().rect):start;}
+CGFloat menuEnd(){return mak4_menu_model_end(model,start);}
 void announce(bool retiring=false){
     if(!integrated)return;
     publishMenus(retiring);
@@ -527,7 +517,10 @@ MAK4_BAR_VIEW *sourceView(uint32_t id){
 NSInteger titleAt(NSPoint point,MAK4_BAR_VIEW **view){
     std::vector<double> x,width;
     uint32_t id=0;
-    if(model)for(const Entry &entry:*model){x.push_back(NSMinX(entry.rect));width.push_back(NSWidth(entry.rect));}
+    if(model)for(NSUInteger i=0;i<mak4_menu_model_count(model);++i){
+        const Entry &entry=*mak4_menu_model_entry(model,i);
+        x.push_back(NSMinX(entry.rect));width.push_back(NSWidth(entry.rect));
+    }
     long index=mak4_menu_sources_hit(&sources,NSPointToCGPoint(point),x.data(),width.data(),x.size(),height,&id);
     *view=id?sourceView(id):nil;
     return *view?index:-1;
@@ -615,17 +608,17 @@ bool keyTrackingEvent(id tracking,NSEvent *event){
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
     if(!right && session.menu.attachedMenu)return false; // Native Left first closes an open nested submenu.
 #pragma clang diagnostic pop
-    MAK4_BAR_VIEW *view=session.view;if(!view->entries || view->entries->empty())return false;
-    NSInteger count=view->entries->size(),step=right?1:-1;
+    MAK4_BAR_VIEW *view=session.view;if(!view->entries || !mak4_menu_model_count(view->entries))return false;
+    NSInteger count=mak4_menu_model_count(view->entries),step=right?1:-1;
     if(NSApp.userInterfaceLayoutDirection==NSUserInterfaceLayoutDirectionRightToLeft)step=-step;
     NSInteger next=session.index;
     for(NSInteger tried=0;tried<count;++tried){
         next=(next+step+count)%count;
-        if((*view->entries)[next].item.enabled){if(next!=session.index)[view openIndex:next];return true;}
+        if(mak4_menu_model_entry(view->entries,next)->item.enabled){if(next!=session.index)[view openIndex:next];return true;}
     }
     return false;
 }
-id source(NSMenuItem *item, bool first){
+id source(NSMenuItem *item, int first){
     if(item.attributedTitle.length)return item.attributedTitle;
     if(first && item.submenu)return NSRunningApplication.currentApplication.localizedName ?: item.title ?: @"";
     return item.title ?: @"";
@@ -638,40 +631,18 @@ bool current(){
     NSArray<NSMenuItem *> *items=representedItems();NSMenuItem *application=NSApp.mainMenu.itemArray.firstObject;size_t i=0;
     for(NSMenuItem *item in items){
         if(item.hidden)continue;
-        if(i>=model->size() || (*model)[i].item!=item || ![(*model)[i].source isEqual:source(item,item==application)])return false;
+        if(i>=mak4_menu_model_count(model) || mak4_menu_model_entry(model,i)->item!=item || ![mak4_menu_model_entry(model,i)->source isEqual:source(item,item==application)])return false;
         ++i;
     }
-    return i==model->size();
+    return i==mak4_menu_model_count(model);
 }
 Model build(){
-    auto entries=std::make_shared<std::vector<Entry>>();
-    NSArray<NSMenuItem *> *items=representedItems();NSMenuItem *application=NSApp.mainMenu.itemArray.firstObject;
-    entries->reserve(items.count);
-    CGFloat x=start;
-    NSColor *highlighted=appletHover::foreground(foreground);
-    for(NSMenuItem *item in items){
-        if(item.hidden)continue;
-        id title=source(item,item==application);
-        // Only the text is the app's: the panel draws every title with its own font and colour, like
-        // a KDE menubar item. An attributed title's baseline offset or paragraph style would move it.
-        if([title isKindOfClass:NSAttributedString.class])++attributedTitles;
-        NSString *plain=[title isKindOfClass:NSAttributedString.class]?[title string]:title;
-        NSMutableAttributedString *text=[[NSMutableAttributedString alloc] initWithString:plain ?: @""];
-        if(text.length)[text addAttributes:@{NSFontAttributeName:font,NSForegroundColorAttributeName:foreground} range:NSMakeRange(0,text.length)];
-        CTLineRef line=CTLineCreateWithAttributedString((__bridge CFAttributedStringRef)text);
-        if(text.length)[text addAttribute:NSForegroundColorAttributeName value:highlighted range:NSMakeRange(0,text.length)];
-        CTLineRef highlightedLine=CTLineCreateWithAttributedString((__bridge CFAttributedStringRef)text);
-        CGFloat ascent,descent;
-        double width=CTLineGetTypographicBounds(line,&ascent,&descent,nullptr);
-        // KDE's MenuDelegate padding: the menubaritem frame's hint margins, 6 on each side
-        // (breeze/widgets/menubaritem.svg; the delegate's rest.margins, MenuDelegate.qml:57-60).
-        // The grid's columnSpacing is 0, so rects advance by the full item width.
-        NSRect rect=NSMakeRect(x,0,ceil(width)+12,height);
-        entries->emplace_back(item,title,text.string,line,highlightedLine,rect,ascent,descent);x+=rect.size.width;
-        ++lines;
-    }
-    ++rebuilds;
-    return entries;
+    Model prepared=mak4_menu_model_create(representedItems(),source,font,foreground,appletHover::foreground(foreground),start,height);
+    if(!prepared)throw std::runtime_error("Cannot build menu model");
+    for(NSUInteger i=0;i<mak4_menu_model_count(prepared);++i)
+        if([mak4_menu_model_entry(prepared,i)->source isKindOfClass:NSAttributedString.class])++attributedTitles;
+    lines+=mak4_menu_model_count(prepared);++rebuilds;
+    return prepared;
 }
 void layout();
 // Desktop outputs persist on their own Space; fullscreen outputs start hidden.
@@ -777,7 +748,7 @@ void clockEvent(){
     for(NSPanel *panel in panels)[panel.contentView setNeedsDisplay:YES];
 }
 void drawClock(CGContextRef context,NSRect bounds,NSRect dirty){
-    const double menuWidth=model && !model->empty()?NSMaxX(model->back().rect)-start:0;
+    const double menuWidth=mak4_menu_model_end(model,start)-start;
     auto allocation=mak4_row_layout(NSWidth(bounds)-start-end,{menuWidth,0,0,clockState.content.width});
     if(allocation.fits)clockState.draw(context,bounds,dirty,end);
 }
@@ -872,7 +843,7 @@ void restore(bool keepPanelCache){
     for(MAK4_BAR_VIEW *view in sourceViews)disposeSource(view);
     sourceViews=nil;mak4_menu_sources_free(&sources);
     background.clear();
-    panels=nil;spaceWindowKey.clear();configuration=nil;model.reset();font=nil;foreground=nil;overviewActive=false;
+    panels=nil;spaceWindowKey.clear();configuration=nil;model=nil;font=nil;foreground=nil;overviewActive=false;
     if(!keepPanelCache)menuPanel::clear();
     if(objc_getAssociatedObject(NSApp,retireKey())==(id)retireBlock)
         objc_setAssociatedObject(NSApp,retireKey(),nil,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
