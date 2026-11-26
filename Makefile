@@ -227,7 +227,7 @@ probe-buttons-restore: build/buttons-restore-probe
 	@mkdir -p build/probe
 	./build/buttons-restore-probe "$(PREFIX)/libexec/mak4/build/window-buttons.dylib" "$(PREFIX)/libexec/mak4/assets/oxygen-buttons" > build/probe/buttons-restore.txt
 
-SERVER_OBJECTS := build/reveal-state.o build/kawase.o build/filter-chain.o build/calls.o build/window-drag.o build/server-channel.o
+SERVER_OBJECTS := build/layer-roots.o build/reveal-state.o build/kawase.o build/filter-chain.o build/calls.o build/window-drag.o build/server-channel.o
 
 build/filter-chain.o: src/menubar/filter-chain.c src/menubar/filter-chain.h
 
@@ -1825,7 +1825,7 @@ build/import-page.o build/calls.o build/dock-lifecycle.o build/frame-gate.o \
 	@mkdir -p build
 	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -c $< -o $@
 
-build/reveal-state.o build/companion-policy.o build/window-drag.o build/server-channel.o \
+build/layer-roots.o build/reveal-state.o build/companion-policy.o build/window-drag.o build/server-channel.o \
     build/minimize-target.o build/minimize-targets.o:
 	@mkdir -p build
 	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -c $< -o $@
@@ -1917,3 +1917,5 @@ test: test-window-moves
 build/tray-metrics.o: src/panel/tray-metrics.c src/panel/tray-grid.h
 
 build/reveal-state.o: src/menubar/reveal-state.c src/menubar/reveal-state.h
+
+build/layer-roots.o: src/menubar/layer-roots.c src/menubar/layer-roots.h
