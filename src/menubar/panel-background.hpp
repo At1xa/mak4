@@ -7,7 +7,7 @@
 #import <QuartzCore/QuartzCore.h>
 #import <objc/message.h>
 #include "surface-config.hpp"
-#include "panel-appearance.hpp"
+#include "panel-appearance.h"
 #include "panel-covered.hpp"
 #include "panel-image.hpp"
 #include "raster-cache.h"
@@ -194,8 +194,8 @@ inline void animateOpacity(CALayer *layer,double target){
     if(std::fabs(from-target)<1e-6){[layer removeAnimationForKey:@"panelOpacity"];return;}
     CABasicAnimation *animation=[CABasicAnimation animationWithKeyPath:@"opacity"];
     animation.fromValue=@(from);animation.toValue=@(target);
-    animation.duration=kdePanel::longDuration/1000.0;
-    animation.timingFunction=[CAMediaTimingFunction functionWithControlPoints:(float)kdePanel::outCubicControl[0] :(float)kdePanel::outCubicControl[1] :(float)kdePanel::outCubicControl[2] :(float)kdePanel::outCubicControl[3]];
+    animation.duration=MAK4_PANEL_LONG_DURATION/1000.0;
+    animation.timingFunction=[CAMediaTimingFunction functionWithControlPoints:(float)mak4_panel_out_cubic[0] :(float)mak4_panel_out_cubic[1] :(float)mak4_panel_out_cubic[2] :(float)mak4_panel_out_cubic[3]];
     [layer addAnimation:animation forKey:@"panelOpacity"];
 }
 // Panel.qml:151-179 keeps the translucent frame at full opacity during a fade,
@@ -223,7 +223,7 @@ inline void animatePanelOpacity(CALayer *translucent,CALayer *opaque,double targ
     if(!visible && [opaque animationForKey:@"panelOpacity"]){
         CAKeyframeAnimation *hold=[CAKeyframeAnimation animationWithKeyPath:@"opacity"];
         hold.values=@[@1,@0];hold.keyTimes=@[@0,@1];hold.calculationMode=kCAAnimationDiscrete;
-        hold.duration=kdePanel::longDuration/1000.0;
+        hold.duration=MAK4_PANEL_LONG_DURATION/1000.0;
         [translucent addAnimation:hold forKey:@"translucentVisibility"];
     }
     [CATransaction commit];
@@ -432,9 +432,9 @@ struct Background {
     void applyAppearance(NSDictionary *config,NSArray *coverage,NSIndexSet *indices=nil,
         bool (^covered)(NSRect,uint64_t)=nil,bool animate=true){
         if(!config || windows.count!=regions.count)return;
-        kdePanel::Appearance appearance;
+        struct mak4_panel_appearance appearance={MAK4_PANEL_ADAPTIVE,0,0,1,0};
         id mode=config[@"opacityMode"];
-        appearance.mode=kdePanel::opacityMode(mode?[mode UTF8String]:nullptr);
+        appearance.mode=mak4_panel_opacity_mode(mode?[mode UTF8String]:nullptr,1);
         const bool pinned=config[@"panelCovered"]!=nil;
         const bool pinnedCovered=[config[@"panelCovered"] boolValue];
         const double reference=menuSurface::primaryHeight();
@@ -446,7 +446,7 @@ struct Background {
             uint64_t space=i<spaceTargets.size()?spaceTargets[i].space:0;
             appearance.screenCovered=pinned?pinnedCovered:covered?covered(regions[i].rectValue,space):menuSurface::windowCovers(coverage,regions[i].rectValue,reference);
             NSArray<CALayer *> *layers=content(windows[i]).subviews.lastObject.layer.sublayers;
-            animatePanelOpacity(layers[ShadowLayers],layers[ShadowLayers+1],kdePanel::resolve(appearance).opaque?1.0:0.0,animate);
+            animatePanelOpacity(layers[ShadowLayers],layers[ShadowLayers+1],mak4_panel_appearance_resolve(appearance).opaque?1.0:0.0,animate);
         }
     }
     void clear(){for(NSPanel *panel in windows){if(embedded)[content(panel) removeFromSuperview];else {[panel orderOut:nil];[panel close];}}[windows removeAllObjects];[regions removeAllObjects];spaceTargets.clear();baseFrames.clear();}

@@ -451,9 +451,9 @@ build/clock-test: tests/clock.cpp tests/check.hpp src/menubar/clock.hpp src/pane
 	@mkdir -p build
 	$(CXX) -arch $(ARCH) $(CXXFLAGS) $< build/clock-layout.o -o $@
 
-build/panel-appearance-test: tests/panel-appearance.cpp tests/check.hpp src/menubar/panel-appearance.hpp
+build/panel-appearance-test: tests/panel-appearance.cpp tests/check.hpp src/menubar/panel-appearance.h build/panel-appearance.o
 	@mkdir -p build
-	$(CXX) $(CXXFLAGS) $< -o $@
+	$(CXX) -arch $(ARCH) $(CXXFLAGS) $< build/panel-appearance.o -o $@
 
 build/raster-cache.o: src/menubar/raster-cache.c src/menubar/raster-cache.h
 	@mkdir -p build
@@ -497,7 +497,7 @@ test-window-coverage: build/window-coverage-test
 	./build/window-coverage-test
 test: test-window-coverage
 
-MENU_PANEL_OBJECTS = build/panel-image.o build/raster-cache.o build/raster-stretch.o build/mask-image.o build/presentation-cache.o build/task-theme.o build/task-model.o build/clock-line.o build/clock-renderer.o build/clock-layout.o build/preview-metrics.o build/row-geometry.o build/window-coverage.o build/icon-highlight.o
+MENU_PANEL_OBJECTS = build/panel-image.o build/raster-cache.o build/raster-stretch.o build/mask-image.o build/clock-line.o build/clock-renderer.o build/clock-layout.o build/row-geometry.o build/window-coverage.o build/icon-highlight.o build/panel-appearance.o
 build/menu-panel.o: $(MENU_PANEL_OBJECTS) Makefile
 	ld -arch $(ARCH) -r -keep_private_externs $(MENU_PANEL_OBJECTS) -o $@
 
@@ -556,7 +556,7 @@ build/panel-test: tests/panel.cpp tests/check.hpp build/menu-panel.o src/menubar
 	$(CXX) -arch $(ARCH) $(CXXFLAGS) $< build/menu-panel.o $(CACHE_LIBS) -framework AppKit -o $@
 
 
-build/panel-background-test: tests/panel-background.mm tests/check.hpp src/menubar/panel-geometry.hpp src/menubar/panel-background.hpp src/menubar/panel-appearance.hpp src/menubar/panel-covered.hpp src/menubar/surface-config.hpp src/menubar/panel-image.hpp build/menu-panel.o
+build/panel-background-test: tests/panel-background.mm tests/check.hpp src/menubar/panel-geometry.hpp src/menubar/panel-background.hpp src/menubar/panel-appearance.h src/menubar/panel-covered.hpp src/menubar/surface-config.hpp src/menubar/panel-image.hpp build/menu-panel.o
 	$(CXX) -arch $(ARCH) $(CXXFLAGS) -fobjc-arc $< build/menu-panel.o $(filter-out -lobjc,$(CACHE_LIBS)) -framework AppKit -framework QuartzCore -o $@
 
 
@@ -972,7 +972,7 @@ test-status-record: build/status-record-test
 	./build/status-record-test
 test: test-status-record
 # Separate, configurable surface; opt-in preview until geometry/status parity is verified.
-MENU_PANEL_DEPS := src/menubar/popup-place.h src/menubar/remote-surface.hpp src/menubar/native-status-items.hpp src/menubar/popup-anchor.hpp src/menubar/space-windows.hpp src/menubar/panel-geometry.hpp src/menubar/panel-background.hpp src/menubar/panel-appearance.hpp src/menubar/panel-covered.hpp src/menubar/panel-image.hpp src/menubar/native-presentation.hpp src/menubar/native-overview.hpp src/dock/frame.hpp src/iconcache.hpp build/menu-panel.o
+MENU_PANEL_DEPS := src/menubar/popup-place.h src/menubar/remote-surface.hpp src/menubar/native-status-items.hpp src/menubar/popup-anchor.hpp src/menubar/space-windows.hpp src/menubar/panel-geometry.hpp src/menubar/panel-background.hpp src/menubar/panel-appearance.h src/menubar/panel-covered.hpp src/menubar/panel-image.hpp src/menubar/native-presentation.hpp src/menubar/native-overview.hpp src/dock/frame.hpp src/iconcache.hpp build/menu-panel.o
 build/panel-items build/panel-host-test build/panel-fallback-test build/panel-fallback-model-test: src/panel/remote-view.hpp
 build/remote-surface-test: tests/remote-surface.mm tests/check.hpp src/panel/remote-view.hpp src/panel/fade-sources.h src/menubar/remote-surface.hpp src/dock/menubar-fade.hpp src/dock/import-page.hpp src/inject/calls.h build/import-page.o build/calls.o $(PANEL_TRAY) build/icon-highlight.o
 	$(CXX) -arch $(ARCH) $(CXXFLAGS) -fobjc-arc $< -framework AppKit -framework QuartzCore build/import-page.o build/calls.o $(PANEL_TRAY) $(TRAY_APPLET_LIBS) build/icon-highlight.o -o $@
@@ -1447,7 +1447,7 @@ build/menubar-layers-test: tests/menubar-layers.mm src/menubar/runtime.cpp build
 
 
 # Independent panel task model: public LaunchServices/Workspace, no native Dock host.
-TASK_APPLET_OBJECTS := build/badge-text.o build/task-geometry.o build/task-badge.o
+TASK_APPLET_OBJECTS := build/badge-text.o build/task-geometry.o build/task-badge.o build/presentation-cache.o build/task-theme.o build/task-model.o build/preview-metrics.o
 TASK_APPLET_DEPS := src/menubar/popup-anchor.hpp src/menubar/popup-place.h src/dock/app-menu.hpp src/panel/dock-options.hpp src/panel/task-badge.h src/panel/clock-renderer.hpp src/panel/row-geometry.h src/panel/task-applet.mm src/panel/task-applet.hpp src/panel/task-image.hpp src/panel/icon-highlight.h src/panel/task-geometry.h src/dock/frame.hpp src/panel/badge-text.h $(TASK_APPLET_OBJECTS)
 # Signed for task ports of apps, which hold their Dock client ports (src/dock/app-menu.hpp).
 build/server-settings.o: src/panel/server-settings.c src/panel/server-settings.h
@@ -1549,9 +1549,9 @@ assets/oxygen-tasks/pieces.tsv: build/tasks-export | kde-sources
 	QT_QPA_PLATFORM=offscreen ./build/tasks-export oxygen/desktoptheme/oxygen/widgets/tasks.svg assets/oxygen-tasks
 	QT_QPA_PLATFORM=offscreen ./build/tasks-export --frames oxygen/desktoptheme/oxygen/widgets/tasks.svg assets/oxygen-tasks 16 96
 
-build/task-applet-test: tests/task-applet.mm tests/check.hpp src/panel/dock-items.mm src/panel/dock-items.hpp $(TASK_APPLET_DEPS) build/presentation-cache.o build/task-theme.o build/raster-cache.o build/task-model.o build/icon-highlight.o build/launch-environment.o
+build/task-applet-test: tests/task-applet.mm tests/check.hpp src/panel/dock-items.mm src/panel/dock-items.hpp $(TASK_APPLET_DEPS) build/raster-cache.o build/icon-highlight.o build/launch-environment.o
 	@mkdir -p build
-	$(CXX) -arch $(ARCH) $(CXXFLAGS) -fobjc-arc tests/task-applet.mm src/panel/dock-items.mm src/panel/task-applet.mm build/presentation-cache.o build/task-theme.o build/raster-cache.o build/task-model.o build/launch-environment.o -framework AppKit -framework ApplicationServices -framework QuartzCore -framework UniformTypeIdentifiers $(filter-out -lobjc,$(CACHE_LIBS)) build/icon-highlight.o $(TASK_APPLET_OBJECTS) -o $@
+	$(CXX) -arch $(ARCH) $(CXXFLAGS) -fobjc-arc tests/task-applet.mm src/panel/dock-items.mm src/panel/task-applet.mm build/raster-cache.o build/launch-environment.o -framework AppKit -framework ApplicationServices -framework QuartzCore -framework UniformTypeIdentifiers $(filter-out -lobjc,$(CACHE_LIBS)) build/icon-highlight.o $(TASK_APPLET_OBJECTS) -o $@
 
 # Foreground integration: only this signed windowless fixture is opened/terminated.
 build/PanelReopen.app/Contents/MacOS/PanelReopen: tests/panel-reopen-fixture.mm
@@ -1903,3 +1903,7 @@ build/badge-render-test: tests/badge-render.c src/panel/task-badge.c src/panel/t
 test-badge-render: build/badge-render-test
 	./build/badge-render-test
 test: test-badge-render
+
+build/panel-appearance.o: src/menubar/panel-appearance.c src/menubar/panel-appearance.h
+	@mkdir -p build
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -c $< -o $@

@@ -12,6 +12,13 @@ retirement; the remaining stages are in
 status items
 .Pq Xr mak4-status-items 7 .
 .Bl -tag -width Ds
+.It Pa panel-appearance.c : panel appearance policy
+The C module resolves opacity and floating state from the mode, coverage,
+compositing and applet settings.
+Animation curves and padding retain the
+same values.
+Task model, theme, presentation and preview caches link only
+into panel consumers; menu injection libraries omit these caches.
 .It Pa task-badge.c , Pa task-geometry.c : task badge rendering
 Geometry, colors, CoreText fitting and badge drawing use plain C modules.
 Each button owns one badge layout, its text line and three immutable rounded paths.
