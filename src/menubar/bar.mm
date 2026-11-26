@@ -32,9 +32,7 @@
 #ifndef MAK4_BAR_VIEW
 #define MAK4_BAR_VIEW MAK4BarView
 #endif
-#define MAK4_JOIN_INNER(a,b) a##b
-#define MAK4_JOIN(a,b) MAK4_JOIN_INNER(a,b)
-#include "popup-menu.hpp"
+#include "popup-menu.h"
 @interface NSWindow (MAK4HostedMenuSource)
 - (void)_setOcclusionStateIsVisible:(BOOL)visible;
 @end
@@ -62,7 +60,7 @@ namespace {
 struct Session {
     __strong MAK4_BAR_VIEW *view, *pendingView;
     __strong NSMenu *menu,*sourceMenu;
-    __strong MAK4_POPUP_MENU *popup;
+    __strong NSObject *popup;
     __strong id tracker;
     __strong NSWindow *closing;
     NSInteger index=-1, pending=-1;
@@ -391,8 +389,9 @@ static const Mak4MenuAXCalls axCalls{axLabel,axEnabled,axSelected,axActive,axGeo
     if(NSMenu *sourceMenu=item.submenu){
         [sourceMenu update];
         NSMenu *menu=[sourceMenu copy];
-        session.popup=[[MAK4_POPUP_MENU alloc] initWithSource:sourceMenu display:menu];
-        menu=session.popup.display;
+        session.popup=mak4_popup_menu_create(sourceMenu,menu);
+        if(!session.popup)throw std::runtime_error("Cannot create popup menu");
+        menu=mak4_popup_menu_display(session.popup);
         session.sourceMenu=sourceMenu;
         session.menu=menu;
         [menu update];
@@ -554,7 +553,7 @@ bool ourTrackingSession(id tracking){
     return [impl respondsToSelector:getter] && ((id(*)(id,SEL))objc_msgSend)(impl,getter)==session.menu;
 }
 void beginTracking(id tracking){if(ourTrackingSession(tracking))session.tracker=tracking;}
-bool cancelTrackingMenu(id menu){if(menu!=session.menu && ![session.popup ownsSource:menu])return false;cancelPopup();return true;}
+bool cancelTrackingMenu(id menu){if(menu!=session.menu && !mak4_popup_menu_owns(session.popup,menu))return false;cancelPopup();return true;}
 NSPoint eventScreenPoint(NSEvent *event){
     // The event's own window (a popup, during tracking) converts it to the screen.
     return event.window?[event.window convertPointToScreen:event.locationInWindow]:NSEvent.mouseLocation;
