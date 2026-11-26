@@ -292,7 +292,7 @@ test-module-icons: build/module-icons-test assets/oxygen-tray/colors
 test: test-module-icons
 
 build/menubar-icons.dylib build/menubar-icon-host-test build/menubar-wifi-native-test: $(ICON_OWNER) src/menubar/icon-owner.h src/menubar/module-icons.h build/clock-line.o build/clock-renderer.o build/clock-layout.o src/panel/clock-line.h build/icon-highlight.o src/panel/icon-highlight.h build/tray-art.o src/panel/tray-art.h
-build/menubar-icons.dylib: src/menubar/icons.cpp src/menubar/wifi-events.hpp src/panel/clock-renderer.hpp src/menubar/clock.hpp src/dock/port.hpp src/inject/unload.h src/iconcache.hpp src/menubar/battery-icon.h src/panel/tray-battery.h src/panel/tray-playing.h src/panel/tray-sound.h build/battery-icon.o build/tray-battery.o build/tray-sound.o build/tray-playing.o
+build/menubar-icons.dylib: src/menubar/icons.cpp src/menubar/wifi-events.hpp src/panel/clock-renderer.hpp src/dock/port.hpp src/inject/unload.h src/iconcache.hpp src/menubar/battery-icon.h src/panel/tray-battery.h src/panel/tray-playing.h src/panel/tray-sound.h build/battery-icon.o build/tray-battery.o build/tray-sound.o build/tray-playing.o
 	@mkdir -p build
 	$(CXX) $(DYLIB) $< build/clock-line.o build/clock-renderer.o build/clock-layout.o build/battery-icon.o build/tray-battery.o build/tray-sound.o build/tray-playing.o $(ICON_OWNER) $(CACHE_LIBS) -framework AppKit -framework CoreAudio -framework CoreText -framework IOKit -framework Carbon build/icon-highlight.o build/tray-art.o -o $@
 
@@ -447,9 +447,9 @@ build/wifi-events-test: tests/wifi-events.cpp src/menubar/wifi-events.hpp
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) $< -o $@
 
-build/clock-test: tests/clock.cpp tests/check.hpp src/menubar/clock.hpp src/panel/DigitalClock.hpp build/clock-layout.o
+build/clock-test: tests/clock.c src/panel/clock-layout.h build/clock-layout.o
 	@mkdir -p build
-	$(CXX) -arch $(ARCH) $(CXXFLAGS) $< build/clock-layout.o -o $@
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement $< build/clock-layout.o -o $@
 
 build/panel-appearance-test: tests/panel-appearance.cpp tests/check.hpp src/menubar/panel-appearance.h build/panel-appearance.o
 	@mkdir -p build
@@ -575,8 +575,6 @@ build/space-windows-test: tests/space-windows.mm tests/check.hpp src/menubar/spa
 test-space-windows: build/space-windows-test
 	./build/space-windows-test
 
-# Shared DigitalClock.qml separator metrics used by every clock renderer consumer.
-build/menubar-icons.dylib build/menubar-bar.dylib build/panel-items build/panel-preview-test build/panel-row-test: src/panel/DigitalClock.hpp
 
 build/native-titles-test: tests/native-titles.mm src/menubar/native-title-owner.hpp
 	@mkdir -p build
@@ -980,7 +978,7 @@ build/remote-surface-test: tests/remote-surface.mm tests/check.hpp src/panel/rem
 test-remote-surface: build/remote-surface-test
 	./build/remote-surface-test
 test: test-remote-surface
-build/menubar-bar.dylib: src/menubar/bar.mm src/menubar/work-area.hpp src/menubar/native-title-owner.hpp src/menubar/popup-menu.hpp src/menubar/reveal-state.hpp src/menubar/clock.hpp src/panel/clock-renderer.hpp src/panel/row-geometry.h src/menubar/native-events.hpp src/menubar/surface-config.hpp $(MENU_PANEL_DEPS) | build/mak4-hash
+build/menubar-bar.dylib: src/menubar/bar.mm src/menubar/work-area.hpp src/menubar/native-title-owner.hpp src/menubar/popup-menu.hpp src/menubar/reveal-state.hpp src/panel/clock-renderer.hpp src/panel/row-geometry.h src/menubar/native-events.hpp src/menubar/surface-config.hpp $(MENU_PANEL_DEPS) | build/mak4-hash
 	@mkdir -p build
 	$(CXX) $(DYLIB) -fobjc-arc -DMAK4_BAR_VIEW=MAK4BarView_$$(build/mak4-hash -a 256 $^ | build/mak4-hash -a 256 | cut -c1-16) $< build/menu-panel.o build/menu-signal.o build/menu-sources.o $(filter-out -lobjc,$(CACHE_LIBS)) -framework AppKit -framework QuartzCore -framework CoreText -o $@
 
@@ -1431,7 +1429,7 @@ build/menubar-icon-host-test: tests/menubar-icon-host.mm src/menubar/icons.cpp s
 	@mkdir -p build
 	$(CXX) -arch arm64e $(CXXFLAGS) -Wno-auto-var-id $< build/clock-line.o build/clock-renderer.o build/clock-layout.o build/status-pixels.o build/status-view.o build/status-canvas.o build/battery-icon.o build/tray-battery.o build/tray-sound.o build/tray-playing.o $(ICON_OWNER) $(CACHE_LIBS) -framework AppKit -framework CoreAudio -framework CoreText -framework IOKit -framework Carbon -framework IOSurface -framework QuartzCore -lbsm build/icon-highlight.o build/tray-art.o -o $@
 
-build/menubar-icon-host-test build/menubar-wifi-native-test: src/panel/clock-renderer.hpp src/panel/DigitalClock.hpp src/menubar/clock.hpp
+build/menubar-icon-host-test build/menubar-wifi-native-test: src/panel/clock-renderer.hpp
 
 
 build/menubar-wifi-native-test: tests/menubar-wifi-native.mm src/menubar/icons.cpp src/menubar/wifi-events.hpp src/dock/port.hpp src/inject/unload.h src/iconcache.hpp src/menubar/battery-icon.h src/panel/tray-battery.h src/panel/tray-playing.h src/panel/tray-sound.h build/battery-icon.o build/tray-battery.o build/tray-sound.o build/tray-playing.o
@@ -1605,7 +1603,7 @@ test-row-geometry: build/row-geometry-test build/panel-row-test build/panel-prev
 	./build/panel-preview-test "$(CURDIR)"
 test: test-row-geometry
 
-build/panel-row-test: tests/panel-row.mm tests/check.hpp src/panel/clock-renderer.hpp src/panel/row-geometry.h src/menubar/clock.hpp build/clock-line.o build/clock-renderer.o build/clock-layout.o build/row-geometry.o
+build/panel-row-test: tests/panel-row.mm tests/check.hpp src/panel/clock-renderer.hpp src/panel/row-geometry.h build/clock-line.o build/clock-renderer.o build/clock-layout.o build/row-geometry.o
 	@mkdir -p build
 	$(CXX) -arch $(ARCH) $(CXXFLAGS) -fobjc-arc $< build/clock-line.o build/clock-renderer.o build/clock-layout.o build/row-geometry.o -framework AppKit -framework CoreText -o $@
 
@@ -1855,7 +1853,9 @@ build/window-coverage.o build/inject-reclaim.o build/space-state.o \
     build/docking.o build/menu-window-set.o build/update-schedule.o \
     build/source-layout-state.o build/retired-keys.o build/menu-sources.o \
     build/control-client.o build/server-settings.o build/clock-line.o \
-    build/preview-metrics.o build/row-geometry.o build/icon-highlight.o:
+    build/preview-metrics.o build/row-geometry.o build/icon-highlight.o \
+    build/clock-renderer.o build/clock-layout.o build/badge-text.o \
+    build/task-geometry.o build/task-badge.o build/panel-appearance.o:
 	@mkdir -p build
 	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -c $< -o $@
 
@@ -1872,13 +1872,10 @@ build/status-transport.o build/status-offer.o:
 	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -fblocks -c $< -o $@
 
 build/clock-renderer.o: src/panel/clock-renderer.c src/panel/clock-renderer.h src/panel/clock-line.h src/panel/clock-layout.h
-	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -c $< -o $@
 
 build/clock-layout.o: src/panel/clock-layout.c src/panel/clock-layout.h
-	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -c $< -o $@
 
 build/badge-text.o: src/panel/badge-text.c src/panel/badge-text.h
-	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -c $< -o $@
 
 build/badge-text-test: tests/badge-text.c src/panel/badge-text.c src/panel/badge-text.h
 	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement $< -framework CoreFoundation -o $@
@@ -1889,12 +1886,8 @@ test-badge-text: build/badge-text-test
 test: test-badge-text
 
 build/task-geometry.o: src/panel/task-geometry.c src/panel/task-geometry.h
-	@mkdir -p build
-	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -c $< -o $@
 
 build/task-badge.o: src/panel/task-badge.c src/panel/task-badge.h src/panel/task-geometry.h
-	@mkdir -p build
-	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -c $< -o $@
 
 build/badge-render-test: tests/badge-render.c src/panel/task-badge.c src/panel/task-badge.h src/panel/task-geometry.h build/task-geometry.o
 	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement $< build/task-geometry.o -framework CoreFoundation -framework CoreGraphics -framework CoreText -o $@
@@ -1905,8 +1898,6 @@ test-badge-render: build/badge-render-test
 test: test-badge-render
 
 build/panel-appearance.o: src/menubar/panel-appearance.c src/menubar/panel-appearance.h
-	@mkdir -p build
-	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -c $< -o $@
 
 build/panel-geometry.o: src/menubar/panel-geometry.c src/menubar/panel-geometry.h src/menubar/panel-appearance.h
 	@mkdir -p build

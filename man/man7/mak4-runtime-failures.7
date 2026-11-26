@@ -44,6 +44,11 @@ Locale, timezone and wake events clear that renderer's formatters before rebuild
 A build reads the current locale and timezone once for both labels.
 Clear releases text and formatting caches; destroy also releases font and foreground references.
 Layout and drawing use the same compact clock geometry in every consumer.
+.El
+.Pp
+The arithmetic tests call the C layout API directly; production builds depend
+on the C modules and the renderer adapter.
+.Bl -tag -width Ds
 .It Pa tray-art.c : artwork cache
 Native icon views and panel cells use the same image cache.
 A root change clears cached images; callers that retain images keep valid references.
