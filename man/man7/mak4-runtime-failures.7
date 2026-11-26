@@ -12,6 +12,15 @@ retirement; the remaining stages are in
 status items
 .Pq Xr mak4-status-items 7 .
 .Bl -tag -width Ds
+.It Pa tray-art.c : artwork cache
+Native icon views and panel cells use the same image cache.
+A root change clears cached images; callers that retain images keep valid references.
+Missing images are not cached and can load on a later request.
+A failed highlight returns the plain icon without caching the failed variant.
+.It Pa status.mm , Pa tray-layout.m : tray metadata
+Each item supplies its content length; the host owns grid geometry.
+Saved positions determine order, followed by item identities and arrival order for ties.
+Metadata without a numeric content length is ignored.
 .It Pa status.mm , Pa status-pixels.c : unavailable owner transport
 Keep native construction when there is no live capability and the named control and pixel pair is unavailable.
 Do not cache receiver absence as a sandbox refusal; a later configuration can admit the receiver and convert items.
