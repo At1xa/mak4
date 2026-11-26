@@ -82,7 +82,7 @@ static void shadows() {
     check::that(near(s.tiles[ShadowBottom].dest, {0, 16, 1440, 16}) && near(s.tiles[ShadowBottom].crop, {0, 0, 30, 16}),
                 "docked: one stretched bottom tile, half under the panel");
     int drawn = 0;
-    for (auto &t : s.tiles) drawn += t.dest.valid();
+    for (auto &t : s.tiles) drawn += (t.dest.w > 0 && t.dest.h > 0);
     check::equal(drawn, 1, "docked: no corners or other edges");
 
     s = shadow(layout(panel(24, true), screen, 0, oxygen), tiles, hints);

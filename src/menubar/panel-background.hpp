@@ -381,7 +381,7 @@ struct Background {
             if(shape)CGImageRelease(shape);
             for(int t=0;t<ShadowLayers;++t){
                 CALayer *tile=layers[t];const kdePanel::ShadowTile &st=shadow.tiles[t];
-                if(!haveShadow || !st.dest.valid()){tile.contents=nil;tile.hidden=YES;continue;}
+                if(!haveShadow || !(st.dest.w>0 && st.dest.h>0)){tile.contents=nil;tile.hidden=YES;continue;}
                 tile.hidden=NO;
                 tile.frame=local(st.dest.x,st.dest.y,st.dest.w,st.dest.h);
                 tile.contents=(__bridge id)tiles.tiles[t];

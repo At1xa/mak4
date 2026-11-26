@@ -12,6 +12,11 @@ retirement; the remaining stages are in
 status items
 .Pq Xr mak4-status-items 7 .
 .Bl -tag -width Ds
+.It Pa panel-geometry.c : layout , shadows and floating animation
+One C module computes window and content frames, enabled borders, popup
+anchors and shadow tile crops.
+Each panel owns its animation state; a reversal
+starts at the current value and uses the shared appearance easing function.
 .It Pa panel-appearance.c : panel appearance policy
 The C module resolves opacity and floating state from the mode, coverage,
 compositing and applet settings.
