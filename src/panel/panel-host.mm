@@ -23,6 +23,7 @@ static void milestone(const char *name){
 #include "space-state.h"
 #include "dock-session.h"
 #include "minimize-targets.h"
+#include "input-region.h"
 #include "../menubar/menu-notice.h"
 #include "../menubar/menu-signal.h"
 #include <atomic>
@@ -543,10 +544,12 @@ static NSString *drawnApplet(NSDictionary *item){
   mak4_panel_popup_set(window,NSMaxY(target.screen.frame)-kdePanel::popupEdge(popupConfig,surface.geometry,floatingApplets),floatingApplets?kdePanel::largeSpacing:0);
   NSRect frame=_background.baseFrames[i];
   frame.origin.y+=menuReveal::travel(i<_panelReveals.size()?_panelReveals[i]:1,surface.thickness);
-  if(!NSEqualRects(window.frame,frame))[window setFrame:frame display:NO];
+  bool inputChanged=!NSEqualRects(window.frame,frame);
+  if(inputChanged)[window setFrame:frame display:NO];
   NSView *composition=[self compositionIn:window];
   double contentStart=CACurrentMediaTime();
   NSRect body=NSMakeRect(NSMinX(surface.frame)-NSMinX(_background.baseFrames[i]),NSMinY(surface.frame)-NSMinY(_background.baseFrames[i]),NSWidth(surface.frame),surface.thickness);
+  if((inputChanged || !NSEqualRects(composition.frame,body)) && mak4_panel_input_region((uint32_t)window.windowNumber,CGRectMake(NSMinX(body),NSHeight(window.frame)-NSMaxY(body),NSWidth(body),NSHeight(body))))throw std::runtime_error("Cannot set panel input region");
   if(!NSEqualRects(composition.frame,body))composition.frame=body;
   MAK4PanelPreview *view=[self viewIn:window];
   if(!NSEqualRects(view.frame,composition.bounds))view.frame=composition.bounds;
