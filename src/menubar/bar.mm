@@ -6,7 +6,7 @@
 #import <CoreText/CoreText.h>
 #import <objc/runtime.h>
 #import <objc/message.h>
-#include "native-events.hpp"
+#include "native-events.h"
 #include "surface-config.hpp"
 #include "panel-background.hpp"
 #include "reveal-state.h"
@@ -58,11 +58,11 @@ void drawClock(CGContextRef context,NSRect bounds,NSRect dirty);
 void buildClock();
 void scheduleClock();
 void clockEvent();
-bool mouseTrackingEvent(id,NSEvent *);
-bool keyTrackingEvent(id,NSEvent *);
-bool downTrackingEvent(id,NSEvent *);
+int mouseTrackingEvent(id,NSEvent *);
+int keyTrackingEvent(id,NSEvent *);
+int downTrackingEvent(id,NSEvent *);
 void beginTracking(id);
-bool cancelTrackingMenu(id);
+int cancelTrackingMenu(id);
 // Integrated: the panel host draws the titles. Each Space target is a windowless source
 // (menu-sources.c) whose view keeps the model and opens the menus at the pushed slot.
 struct mak4_menu_sources sources;
@@ -108,7 +108,7 @@ static void openView(NSView *self,NSInteger index);
 static void viewObserver(int delta){observing+=delta;}
 static void viewClock(CGContextRef context,NSRect bounds,NSRect dirty){drawClock(context,bounds,dirty);++draws;}
 static void sessionPublish(){publishMenus();}
-static const Mak4MenuSessionCalls sessionCalls{trackView,sessionPublish,nativeMenuEvents::cancelPresentation};
+static const Mak4MenuSessionCalls sessionCalls{trackView,sessionPublish,mak4_native_events_cancel};
 static void viewPress(NSView *view,NSInteger index,double timestamp){
     mak4_menu_session_press(view,index,timestamp,&sessionCalls);
 }
@@ -146,7 +146,8 @@ static void trackView(NSView *self,NSInteger index) {
         if(!topPanel)anchor.y=NSMaxY(rect)+menu.size.height-padding;
         if(viewData(self)->remote){anchor.x+=slot.origin.x;anchor.y+=slot.origin.y;}
         if(viewData(self)->remote && !std::isnan(edge))anchor=popupAnchor::menuLocation(menu,anchor.x,edge,topPanel);
-        nativeMenuEvents::install(mouseTrackingEvent,keyTrackingEvent,beginTracking,cancelTrackingMenu,downTrackingEvent);
+        const Mak4NativeEventCalls eventCalls{mouseTrackingEvent,keyTrackingEvent,beginTracking,cancelTrackingMenu,downTrackingEvent};
+        mak4_native_events_install(&eventCalls);
         if(timing.pressed>=0){
             double shown=NSProcessInfo.processInfo.systemUptime;
             timing.deliveryMs=(timing.delivered-timing.pressed)*1000;timing.prepareMs=(shown-timing.delivered)*1000;
@@ -154,7 +155,7 @@ static void trackView(NSView *self,NSInteger index) {
             ++timing.opens;timing.pressed=-1;
         }
         @try {[menu popUpMenuPositioningItem:nil atLocation:anchor inView:viewData(self)->remote?nil:self];}
-        @finally {nativeMenuEvents::remove();mak4_menu_session_presentation_end();}
+        @finally {mak4_native_events_remove();mak4_menu_session_presentation_end();}
     }else if(NSMenu *menu=item.menu){
         // Goes through NSMenu so NSMenuWillSendAction/DidSendAction observers still fire.
         NSInteger position=[menu indexOfItem:item];
@@ -298,12 +299,12 @@ bool ourTrackingSession(id tracking){
     return [impl respondsToSelector:getter] && ((id(*)(id,SEL))objc_msgSend)(impl,getter)==session.menu;
 }
 void beginTracking(id tracking){if(ourTrackingSession(tracking))session.tracker=tracking;}
-bool cancelTrackingMenu(id menu){if(menu!=session.menu && !mak4_popup_menu_owns(session.popup,menu))return false;cancelPopup();return true;}
+int cancelTrackingMenu(id menu){if(menu!=session.menu && !mak4_popup_menu_owns(session.popup,menu))return false;cancelPopup();return true;}
 NSPoint eventScreenPoint(NSEvent *event){
     // The event's own window (a popup, during tracking) converts it to the screen.
     return event.window?[event.window convertPointToScreen:event.locationInWindow]:NSEvent.mouseLocation;
 }
-bool downTrackingEvent(id tracking,NSEvent *event){
+int downTrackingEvent(id tracking,NSEvent *event){
     if(!ourTrackingSession(tracking))return false;
     if(event.timestamp<session.openedAt)return true;
     NSPoint point=eventScreenPoint(event);
@@ -325,7 +326,7 @@ bool downTrackingEvent(id tracking,NSEvent *event){
     }
     return false; // Popup selection and outside-click behavior remain AppKit's.
 }
-bool mouseTrackingEvent(id tracking,NSEvent *event){
+int mouseTrackingEvent(id tracking,NSEvent *event){
     if(!ourTrackingSession(tracking))return false;
     NSPoint point;
     if(event.window)point=eventScreenPoint(event);
@@ -349,7 +350,7 @@ bool mouseTrackingEvent(id tracking,NSEvent *event){
     for(NSPanel *panel in panels)((NSView *)panel.contentView).hovered=-1;
     return false;
 }
-bool keyTrackingEvent(id tracking,NSEvent *event){
+int keyTrackingEvent(id tracking,NSEvent *event){
     if(!ourTrackingSession(tracking) || (event.keyCode!=123 && event.keyCode!=124))return false;
     NSMenuItem *selected=session.menu.highlightedItem;
     if(selected.view)return false;
@@ -582,7 +583,7 @@ void restore(bool keepPanelCache){
     if(clockTimer){[clockTimer invalidate];clockTimer=nil;}
     releaseClock();
     clockState.clearFormats();
-    nativeMenuEvents::remove();
+    mak4_native_events_remove();
     for(id observer in observers)[NSNotificationCenter.defaultCenter removeObserver:observer];
     observing-=observers.count;observers=nil;
     for(id observer in appearanceObservers){
@@ -732,7 +733,7 @@ extern "C" const char *mak4_menubar_bar_call(const char *command,const char *pat
         if(!strcmp(command,"verify") || !strcmp(command,"set")){
             *response=(installed?"PASS: ":"ERROR: ")+std::string("menu preview ")+(installed?"on":"off")+", panels="+std::to_string(panels.count)+", sources="+std::to_string(sources.n)+
                 ", rebuilds="+std::to_string(rebuilds)+", lines="+std::to_string(lines)+", draws="+std::to_string(draws)+", observers="+std::to_string(observing)+
-                ", mouseEvents="+std::to_string(nativeMenuEvents::mouseEvents)+", keyEvents="+std::to_string(nativeMenuEvents::keyEvents)+
+                ", mouseEvents="+std::to_string(mak4_native_events_counts().mouse)+", keyEvents="+std::to_string(mak4_native_events_counts().key)+
                 ", backgrounds="+std::to_string(background.windows.count)+", opacity="+std::to_string((int)std::lround(background.panelOpacity()*100))+"%"+", clock="+std::to_string(clockState.enabled?1:0)+
                 ", clockWidth="+std::to_string((long long)llround(clockState.content.width))+", clockTimers="+std::to_string(clockTimer.valid?1:0)+", workArea="+std::to_string((long long)llround(workArea::reserved))+", integrated="+std::to_string(integrated?1:0)+", menuEnd="+std::to_string((long long)llround(menuEnd()))+", reveals="+std::to_string(reveals)+", attributedTitles="+std::to_string(attributedTitles)+
                 ", nativeRevealEvents="+std::to_string(nativeRevealEvents)+", lastRevealSpace="+std::to_string(lastRevealSpace)+

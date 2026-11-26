@@ -31,7 +31,7 @@
 #include "status-transport.h"
 #include "popup-anchor.hpp"
 #include "popup-content.h"
-#include "native-events.hpp"
+#include "native-events.h"
 #include "../panel/icon-highlight.h"
 #ifndef MAK4_STATUS_CLASS
 #define MAK4_STATUS_CLASS MAK4StatusView
@@ -308,17 +308,17 @@ bool panelPress(NSPoint point){
         return point.y>=NSMaxY(screen.frame)-panelHeight-2*MAK4_PANEL_FLOATING_GAP-1;
     return false;
 }
-bool trayDown(id,NSEvent *event){
+int trayDown(id,NSEvent *event){
     if(!tracking.depth || !panelMode || tracking.popups.empty())return false;
     NSPoint point;
     if(event.window)point=[event.window convertPointToScreen:event.locationInWindow];
     else if(event.CGEvent){CGPoint global=CGEventGetLocation(event.CGEvent);point=NSMakePoint(global.x,NSMaxY(NSScreen.screens.firstObject.frame)-global.y);}
     else point=NSEvent.mouseLocation;
     if(!panelPress(point))return false;
-    nativeMenuEvents::cancelPresentation(tracking.popups.front().menu);
+    mak4_native_events_cancel(tracking.popups.front().menu);
     return true;
 }
-bool trayPassive(id,NSEvent *){return false;}
+int trayPassive(id,NSEvent *){return false;}
 bool slotShown(NSObject *entry){return entryData(entry)->raster?entryData(entry)->slotVisible:entryData(entry)->host.visible;}
 NSScreen *slotScreen(NSObject *entry){
     for(NSScreen *screen in NSScreen.screens)if(NSIntersectsRect(screen.frame,entryData(entry)->panelSlot))return screen;
@@ -340,10 +340,11 @@ bool present(NSObject *entry,NSMenu *popped=nil){
     traceStatusEvent([NSString stringWithFormat:@"present/%@/edge%g/pad%g/at%g/h%g/popped%d",entryData(entry)->item.autosaveName,entryData(entry)->popupEdge,popupAnchor::menuTopPadding(menu),anchor.y,menu.size.height,popped!=nil]);
     ++presents;++tracking.depth;tracking.popups.push_back({entry,menu});
     entryData(entry)->open=YES;setActive(entry,YES);
-    bool hooked=tracking.depth==1 && panelMode && nativeMenuEvents::install(trayPassive,trayPassive,nullptr,nullptr,trayDown);
+    const Mak4NativeEventCalls eventCalls{trayPassive,trayPassive,nullptr,nullptr,trayDown};
+    bool hooked=tracking.depth==1 && panelMode && mak4_native_events_install(&eventCalls);
     @try {[menu popUpMenuPositioningItem:nil atLocation:anchor inView:nil];}
     @finally {
-        if(hooked)nativeMenuEvents::remove();
+        if(hooked)mak4_native_events_remove();
         entryData(entry)->open=NO;
         entryData(entry)->hovered=NSPointInRect(NSEvent.mouseLocation,entryData(entry)->panelSlot);
         setActive(entry,entryData(entry)->hovered);
