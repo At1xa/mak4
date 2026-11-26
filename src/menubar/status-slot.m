@@ -4,8 +4,10 @@
 #include <stdio.h>
 
 #include "status-slot.h"
+#include "weak-ivar.h"
 
 static Class slotclass;
+/* Includes superclass teardown: child releases may reenter retirement. */
 static unsigned long live;
 static Ivar buttonivar, contentivar;
 
@@ -26,11 +28,13 @@ hit(__unsafe_unretained NSView *self, SEL selector, NSPoint point)
 	struct objc_super super = {self, NSView.class};
 
 	local = [self convertPoint:point fromView:self.superview];
-	button = object_getIvar(self, buttonivar);
+	button = (__bridge id)mak4_weak_ivar_load((__bridge void *)self,
+	    ivar_getOffset(buttonivar));
 	/* The native button's root can be shorter than the full panel slot. */
 	if (button && !button.hidden && NSPointInRect(local, self.bounds))
 		return button;
-	content = object_getIvar(self, contentivar);
+	content = (__bridge id)mak4_weak_ivar_load((__bridge void *)self,
+	    ivar_getOffset(contentivar));
 	/* Retired native custom roots can have a zero-height frame. */
 	if (!button && content.window == self.window && content != self &&
 	    NSPointInRect(local, self.bounds)) {
@@ -48,11 +52,13 @@ destroy(__unsafe_unretained id self, SEL selector)
 {
 	struct objc_super super = {self, NSView.class};
 
-	object_setIvar(self, buttonivar, nil);
-	object_setIvar(self, contentivar, nil);
-	live--;
+	mak4_weak_ivar_store((__bridge void *)self, ivar_getOffset(buttonivar),
+	    NULL);
+	mak4_weak_ivar_store((__bridge void *)self, ivar_getOffset(contentivar),
+	    NULL);
 	((void (*)(struct objc_super *, SEL))objc_msgSendSuper)(&super,
 	    selector);
+	live--;
 }
 
 static int
@@ -113,8 +119,10 @@ mak4_status_slot_create(NSRect frame, NSButton *button, NSView *content)
 		return nil;
 	live++;
 	view = [view initWithFrame:frame];
-	object_setIvar(view, buttonivar, button);
-	object_setIvar(view, contentivar, content);
+	mak4_weak_ivar_store((__bridge void *)view, ivar_getOffset(buttonivar),
+	    (__bridge void *)button);
+	mak4_weak_ivar_store((__bridge void *)view, ivar_getOffset(contentivar),
+	    (__bridge void *)content);
 	return view;
 }
 

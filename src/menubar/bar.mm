@@ -10,6 +10,7 @@
 #include "surface-config.hpp"
 #include "panel-background.hpp"
 #include "reveal-state.h"
+#include "hosted-panel.h"
 #include "menu-signal.h"
 #include "menu-sources.h"
 #include "native-presentation.hpp"
@@ -32,18 +33,11 @@
 #endif
 #define MAK4_JOIN_INNER(a,b) a##b
 #define MAK4_JOIN(a,b) MAK4_JOIN_INNER(a,b)
-#define MAK4_BAR_PANEL MAK4_JOIN(MAK4_BAR_VIEW,_Panel)
 #define MAK4_BAR_ITEM MAK4_JOIN(MAK4_BAR_VIEW,_Item)
 #include "popup-menu.hpp"
 @interface NSWindow (MAK4HostedMenuSource)
 - (void)_setOcclusionStateIsVisible:(BOOL)visible;
 @end
-@interface MAK4_BAR_PANEL : NSPanel
-@end
-@implementation MAK4_BAR_PANEL
-- (NSRect)constrainFrameRect:(NSRect)frame toScreen:(NSScreen *)screen {(void)screen;return frame;}
-@end
-
 struct Entry {
     __strong NSMenuItem *item;
     __strong id source;      // title or attributed title the line was built from
@@ -883,7 +877,8 @@ void layout(){
     else for(const auto &target:targets){
         NSScreen *screen=target.screen;
         NSRect frame=menuSurface::surface(configuration,screen,target.fullscreen).frame;
-        NSPanel *panel=[[MAK4_BAR_PANEL alloc] initWithContentRect:frame styleMask:NSWindowStyleMaskBorderless|NSWindowStyleMaskNonactivatingPanel backing:NSBackingStoreBuffered defer:NO];
+        NSPanel *panel=mak4_hosted_panel_create(frame,nullptr);
+        if(!panel)throw std::runtime_error("Cannot create hosted menu panel");
         panel.identifier=@"mak4.menu-preview";panel.level=menuSurface::menuLevel;
         panel.opaque=NO;panel.backgroundColor=NSColor.clearColor;
         panel.hidesOnDeactivate=NO;panel.releasedWhenClosed=NO;panel.hasShadow=NO;

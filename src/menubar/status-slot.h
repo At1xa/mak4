@@ -8,7 +8,7 @@ extern "C" {
 
 NSView *mak4_status_slot_create(NSRect frame, NSButton *button,
     NSView *content);
-/* Returns zero while a slot still uses the class; retry after releasing it. */
+/* Call after callbacks and autorelease pools drain. Zero means slots remain. */
 int mak4_status_slot_clear(void);
 
 #ifdef __cplusplus

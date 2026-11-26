@@ -12,6 +12,15 @@
 	} \
 } while (0)
 
+static int duringdestroy;
+@interface RetireChild : NSObject
+@end
+@implementation RetireChild
+- (void)dealloc {
+	duringdestroy = mak4_status_slot_clear() ? 2 : 1;
+}
+@end
+
 static NSView *
 hit(NSView *slot, NSPoint point)
 {
@@ -89,6 +98,7 @@ weak(void)
 		slot = mak4_status_slot_create(NSZeroRect, button, nil);
 	}
 	CHECK(!released && slot);
+	CHECK(![slot hitTest:NSZeroPoint]);
 	@autoreleasepool {
 		NSView *content;
 
@@ -97,6 +107,7 @@ weak(void)
 		slot = mak4_status_slot_create(NSZeroRect, nil, content);
 	}
 	CHECK(!released && slot);
+	CHECK(![slot hitTest:NSZeroPoint]);
 }
 
 int
@@ -123,6 +134,13 @@ main(void)
 		slot = nil;
 	}
 	CHECK(mak4_status_slot_clear());
+	@autoreleasepool {
+		slot = mak4_status_slot_create(NSZeroRect, nil, nil);
+		objc_setAssociatedObject(slot, &duringdestroy, [RetireChild new],
+		    OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+		slot = nil;
+	}
+	CHECK(duringdestroy == 1 && mak4_status_slot_clear());
 	puts("PASS: full-slot button input, custom roots, weak targets, "
 	    "class retirement and recreation");
 	return 0;
