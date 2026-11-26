@@ -674,7 +674,7 @@ build/mak4-inject: src/inject/main.cpp src/inject/bootstrap.S src/inject/api.hpp
 	$(CXX) -arch arm64e $(CXXFLAGS) src/inject/main.cpp src/inject/bootstrap.S build/inject-launch.o build/inject-reclaim.o -o $@
 	codesign --force --sign - --entitlements src/inject/entitlements.plist $@
 
-build/inject-reclaim.o: src/inject/reclaim.c src/inject/reclaim.h src/inject/request.h
+build/inject-reclaim.o: src/inject/reclaim.c src/inject/reclaim.h src/inject/request.h src/process.h
 
 build/mak4-reclaim: src/inject/reclaim-main.c build/inject-reclaim.o src/inject/entitlements.plist
 	@mkdir -p build
@@ -689,7 +689,7 @@ build/inject-reclaim-probe: scripts/inject-reclaim-probe.c scripts/inject-reclai
 	codesign --force --sign - --entitlements scripts/inject-reclaim-probe.plist $@
 
 .PHONY: probe-inject-reclaim
-build/inject-reclaim-fault.o: src/inject/reclaim.c src/inject/reclaim.h src/inject/request.h
+build/inject-reclaim-fault.o: src/inject/reclaim.c src/inject/reclaim.h src/inject/request.h src/process.h
 	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -Dthread_terminate=mak4_probe_thread_terminate -c $< -o $@
 
 build/inject-bootstrap-probe: scripts/inject-bootstrap-probe.c scripts/inject-reclaim-probe.plist src/inject/reclaim.h src/inject/request.h build/inject-reclaim-fault.o
@@ -961,7 +961,7 @@ test-tray-grid: build/tray-grid-test
 	./build/tray-grid-test
 test: test-tray-grid
 
-build/status-record.o: src/panel/status-record.c src/panel/status-record.h
+build/status-record.o: src/panel/status-record.c src/panel/status-record.h src/process.h
 
 build/status-record-test: tests/status-record.c build/status-record.o
 	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra $< build/status-record.o -o $@
@@ -1068,7 +1068,7 @@ probe-dock-menu:
 
 build/status-pixels.o: src/menubar/status-pixels.c src/menubar/status-pixels.h
 
-build/status-transport.o: src/menubar/status-transport.c src/menubar/status-transport.h src/menubar/status-pixels.h
+build/status-transport.o: src/menubar/status-transport.c src/menubar/status-transport.h src/menubar/status-pixels.h src/process.h
 
 build/status-offer.o: src/menubar/status-offer.c src/menubar/status-offer.h
 
