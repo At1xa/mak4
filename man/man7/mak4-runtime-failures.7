@@ -12,6 +12,12 @@ retirement; the remaining stages are in
 status items
 .Pq Xr mak4-status-items 7 .
 .Bl -tag -width Ds
+.It Pa task-badge.c , Pa task-geometry.c : task badge rendering
+Geometry, colors, CoreText fitting and badge drawing use plain C modules.
+Each button owns one badge layout, its text line and three immutable rounded paths.
+Repaints reuse the paths; cleanup releases the line and paths together.
+Failed preparation preserves the current layout and retries on a later draw.
+An absent label or an icon box shorter than 16 points clears the layout.
 .It Pa badge-text.c : task badge text
 Each task button owns its label snapshot, formatted text and number formatter.
 Unchanged labels and locales reuse the same text without number formatting.
