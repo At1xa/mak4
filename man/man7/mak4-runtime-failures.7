@@ -12,6 +12,12 @@ retirement; the remaining stages are in
 status items
 .Pq Xr mak4-status-items 7 .
 .Bl -tag -width Ds
+.It Pa clock-renderer.c , Pa clock-layout.c : clock ownership
+Each renderer owns its date formatters, text lines, font and foreground references.
+Locale, timezone and wake events clear that renderer's formatters before rebuilding.
+A build reads the current locale and timezone once for both labels.
+Clear releases text and formatting caches; destroy also releases font and foreground references.
+Layout and drawing use the same compact clock geometry in every consumer.
 .It Pa tray-art.c : artwork cache
 Native icon views and panel cells use the same image cache.
 A root change clears cached images; callers that retain images keep valid references.

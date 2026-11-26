@@ -121,7 +121,7 @@ int main(int argc,char **argv){@autoreleasepool{try{
         trackClock(true);
         require(clockObservers.size()==4 && clockTimer && clockState.time,"clock startup did not register its observers and timer");
         trackClock(false);
-        require(clockObservers.empty() && !clockTimer && !clockState.time && !panelClock::dateFormats().formatters[0] && !panelClock::dateFormats().formatters[1],"clock retirement retained its timer, text or formatters");
+        require(clockObservers.empty() && !clockTimer && !clockState.time && !clockState.formats.formatters[0] && !clockState.formats.formatters[1],"clock retirement retained its timer, text or formatters");
         [NSWorkspace.sharedWorkspace.notificationCenter postNotificationName:NSWorkspaceDidWakeNotification object:nil];
         [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:.01]];
         require(!clockTimer && !clockState.time,"a retired clock wake observer restarted rendering");

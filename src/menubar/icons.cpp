@@ -141,10 +141,10 @@ void trackClock(bool start) {
     id status = mak4_icon_owner_get(Clock);
     if (status && clockLength) msg<void>(status, "setLength:", originalClockLength);
     clockLength = originalClockLength = 0;
-    clockState.clear(); clockState.setFont(nullptr); clockState.setForeground(nullptr);panelClock::dateFormats().clear();
+    clockState.clear(); clockState.setFont(nullptr); clockState.setForeground(nullptr);clockState.clearFormats();
     return;
   }
-  void (^changed)(id) = ^(id) { panelClock::dateFormats().clear();clockRefresh(); };
+  void (^changed)(id) = ^(id) { clockState.clearFormats();clockRefresh(); };
   for (const char *name : {"NSSystemClockDidChangeNotification", "NSSystemTimeZoneDidChangeNotification", "NSCurrentLocaleDidChangeNotification"})
     clockObservers.push_back(msg(msg(center, "addObserverForName:object:queue:usingBlock:", str(name), nil, msg(cls("NSOperationQueue"), "mainQueue"), changed), "retain"));
   clockObservers.push_back(msg(msg(workspace, "addObserverForName:object:queue:usingBlock:", str("NSWorkspaceDidWakeNotification"), nil, msg(cls("NSOperationQueue"), "mainQueue"), changed), "retain"));
