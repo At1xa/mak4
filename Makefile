@@ -980,7 +980,7 @@ test-remote-surface: build/remote-surface-test
 test: test-remote-surface
 build/menubar-bar.dylib: src/menubar/bar.mm src/menubar/work-area.hpp src/menubar/native-title-owner.hpp src/menubar/popup-menu.h build/popup-menu.o src/menubar/reveal-state.h src/panel/clock-renderer.hpp src/panel/row-geometry.h src/menubar/native-events.h build/native-events.o src/menubar/surface-config.hpp $(MENU_PANEL_DEPS) | build/mak4-hash
 	@mkdir -p build
-	$(CXX) $(DYLIB) -fobjc-arc $< build/menu-panel.o build/hosted-panel.o build/weak-ivar.o build/menu-accessibility.o build/menu-model.o build/menu-view.o build/menu-session.o build/native-events.o build/popup-menu.o build/popup-hold.o build/reveal-state.o build/menu-signal.o build/menu-sources.o $(filter-out -lobjc,$(CACHE_LIBS)) -framework AppKit -framework QuartzCore -framework CoreText -o $@
+	$(CXX) $(DYLIB) -fobjc-arc $< build/menu-panel.o build/hosted-panel.o build/weak-ivar.o build/menu-accessibility.o build/menu-model.o build/menu-view.o build/menu-session.o build/menu-input.o build/native-events.o build/popup-menu.o build/popup-hold.o build/reveal-state.o build/menu-signal.o build/menu-sources.o $(filter-out -lobjc,$(CACHE_LIBS)) -framework AppKit -framework QuartzCore -framework CoreText -o $@
 
 build/cache-publish.o: src/cache-publish.c src/cache-publish.h
 	@mkdir -p build
@@ -2024,13 +2024,18 @@ build/menu-session.o: src/menubar/menu-session.m src/menubar/menu-session.h src/
 	@mkdir -p build
 	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -fobjc-arc -fobjc-arc-exceptions -fvisibility=hidden -c $< -o $@
 
-build/menu-session-test: tests/menu-session.m build/menu-session.o build/menu-view.o build/menu-model.o build/menu-accessibility.o build/weak-ivar.o build/popup-hold.o
-	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -fobjc-arc -fobjc-arc-exceptions $< build/menu-session.o build/menu-view.o build/menu-model.o build/menu-accessibility.o build/weak-ivar.o build/popup-hold.o -framework AppKit -framework CoreText -o $@
+build/menu-session-test: tests/menu-session.m build/menu-session.o build/menu-input.o build/menu-sources.o build/native-events.o build/popup-menu.o build/menu-view.o build/menu-model.o build/menu-accessibility.o build/weak-ivar.o build/popup-hold.o
+	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -fobjc-arc -fobjc-arc-exceptions $< build/menu-session.o build/menu-input.o build/menu-sources.o build/native-events.o build/popup-menu.o build/menu-view.o build/menu-model.o build/menu-accessibility.o build/weak-ivar.o build/popup-hold.o -framework AppKit -framework CoreText -o $@
 .PHONY: test-menu-session
 test-menu-session: build/menu-session-test
 	./build/menu-session-test
 test: test-menu-session
 
 build/native-events.o: src/menubar/native-events.m src/menubar/native-events.h
+	@mkdir -p build
+	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -fobjc-arc -fobjc-arc-exceptions -fvisibility=hidden -c $< -o $@
+
+build/menubar-bar.dylib: build/menu-input.o
+build/menu-input.o: src/menubar/menu-input.m src/menubar/menu-sources.h src/menubar/menu-input.h src/menubar/menu-session.h src/menubar/menu-model.h src/menubar/menu-view.h src/menubar/native-events.h src/menubar/popup-menu.h src/menubar/panel-geometry.h
 	@mkdir -p build
 	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -fobjc-arc -fobjc-arc-exceptions -fvisibility=hidden -c $< -o $@
