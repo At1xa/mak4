@@ -980,7 +980,7 @@ test-remote-surface: build/remote-surface-test
 test: test-remote-surface
 build/menubar-bar.dylib: src/menubar/bar.mm src/menubar/work-area.hpp src/menubar/native-title-owner.hpp src/menubar/popup-menu.h build/popup-menu.o src/menubar/reveal-state.h src/panel/clock-renderer.hpp src/panel/row-geometry.h src/menubar/native-events.hpp src/menubar/surface-config.hpp $(MENU_PANEL_DEPS) | build/mak4-hash
 	@mkdir -p build
-	$(CXX) $(DYLIB) -fobjc-arc $< build/menu-panel.o build/hosted-panel.o build/weak-ivar.o build/menu-accessibility.o build/menu-model.o build/menu-view.o build/popup-menu.o build/reveal-state.o build/menu-signal.o build/menu-sources.o $(filter-out -lobjc,$(CACHE_LIBS)) -framework AppKit -framework QuartzCore -framework CoreText -o $@
+	$(CXX) $(DYLIB) -fobjc-arc $< build/menu-panel.o build/hosted-panel.o build/weak-ivar.o build/menu-accessibility.o build/menu-model.o build/menu-view.o build/popup-menu.o build/popup-hold.o build/reveal-state.o build/menu-signal.o build/menu-sources.o $(filter-out -lobjc,$(CACHE_LIBS)) -framework AppKit -framework QuartzCore -framework CoreText -o $@
 
 build/cache-publish.o: src/cache-publish.c src/cache-publish.h
 	@mkdir -p build
@@ -2006,3 +2006,15 @@ build/menu-view-test: tests/menu-view.m build/menu-view.o build/menu-model.o bui
 test-menu-view: build/menu-view-test
 	./build/menu-view-test
 test: test-menu-view
+
+build/menubar-bar.dylib: build/popup-hold.o
+build/popup-hold.o: src/menubar/popup-hold.m src/menubar/popup-hold.h
+	@mkdir -p build
+	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -fobjc-arc -fobjc-arc-exceptions -fvisibility=hidden -c $< -o $@
+
+build/popup-hold-test: tests/popup-hold.m build/popup-hold.o
+	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -fobjc-arc -fobjc-arc-exceptions $< build/popup-hold.o -framework AppKit -o $@
+.PHONY: test-popup-hold
+test-popup-hold: build/popup-hold-test
+	./build/popup-hold-test
+test: test-popup-hold
