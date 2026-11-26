@@ -125,12 +125,12 @@ static NSRect measure(NSView *view,NSUInteger index){
     require(!NSIsEmptyRect(frame),"popup window not found on screen");
     return frame;
 }
-// A copy of the dylib whose generated class names differ, standing in for a later build.
+// A copy with a different dynamic class stem, standing in for a later build.
 static std::string variant(const char *path,const char *tag){
     std::ifstream in(path,std::ios::binary);std::string bytes((std::istreambuf_iterator<char>(in)),std::istreambuf_iterator<char>());
-    const std::string prefix="MAK4BarView_";unsigned patched=0;
+    const std::string prefix="MAK4MenuView_";unsigned patched=0;
     for(size_t at=bytes.find(prefix);at!=std::string::npos;at=bytes.find(prefix,at+1))
-        if(at+prefix.size()+16<=bytes.size() && isxdigit((unsigned char)bytes[at+prefix.size()])){bytes.replace(at+prefix.size(),2,tag);++patched;}
+        {bytes.replace(at+prefix.size()-4,3,std::string("_")+tag);++patched;}
     require(patched>0,"dylib class names not found");
     std::string out=std::string(NSTemporaryDirectory().UTF8String)+"mak4-bar-"+tag+"-"+std::to_string(getpid())+".dylib";
     std::ofstream(out,std::ios::binary).write(bytes.data(),(std::streamsize)bytes.size());
