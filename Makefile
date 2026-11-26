@@ -497,7 +497,7 @@ test-window-coverage: build/window-coverage-test
 	./build/window-coverage-test
 test: test-window-coverage
 
-build/menu-panel.o: build/panel-image.o build/raster-cache.o build/raster-stretch.o build/mask-image.o build/presentation-cache.o build/task-theme.o build/task-model.o build/clock-line.o build/clock-renderer.o build/clock-layout.o build/preview-metrics.o build/row-geometry.o build/window-coverage.o build/icon-highlight.o
+build/menu-panel.o: build/panel-image.o build/raster-cache.o build/raster-stretch.o build/mask-image.o build/presentation-cache.o build/task-theme.o build/task-model.o build/clock-line.o build/clock-renderer.o build/clock-layout.o build/preview-metrics.o build/row-geometry.o build/window-coverage.o build/icon-highlight.o build/badge-text.o
 	ld -arch $(ARCH) -r -keep_private_externs $^ -o $@
 
 build/presentation-cache-test: tests/presentation-cache.m build/presentation-cache.o
@@ -1446,7 +1446,7 @@ build/menubar-layers-test: tests/menubar-layers.mm src/menubar/runtime.cpp build
 
 
 # Independent panel task model: public LaunchServices/Workspace, no native Dock host.
-TASK_APPLET_DEPS := src/menubar/popup-anchor.hpp src/menubar/popup-place.h src/dock/app-menu.hpp src/panel/dock-options.hpp src/panel/task-badge.hpp src/panel/clock-renderer.hpp src/panel/row-geometry.h src/panel/task-applet.mm src/panel/task-applet.hpp src/panel/task-image.hpp src/panel/icon-highlight.h src/panel/task-geometry.hpp src/dock/frame.hpp
+TASK_APPLET_DEPS := src/menubar/popup-anchor.hpp src/menubar/popup-place.h src/dock/app-menu.hpp src/panel/dock-options.hpp src/panel/task-badge.hpp src/panel/clock-renderer.hpp src/panel/row-geometry.h src/panel/task-applet.mm src/panel/task-applet.hpp src/panel/task-image.hpp src/panel/icon-highlight.h src/panel/task-geometry.hpp src/dock/frame.hpp src/panel/badge-text.h
 # Signed for task ports of apps, which hold their Dock client ports (src/dock/app-menu.hpp).
 build/server-settings.o: src/panel/server-settings.c src/panel/server-settings.h
 
@@ -1547,9 +1547,9 @@ assets/oxygen-tasks/pieces.tsv: build/tasks-export | kde-sources
 	QT_QPA_PLATFORM=offscreen ./build/tasks-export oxygen/desktoptheme/oxygen/widgets/tasks.svg assets/oxygen-tasks
 	QT_QPA_PLATFORM=offscreen ./build/tasks-export --frames oxygen/desktoptheme/oxygen/widgets/tasks.svg assets/oxygen-tasks 16 96
 
-build/task-applet-test: tests/task-applet.mm tests/check.hpp src/panel/dock-items.mm src/panel/dock-items.hpp $(TASK_APPLET_DEPS) build/presentation-cache.o build/task-theme.o build/raster-cache.o build/task-model.o build/icon-highlight.o build/launch-environment.o
+build/task-applet-test: tests/task-applet.mm tests/check.hpp src/panel/dock-items.mm src/panel/dock-items.hpp $(TASK_APPLET_DEPS) build/presentation-cache.o build/task-theme.o build/raster-cache.o build/task-model.o build/icon-highlight.o build/launch-environment.o build/badge-text.o
 	@mkdir -p build
-	$(CXX) -arch $(ARCH) $(CXXFLAGS) -fobjc-arc tests/task-applet.mm src/panel/dock-items.mm src/panel/task-applet.mm build/presentation-cache.o build/task-theme.o build/raster-cache.o build/task-model.o build/launch-environment.o -framework AppKit -framework ApplicationServices -framework QuartzCore -framework UniformTypeIdentifiers $(filter-out -lobjc,$(CACHE_LIBS)) build/icon-highlight.o -o $@
+	$(CXX) -arch $(ARCH) $(CXXFLAGS) -fobjc-arc tests/task-applet.mm src/panel/dock-items.mm src/panel/task-applet.mm build/presentation-cache.o build/task-theme.o build/raster-cache.o build/task-model.o build/launch-environment.o -framework AppKit -framework ApplicationServices -framework QuartzCore -framework UniformTypeIdentifiers $(filter-out -lobjc,$(CACHE_LIBS)) build/icon-highlight.o build/badge-text.o -o $@
 
 # Foreground integration: only this signed windowless fixture is opened/terminated.
 build/PanelReopen.app/Contents/MacOS/PanelReopen: tests/panel-reopen-fixture.mm
@@ -1874,3 +1874,14 @@ build/clock-renderer.o: src/panel/clock-renderer.c src/panel/clock-renderer.h sr
 
 build/clock-layout.o: src/panel/clock-layout.c src/panel/clock-layout.h
 	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -c $< -o $@
+
+build/badge-text.o: src/panel/badge-text.c src/panel/badge-text.h
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -c $< -o $@
+
+build/badge-text-test: tests/badge-text.c src/panel/badge-text.c src/panel/badge-text.h
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement $< -framework CoreFoundation -o $@
+
+.PHONY: test-badge-text
+test-badge-text: build/badge-text-test
+	./build/badge-text-test
+test: test-badge-text

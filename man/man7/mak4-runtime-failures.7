@@ -12,6 +12,11 @@ retirement; the remaining stages are in
 status items
 .Pq Xr mak4-status-items 7 .
 .Bl -tag -width Ds
+.It Pa badge-text.c : task badge text
+Each task button owns its label snapshot, formatted text and number formatter.
+Unchanged labels and locales reuse the same text without number formatting.
+Locale changes rebuild the formatter; empty labels and button destruction release the cache.
+Mutable labels are copied before caching, so later changes cannot suppress an update.
 .It Pa clock-renderer.c , Pa clock-layout.c : clock ownership
 Each renderer owns its date formatters, text lines, font and foreground references.
 Locale, timezone and wake events clear that renderer's formatters before rebuilding.
