@@ -14,6 +14,7 @@
 #include "menu-accessibility.h"
 #include "menu-model.h"
 #include "menu-view.h"
+#include "menu-session.h"
 #include "menu-signal.h"
 #include "menu-sources.h"
 #include "native-presentation.hpp"
@@ -40,43 +41,10 @@ using Model=NSObject *;
 
 
 namespace {
-// A popup runs a nested loop that services the main queue, so restore/set/layout can arrive
-// mid-tracking. The session keeps the tracked view alive and defers its window's close.
-struct Session {
-    __strong NSView *view, *pendingView;
-    __strong NSMenu *menu,*sourceMenu;
-    __strong NSObject *popup;
-    __strong id tracker;
-    __strong NSWindow *closing;
-    NSInteger index=-1, pending=-1;
-    // Presses stamped before the popup opened belong to the gesture that opened it.
-    NSTimeInterval openedAt=0;
-    __weak NSView *closedView;
-    NSInteger closedIndex=-1;
-    NSTimeInterval closedAt=-1;
-    bool woken=false;
-} session;
+auto &session=mak4_menu_session;
 void publishMenus(bool retiring=false);
-constexpr short wakeSubtype=0x4d35;
 bool ourTrackingSession(id tracking);
-void cancelPopup(){
-    if(!session.menu)return;
-    // The independent presentation has no native main-menu parent. Its public
-    // cancellation now ends the correct AppKit session without private teardown.
-    nativeMenuEvents::cancelPresentation(session.menu);
-    if(!session.woken){
-        session.woken=true;
-        [NSApp postEvent:[NSEvent otherEventWithType:NSEventTypeApplicationDefined location:NSZeroPoint modifierFlags:0 timestamp:0
-            windowNumber:0 context:nil subtype:wakeSubtype data1:(NSInteger)&session data2:0] atStart:NO];
-    }
-}
-void dropPopupWake(){
-    if(!session.woken)return;
-    session.woken=false;NSMutableArray<NSEvent *> *others=[NSMutableArray new];
-    while(NSEvent *event=[NSApp nextEventMatchingMask:NSEventMaskApplicationDefined untilDate:nil inMode:NSDefaultRunLoopMode dequeue:YES])
-        if(event.subtype!=wakeSubtype || event.data1!=(NSInteger)&session)[others addObject:event];
-    for(NSEvent *event in others.reverseObjectEnumerator)[NSApp postEvent:event atStart:YES];
-}
+void cancelPopup(){mak4_menu_session_cancel(0);}
 unsigned long rebuilds, lines, draws, observing;
 // A panel press's timeline (systemUptime, as the press event's timestamp): delivered
 // when its queued open starts, prepared when the menu is handed to AppKit.
@@ -122,7 +90,7 @@ static NSString *axLabel(NSView *view,NSInteger index){
 static int axEnabled(NSView *view,NSInteger index){
     const Entry *entry=entryAt((NSView *)view,index);return entry && entry->item.enabled;
 }
-static int axSelected(NSView *view,NSInteger index){return session.view==view && session.index==index;}
+static int axSelected(NSView *view,NSInteger index){return mak4_menu_session_selected(view,index);}
 static int axActive(NSView *view){return !menuSpaces::target(view.window).space || view.window.onActiveSpace;}
 static int axGeometry(NSView *view,NSInteger index,Mak4MenuAXGeometry *geometry){
     auto owner=(NSView *)view;const Entry *entry=entryAt(owner,index);if(!entry)return 0;
@@ -131,7 +99,7 @@ static int axGeometry(NSView *view,NSInteger index,Mak4MenuAXGeometry *geometry)
 static void axOpen(NSView *view,NSInteger index){[(NSView *)view openIndex:index];}
 static int axCancel(NSView *view,NSInteger index){
     if(!axSelected(view,index) || !session.menu)return 0;
-    session.pendingView=nil;session.pending=-1;cancelPopup();return 1;
+    mak4_menu_session_cancel(1);return 1;
 }
 static const Mak4MenuAXCalls axCalls{axLabel,axEnabled,axSelected,axActive,axGeometry,axOpen,axCancel};
 
@@ -139,43 +107,15 @@ static void trackView(NSView *self,NSInteger index);
 static void openView(NSView *self,NSInteger index);
 static void viewObserver(int delta){observing+=delta;}
 static void viewClock(CGContextRef context,NSRect bounds,NSRect dirty){drawClock(context,bounds,dirty);++draws;}
+static void sessionPublish(){publishMenus();}
+static const Mak4MenuSessionCalls sessionCalls{trackView,sessionPublish,nativeMenuEvents::cancelPresentation};
 static void viewPress(NSView *view,NSInteger index,double timestamp){
-    if(session.view==view && session.index==index){session.pendingView=nil;session.pending=-1;cancelPopup();}
-    else if(!session.view && session.closedView==view && session.closedIndex==index && timestamp<=session.closedAt)return;
-    else openView(view,index);
+    mak4_menu_session_press(view,index,timestamp,&sessionCalls);
 }
 static const Mak4MenuViewCalls viewCalls{scheduleRebuild,viewObserver,viewClock,axSelected,axActive,hostedFrame,viewPress,openView};
 
 static void openView(NSView *self,NSInteger index) {
-    if(!viewData(self)->attached || !entryAt(self,index))return;
-    if(session.view){
-        // A request from inside tracking: close the open menu and let the outer loop open this one.
-        if(session.view==self && session.index==index)return;
-        session.pendingView=self;session.pending=index;
-        mak4_popup_hold_begin(objc_getClass("NSPopupMenuWindow"));
-        cancelPopup();
-        return;
-    }
-    NSView *view=self;
-    while(view && viewData(view)->attached && entryAt(view,index)){
-        session.view=view;session.index=index;session.pendingView=nil;session.pending=-1;
-        session.openedAt=NSProcessInfo.processInfo.systemUptime;
-        publishMenus();
-        trackView(view,index);
-        session.closedView=view;session.closedIndex=index;session.closedAt=NSProcessInfo.processInfo.systemUptime;
-        dropPopupWake();
-        NSWindow *closing=session.closing;session.closing=nil;
-        session.view=nil;session.index=-1;
-        // A queued switch keeps its title open on the panel; nothing to show in between.
-        bool switching=session.pendingView && viewData(session.pendingView)->attached && entryAt(session.pendingView,session.pending);
-        if(!switching){mak4_popup_hold_end(1);publishMenus();}
-        view.hovered=[view indexAtScreenPoint:NSEvent.mouseLocation];
-        [view setNeedsDisplay:YES];
-        [closing orderOut:nil];[closing close];
-        NSView *next=session.pendingView;NSInteger nextIndex=session.pending;
-        session.pendingView=nil;session.pending=-1;
-        view=next;index=nextIndex;
-    }
+    mak4_menu_session_open(self,index,&sessionCalls);
 }
 static void trackView(NSView *self,NSInteger index) {
     // Hold the model and anchor locally: opening a dynamic menu can rebuild entries.
@@ -214,7 +154,7 @@ static void trackView(NSView *self,NSInteger index) {
             ++timing.opens;timing.pressed=-1;
         }
         @try {[menu popUpMenuPositioningItem:nil atLocation:anchor inView:viewData(self)->remote?nil:self];}
-        @finally {nativeMenuEvents::remove();session.menu=nil;session.sourceMenu=nil;session.tracker=nil;session.popup=nil;}
+        @finally {nativeMenuEvents::remove();mak4_menu_session_presentation_end();}
     }else if(NSMenu *menu=item.menu){
         // Goes through NSMenu so NSMenuWillSendAction/DidSendAction observers still fire.
         NSInteger position=[menu indexOfItem:item];
@@ -374,14 +314,13 @@ bool downTrackingEvent(id tracking,NSEvent *event){
         view=(NSView *)panel.contentView;index=[view indexAtScreenPoint:point];break;
     }
     if(const Entry *entry=entryAt(view,index);entry && entry->item.enabled){
-        if(view==session.view && index==session.index){session.pendingView=nil;session.pending=-1;cancelPopup();}
-        else [view openIndex:index];
+        viewPress(view,index,event.timestamp);
         return true; // Do not repost this press and immediately reopen the title.
     }
     // Elsewhere on the panel (tray, tasks, clock) the host acts on the press; close at once.
     if(integrated)for(NSScreen *screen in NSScreen.screens)if(NSPointInRect(point,screen.frame) &&
         point.y>=NSMaxY(screen.frame)-height-2*MAK4_PANEL_FLOATING_GAP-1){
-        session.pendingView=nil;session.pending=-1;cancelPopup();
+        mak4_menu_session_cancel(1);
         return true;
     }
     return false; // Popup selection and outside-click behavior remain AppKit's.
@@ -526,13 +465,12 @@ void dispose(NSPanel *panel){
     if(mak4_menu_view_managed(view))[view detach];
     panel.identifier=nil;
     // The tracked panel is closed by -openIndex: once the popup has returned.
-    if(session.view && session.view==view){session.closing=panel;cancelPopup();}
-    else {[panel orderOut:nil];[panel close];}
+    mak4_menu_session_dispose(view,panel);
 }
 // A source's open menu closes; -openIndex: releases the view once tracking returns.
 void disposeSource(NSView *view){
     [view detach];
-    if(session.view && session.view==view)cancelPopup();
+    mak4_menu_session_dispose(view,nil);
 }
 void releaseClock(){clockState.clear();clockState.setFont(nullptr);clockState.setForeground(nullptr);}
 void buildClock(){clockState.setFont((__bridge CTFontRef)font);clockState.setForeground(foreground.CGColor);clockState.build();clockDirty=false;}
@@ -685,8 +623,8 @@ extern "C" const char *mak4_menubar_bar_call(const char *command,const char *pat
             if(view){
                 mak4_menu_defer(^{
                     if(session.view && pressed<session.openedAt)return;
-                    if(!session.view && session.closedView==view && session.closedIndex==index && pressed<=session.closedAt)return;
-                    if(session.view==view && session.index==index){session.pendingView=nil;session.pending=-1;cancelPopup();}
+                    if(mak4_menu_session_closed(view,index,pressed))return;
+                    if(session.view==view && session.index==index){mak4_menu_session_cancel(1);}
                     else {timing.pressed=pressed;timing.delivered=NSProcessInfo.processInfo.systemUptime;[view openIndex:index];}
                 });
                 *response="PASS: menu opening.\n";return;
