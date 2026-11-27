@@ -25,7 +25,6 @@ static void milestone(const char *name){
 #include "minimize-targets.h"
 #include "input-region.h"
 #include "../menubar/menu-notice.h"
-#include "../menubar/menu-signal.h"
 #include <atomic>
 #import <ApplicationServices/ApplicationServices.h>
 #include "menu-query.h"
@@ -1040,13 +1039,11 @@ static NSString *drawnApplet(NSDictionary *item){
  struct Mak4MenuNotice notice;
  if(!mak4_menu_notice(object.UTF8String,&notice))return;
  pid_t pid=notice.pid;double end=notice.end;
- if(!notice.bounds){if(pid==NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier)[self revealSpace:notice.space];return;}
  bool changed=!_menuEnds.count(pid) || _menuEnds[pid]!=end;
  if(end<0){_menuEnds.erase(pid);[_menuSurfaces removeObjectForKey:@(pid)];[self releaseIdleOwner:pid];}
  else{if(!_menuEnds.count(pid)){_frontsSent=nil;[self postFronts];}_menuEnds[pid]=end;[self watchOwner:pid];}
  if(pid==NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier){
   if(changed)[self scheduleRevealMeasure];
-  else if(notice.reveal)[self revealSpace:notice.space];
  }
 }
 // Space 0: every current fullscreen target, for a wake-up that names no Space.
@@ -1220,8 +1217,7 @@ static void appletsChanged(void *context){
  _nativeVisibility.start(^(bool visible){
   MAK4PanelHost *owner=weak;if(!owner || !owner->_running)return;
   ++owner->_nativeRevealEvents;owner->_spaceTopology=nativePresentation::managedDisplays();
-  // Seed the current native amount rather than jumping to an endpoint. Window
-  // movement events supply subsequent progress for uninjected applications.
+  // Seed the current amount; WindowServer wake-ups supply subsequent progress.
   for(NSScreen *screen in owner->_screens){
    uint32_t display=[screen.deviceDescription[@"NSScreenNumber"] unsignedIntValue];
    if([nativePresentation::displaySpace(owner->_spaceTopology,display)[@"id64"] unsignedLongLongValue]!=nativePresentation::space())continue;
@@ -1260,8 +1256,7 @@ static void appletsChanged(void *context){
  [_workspaceObservers addObject:[workspace addObserverForName:NSWorkspaceActiveSpaceDidChangeNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *){
   MAK4PanelHost *owner=weak;if(!owner)return;
   // Never reuse the reveal left by a previous visit to a fullscreen Space.
-  // Seed directly from AppKit, then let the foreground owner's native callback
-  // supply fractional reveal updates. Native window events cover other owners.
+  // Seed from the destination Space; WindowServer supplies reveal progress.
   // Owners observe the Space change themselves and republish what changed.
   owner->_spaceTopology=nativePresentation::managedDisplays();owner->_nativeReveals.clear();mak4_update_invalidate(&owner->_updates);owner->_appearanceSwitch=YES;[owner measure];
   [owner publishFadeWindows];
@@ -1376,11 +1371,6 @@ static CFDataRef hostStatusReply(CFMessagePortRef,SInt32 message,CFDataRef reque
  if(message==1)text=[host status];
  if(message==3)text=[host fadeWindows];
  if(message==8)return mak4_minimize_targets((__bridge void *)host);
- if(message==7 && request){
-  struct Mak4MenuWake wake;
-  if(mak4_menu_signal_read(request,&wake) && wake.pid==NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier)[host revealSpace:wake.space];
-  return nullptr;
- }
  if(message==6 && request){[host menuChanged:[[NSString alloc] initWithData:(__bridge NSData *)request encoding:NSUTF8StringEncoding]];return nullptr;}
  if(message==4 && request){
   NSDictionary *data=remoteSurface::decode([[NSString alloc] initWithData:(__bridge NSData *)request encoding:NSUTF8StringEncoding]);

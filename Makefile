@@ -561,9 +561,9 @@ build/panel-background-test: tests/panel-background.mm tests/check.hpp src/menub
 
 
 # Fast checks: no foreground app, safe to run while working.
-build/reveal-state-test: tests/reveal-state.cpp tests/check.hpp src/menubar/reveal-state.h build/reveal-state.o
+build/reveal-state-test: tests/reveal-state.c src/menubar/reveal-state.h build/reveal-state.o
 	@mkdir -p build
-	$(CXX) -arch $(ARCH) $(CXXFLAGS) $< build/reveal-state.o -o $@
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra $< build/reveal-state.o -o $@
 
 .PHONY: test-native-reveal
 test-native-reveal: build/mak4-hash build/reveal-state.o
@@ -740,7 +740,7 @@ test: test-preview-capture
 TRAY_APPLETS := build/tray-applets.o build/tray-battery.o build/tray-keyboard.o build/tray-playing.o build/tray-sound.o build/tray-art.o build/battery-icon.o
 TRAY_APPLET_LIBS := -framework Carbon -framework CoreAudio -framework CoreText -framework ImageIO -framework IOKit
 # The panel side adds the Core Animation expander (src/panel/tray-expander.m).
-PANEL_TRAY := $(TRAY_APPLETS) build/tray-expander.o build/status-record.o build/status-launch.o build/tray-grid.o build/tray-metrics.o build/status-order.o build/tray-layout.o build/tray-accessibility.o build/fade-sources.o build/window-query.o build/source-layout.o build/composition-cache.o build/menu-notice.o build/menu-signal.o build/update-schedule.o build/owner-watch.o build/menu-window-set.o build/status-notice.o
+PANEL_TRAY := $(TRAY_APPLETS) build/tray-expander.o build/status-record.o build/status-launch.o build/tray-grid.o build/tray-metrics.o build/status-order.o build/tray-layout.o build/tray-accessibility.o build/fade-sources.o build/window-query.o build/source-layout.o build/composition-cache.o build/menu-notice.o build/update-schedule.o build/owner-watch.o build/menu-window-set.o build/status-notice.o
 
 PANEL_TRAY += build/input-region.o build/launch-environment.o build/minimize-targets.o build/docking.o build/space-state.o build/dock-session.o build/menu-query.o
 
@@ -859,10 +859,7 @@ build/source-layout.o: build/source-layout-bridge.o build/source-layout-state.o 
 
 build/composition-cache.o: src/panel/composition-cache.m src/panel/composition-cache.h src/panel/retired-keys.h
 
-build/menu-signal.o: src/menubar/menu-signal.c src/menubar/menu-signal.h
-
-build/panel-items build/panel-host-test build/panel-fallback-test build/panel-fallback-model-test: build/menu-signal.o
-build/menubar-bar.dylib: build/menu-signal.o src/menubar/menu-signal.h build/menu-sources.o src/menubar/menu-sources.h
+build/menubar-bar.dylib: build/menu-sources.o src/menubar/menu-sources.h
 
 build/menu-sources.o: src/menubar/menu-sources.c src/menubar/menu-sources.h
 
@@ -890,13 +887,6 @@ test-source-layout: build/source-layout-test build/source-layout-state-test
 	./build/source-layout-test
 	./build/source-layout-state-test
 test: test-menu-notice test-source-layout
-
-build/menu-signal-test: tests/menu-signal.c build/menu-signal.o
-	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra $< build/menu-signal.o -framework CoreFoundation -o $@
-.PHONY: test-menu-signal
-test-menu-signal: build/menu-signal-test
-	./build/menu-signal-test
-test: test-menu-signal
 
 build/window-query.o: src/panel/window-query.c src/panel/window-query.h
 
@@ -980,7 +970,7 @@ test-remote-surface: build/remote-surface-test
 test: test-remote-surface
 build/menubar-bar.dylib: src/menubar/bar.mm src/menubar/work-area.hpp src/menubar/native-title-owner.hpp src/menubar/popup-menu.h build/popup-menu.o src/menubar/reveal-state.h src/panel/clock-renderer.hpp src/panel/row-geometry.h src/menubar/native-events.h build/native-events.o src/menubar/surface-config.hpp $(MENU_PANEL_DEPS) | build/mak4-hash
 	@mkdir -p build
-	$(CXX) $(DYLIB) -fobjc-arc $< build/command-reply.o build/menu-panel.o build/hosted-panel.o build/weak-ivar.o build/menu-accessibility.o build/menu-model.o build/menu-view.o build/menu-session.o build/menu-input.o build/native-events.o build/popup-menu.o build/popup-hold.o build/reveal-state.o build/menu-signal.o build/menu-sources.o $(filter-out -lobjc,$(CACHE_LIBS)) -framework AppKit -framework QuartzCore -framework CoreText -o $@
+	$(CXX) $(DYLIB) -fobjc-arc $< build/command-reply.o build/menu-panel.o build/hosted-panel.o build/weak-ivar.o build/menu-accessibility.o build/menu-model.o build/menu-view.o build/menu-session.o build/menu-input.o build/native-events.o build/popup-menu.o build/popup-hold.o build/reveal-state.o build/menu-sources.o $(filter-out -lobjc,$(CACHE_LIBS)) -framework AppKit -framework QuartzCore -framework CoreText -o $@
 
 build/cache-publish.o: src/cache-publish.c src/cache-publish.h
 	@mkdir -p build
@@ -1703,14 +1693,14 @@ build/app-windows: scripts/app-windows.mm
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) -fobjc-arc $< -framework AppKit -o $@
 
-# Integrated panel in an existing fullscreen app (bundle id; never creates one).
-FULLSCREEN_APP ?= net.librewolf.librewolf
-build/panel-fullscreen-live-test: tests/panel-fullscreen-live.mm
+build/panel-reveal-live-test: tests/panel-reveal-live.m
 	@mkdir -p build
-	$(CXX) $(CXXFLAGS) -fobjc-arc $< -framework AppKit -framework ApplicationServices -o $@
-.PHONY: test-panel-fullscreen
-test-panel-fullscreen: build/panel-items build/menubar-bar build/menubar-bar.dylib build/panel-fullscreen-live-test
-	./build/panel-fullscreen-live-test "$(CURDIR)" "$(FULLSCREEN_APP)"
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -fobjc-arc $< -framework AppKit -o $@
+.PHONY: test-panel-reveal test-panel-fullscreen
+test-panel-reveal: build/panel-reveal-live-test
+	pgrep -fl 'panel-items panel'
+	env -u MAK4_PEAK -u MAK4_MENU_CONFIG -u MAK4_MENUBAR_RC -u MAK4_ICONS_RC -u MAK4_NO_RELAUNCH luajit tests/panel-reveal-live.lua
+test-panel-fullscreen: test-panel-reveal
 build/mc-probe: scripts/mc-probe.mm
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) -fobjc-arc $< -framework AppKit -framework ApplicationServices -o $@
@@ -1817,7 +1807,7 @@ build/tray-art.o: src/panel/icon-highlight.h
 build/import-page.o build/calls.o build/dock-lifecycle.o build/frame-gate.o \
     build/filter-chain.o build/status-model.o build/status-order.o \
     build/status-contract.o build/module-icons.o build/menu-notice.o \
-    build/menu-signal.o build/status-ax-target.o build/tray-grid.o \
+    build/status-ax-target.o build/tray-grid.o \
     build/status-record.o build/status-pixels.o build/tray-art.o \
     build/tray-battery.o build/tray-sound.o build/tray-playing.o \
     build/tray-keyboard.o build/tray-applets.o build/battery-icon.o \
