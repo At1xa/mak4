@@ -980,7 +980,7 @@ test-remote-surface: build/remote-surface-test
 test: test-remote-surface
 build/menubar-bar.dylib: src/menubar/bar.mm src/menubar/work-area.hpp src/menubar/native-title-owner.hpp src/menubar/popup-menu.h build/popup-menu.o src/menubar/reveal-state.h src/panel/clock-renderer.hpp src/panel/row-geometry.h src/menubar/native-events.h build/native-events.o src/menubar/surface-config.hpp $(MENU_PANEL_DEPS) | build/mak4-hash
 	@mkdir -p build
-	$(CXX) $(DYLIB) -fobjc-arc $< build/menu-panel.o build/hosted-panel.o build/weak-ivar.o build/menu-accessibility.o build/menu-model.o build/menu-view.o build/menu-session.o build/menu-input.o build/native-events.o build/popup-menu.o build/popup-hold.o build/reveal-state.o build/menu-signal.o build/menu-sources.o $(filter-out -lobjc,$(CACHE_LIBS)) -framework AppKit -framework QuartzCore -framework CoreText -o $@
+	$(CXX) $(DYLIB) -fobjc-arc $< build/command-reply.o build/menu-panel.o build/hosted-panel.o build/weak-ivar.o build/menu-accessibility.o build/menu-model.o build/menu-view.o build/menu-session.o build/menu-input.o build/native-events.o build/popup-menu.o build/popup-hold.o build/reveal-state.o build/menu-signal.o build/menu-sources.o $(filter-out -lobjc,$(CACHE_LIBS)) -framework AppKit -framework QuartzCore -framework CoreText -o $@
 
 build/cache-publish.o: src/cache-publish.c src/cache-publish.h
 	@mkdir -p build
@@ -1018,7 +1018,7 @@ build/menubar-bar: src/menubar/title-controller.mm src/cache-publish.h build/cac
 
 build/menubar-status.dylib: src/menubar/status.mm src/menubar/native-events.h build/native-events.o src/menubar/surface-config.hpp $(MENU_PANEL_DEPS) | build/mak4-hash
 	@mkdir -p build
-	$(CXX) $(DYLIB) -fobjc-arc -DMAK4_STATUS_CLASS=MAK4StatusView_$$(build/mak4-hash -a 256 $^ | build/mak4-hash -a 256 | cut -c1-16) $< build/menu-panel.o build/native-events.o $(filter-out -lobjc,$(CACHE_LIBS)) -framework AppKit -framework QuartzCore build/status-pixels.o build/status-transport.o build/tray-metrics.o build/status-view.o build/status-canvas.o build/status-entry.o build/status-views.o build/status-slot.o build/hosted-panel.o build/weak-ivar.o build/status-registration.o $(STATUS_MODELS) build/popup-place.o build/popup-material.o -framework IOSurface -lbsm -o $@
+	$(CXX) $(DYLIB) -fobjc-arc -DMAK4_STATUS_CLASS=MAK4StatusView_$$(build/mak4-hash -a 256 $^ | build/mak4-hash -a 256 | cut -c1-16) $< build/command-reply.o build/menu-panel.o build/native-events.o $(filter-out -lobjc,$(CACHE_LIBS)) -framework AppKit -framework QuartzCore build/status-pixels.o build/status-transport.o build/tray-metrics.o build/status-view.o build/status-canvas.o build/status-entry.o build/status-views.o build/status-slot.o build/hosted-panel.o build/weak-ivar.o build/status-registration.o $(STATUS_MODELS) build/popup-place.o build/popup-material.o -framework IOSurface -lbsm -o $@
 
 build/menubar-status: src/menubar/title-controller.mm src/cache-publish.h build/cache-publish.o src/inject/main.cpp src/inject/bootstrap.S src/inject/api.hpp src/inject/entitlements.plist
 	@mkdir -p build
@@ -1410,12 +1410,12 @@ test: test-status-drawing
 
 build/menubar-status-test.dylib: src/menubar/status.mm src/menubar/native-events.h build/native-events.o src/menubar/surface-config.hpp $(MENU_PANEL_DEPS) | build/mak4-hash
 	@mkdir -p build
-	$(CXX) $(DYLIB) -fobjc-arc -DMAK4_STATUS_CLASS=MAK4StatusTest_$$(build/mak4-hash -a 256 $^ | build/mak4-hash -a 256 | cut -c1-16) $< build/menu-panel.o build/native-events.o $(filter-out -lobjc,$(CACHE_LIBS)) -framework AppKit -framework QuartzCore build/status-pixels.o build/status-transport.o build/tray-metrics.o build/status-view.o build/status-canvas.o build/status-entry.o build/status-views.o build/status-slot.o build/hosted-panel.o build/weak-ivar.o build/status-registration.o $(STATUS_MODELS) build/popup-place.o build/popup-material.o -framework IOSurface -lbsm -o $@
+	$(CXX) $(DYLIB) -fobjc-arc -DMAK4_STATUS_CLASS=MAK4StatusTest_$$(build/mak4-hash -a 256 $^ | build/mak4-hash -a 256 | cut -c1-16) $< build/command-reply.o build/menu-panel.o build/native-events.o $(filter-out -lobjc,$(CACHE_LIBS)) -framework AppKit -framework QuartzCore build/status-pixels.o build/status-transport.o build/tray-metrics.o build/status-view.o build/status-canvas.o build/status-entry.o build/status-views.o build/status-slot.o build/hosted-panel.o build/weak-ivar.o build/status-registration.o $(STATUS_MODELS) build/popup-place.o build/popup-material.o -framework IOSurface -lbsm -o $@
 
 # A second build with its own class names, as after an update while one is still loaded.
 build/menubar-status-second.dylib: src/menubar/status.mm src/menubar/native-events.h build/native-events.o src/menubar/surface-config.hpp $(MENU_PANEL_DEPS) | build/mak4-hash
 	@mkdir -p build
-	$(CXX) $(DYLIB) -fobjc-arc -DMAK4_STATUS_CLASS=MAK4StatusSecond_$$(build/mak4-hash -a 256 $^ | build/mak4-hash -a 256 | cut -c1-16) $< build/menu-panel.o build/native-events.o $(filter-out -lobjc,$(CACHE_LIBS)) -framework AppKit -framework QuartzCore build/status-pixels.o build/status-transport.o build/tray-metrics.o build/status-view.o build/status-canvas.o build/status-entry.o build/status-views.o build/status-slot.o build/hosted-panel.o build/weak-ivar.o build/status-registration.o $(STATUS_MODELS) build/popup-place.o build/popup-material.o -framework IOSurface -lbsm -o $@
+	$(CXX) $(DYLIB) -fobjc-arc -DMAK4_STATUS_CLASS=MAK4StatusSecond_$$(build/mak4-hash -a 256 $^ | build/mak4-hash -a 256 | cut -c1-16) $< build/command-reply.o build/menu-panel.o build/native-events.o $(filter-out -lobjc,$(CACHE_LIBS)) -framework AppKit -framework QuartzCore build/status-pixels.o build/status-transport.o build/tray-metrics.o build/status-view.o build/status-canvas.o build/status-entry.o build/status-views.o build/status-slot.o build/hosted-panel.o build/weak-ivar.o build/status-registration.o $(STATUS_MODELS) build/popup-place.o build/popup-material.o -framework IOSurface -lbsm -o $@
 
 
 
@@ -2039,3 +2039,17 @@ build/menubar-bar.dylib: build/menu-input.o
 build/menu-input.o: src/menubar/menu-input.m src/menubar/menu-sources.h src/menubar/menu-input.h src/menubar/menu-session.h src/menubar/menu-model.h src/menubar/menu-view.h src/menubar/native-events.h src/menubar/popup-menu.h src/menubar/panel-geometry.h
 	@mkdir -p build
 	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -fobjc-arc -fobjc-arc-exceptions -fvisibility=hidden -c $< -o $@
+
+build/command-reply.o: src/menubar/command-reply.m src/menubar/command-reply.h
+	@mkdir -p build
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -fobjc-arc -c $< -o $@
+
+build/command-reply-test: tests/command-reply.m build/command-reply.o
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -fobjc-arc $< build/command-reply.o -framework Foundation -o $@
+
+.PHONY: test-command-reply
+test-command-reply: build/command-reply-test
+	./build/command-reply-test
+test: test-command-reply
+
+build/menubar-bar.dylib build/menubar-status.dylib build/menubar-status-test.dylib build/menubar-status-second.dylib: build/command-reply.o src/menubar/command-reply.h

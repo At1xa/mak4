@@ -1,3 +1,4 @@
+#include "command-reply.h"
 // Independent menu surface. Keeps real menus in their owning process for actions.
 // Native bar reservation and status windows are intentionally separate milestones.
 #include "remote-surface.hpp"
@@ -510,8 +511,8 @@ void observe(NSString *name, void (^callback)(NSNotification *)){
 }
 }
 extern "C" const char *mak4_menubar_bar_call(const char *command,const char *path){
-    static thread_local std::string threadReply;
-    std::string *response=&threadReply; // keep each injector worker's returned pointer independent
+    std::string reply;
+    std::string *response=&reply;
     auto action=^{
         // A press on a title the panel draws ("WINDOW INDEX TIMESTAMP"), judged like mouseDown:
         // tracking may already have acted on the same press (downTrackingEvent), which opened
@@ -651,7 +652,7 @@ extern "C" const char *mak4_menubar_bar_call(const char *command,const char *pat
         }else *response="ERROR: unknown menu preview command.\n";
     };
     if(NSThread.isMainThread)action();else dispatch_sync(dispatch_get_main_queue(),action);
-    return response->c_str();
+    return mak4_command_reply("bar",response->c_str());
 }
 #define MAK4_MENU_CONTROL_CALL mak4_menubar_bar_call
 #include "control-port.hpp"

@@ -1,3 +1,4 @@
+#include "command-reply.h"
 // Opt-in status surface preview. Rehosts this process's native status item views in themed
 // panels on the configured bar edge. The native bar, its reservation and the original status
 // windows stay in place; each original window keeps an empty placeholder until restore.
@@ -1673,10 +1674,8 @@ void applySourceLayout(NSArray *frames){
     }
 }
 extern "C" const char *mak4_menubar_status_call(const char *command,const char *directory){
-    static thread_local std::string threadReply;
-    // Each native injector worker copies its own response after main-queue delivery.
-    // Another caller must not invalidate that pointer while its worker is copying.
-    std::string *response=&threadReply;
+    std::string reply;
+    std::string *response=&reply;
     auto action=^{
         if(!strncmp(command,"remote-",7) && strcmp(command,"remote-capability") && pixelTransport && !mak4_status_owner_receiving(pixelTransport)){*response="ERROR: direct status session requires its control capability.\n";return;}
         if(!strcmp(command,"remote-transport-retry")){if(installed)scheduleLayout();*response="PASS: owner publication retry scheduled.\n";return;}
@@ -1812,7 +1811,7 @@ extern "C" const char *mak4_menubar_status_call(const char *command,const char *
         else *response="ERROR: unknown status preview command.\n";
     };
     if(NSThread.isMainThread)action();else dispatch_sync(dispatch_get_main_queue(),action);
-    return response->c_str();
+    return mak4_command_reply("status",response->c_str());
 }
 #define MAK4_MENU_CONTROL_CALL mak4_menubar_status_call
 #include "control-port.hpp"
