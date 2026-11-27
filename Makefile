@@ -41,15 +41,16 @@ build/menubar-icons.dylib build/menubar-icon-host-test: src/menubar/status-activ
 build/menubar-status.dylib build/menubar-status-test.dylib build/menubar-status-second.dylib build/menubar-status-test: src/panel/tray-grid.h build/tray-metrics.o
 build/panel-row-test: src/panel/tray-grid.h build/tray-metrics.o
 build/menubar-bar.dylib build/menubar-bar-test build/panel-items build/panel-host-test: src/panel/applet-hover.hpp src/panel/icon-highlight.h
-build/panel-items build/panel-host-test build/panel-fallback-test build/panel-fallback-model-test: src/panel/window-moves.h build/window-moves.o src/menubar/native-visibility.hpp src/menubar/native-presentation.hpp src/menubar/native-menu-frames.hpp
+build/panel-items build/panel-host-test build/panel-fallback-test build/panel-fallback-model-test: src/panel/window-moves.h build/window-moves.o src/menubar/native-visibility.hpp src/menubar/native-presentation.hpp src/panel/window-events.h
 build/panel-items build/panel-host-test build/panel-fallback-test build/panel-fallback-model-test: src/menubar/reveal-state.h
 
-build/native-menu-frames-test: tests/native-menu-frames.mm src/menubar/native-menu-frames.hpp src/menubar/native-presentation.hpp build/menu-window-set.o
-	@mkdir -p build
-	$(CXX) -arch $(ARCH) $(CXXFLAGS) -fobjc-arc $< build/menu-window-set.o -framework AppKit -o $@
-.PHONY: test-native-menu-frames
-test-native-menu-frames: build/native-menu-frames-test
-	./build/native-menu-frames-test
+build/window-events-live-test: tests/window-events.m src/panel/window-events.h build/window-events.o
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -fobjc-arc -fblocks $< build/window-events.o -framework AppKit -o $@
+.PHONY: test-window-events test-native-menu-frames
+test-window-events: build/window-events-live-test build/window-events-test
+	./build/window-events-test
+	./build/window-events-live-test
+test-native-menu-frames: test-window-events
 
 build/dock-tile.dylib: src/dock/tile.cpp src/dock/image.hpp src/dock/port.hpp src/inject/unload.h src/inject/calls.h src/iconcache.hpp build/calls.o
 	@mkdir -p build
@@ -744,7 +745,7 @@ test: test-preview-capture
 TRAY_APPLETS := build/tray-applets.o build/tray-battery.o build/tray-keyboard.o build/tray-playing.o build/tray-sound.o build/tray-art.o build/battery-icon.o
 TRAY_APPLET_LIBS := -framework Carbon -framework CoreAudio -framework CoreText -framework ImageIO -framework IOKit
 # The panel side adds the Core Animation expander (src/panel/tray-expander.m).
-PANEL_TRAY := $(TRAY_APPLETS) build/tray-expander.o build/status-record.o build/status-launch.o build/tray-grid.o build/tray-metrics.o build/status-order.o build/tray-layout.o build/tray-accessibility.o build/fade-sources.o build/window-query.o build/source-layout.o build/composition-cache.o build/menu-notice.o build/update-schedule.o build/owner-watch.o build/menu-window-set.o build/status-notice.o
+PANEL_TRAY := $(TRAY_APPLETS) build/tray-expander.o build/status-record.o build/status-launch.o build/tray-grid.o build/tray-metrics.o build/status-order.o build/tray-layout.o build/tray-accessibility.o build/fade-sources.o build/window-query.o build/source-layout.o build/composition-cache.o build/menu-notice.o build/update-schedule.o build/owner-watch.o build/window-events.o build/status-notice.o
 
 PANEL_TRAY += build/input-region.o build/launch-environment.o build/minimize-targets.o build/docking.o build/space-state.o build/dock-session.o build/menu-query.o
 
@@ -807,13 +808,16 @@ build/docking.o: src/panel/docking.c src/panel/docking.h
 
 build/panel-items build/panel-host-test: build/docking.o src/panel/docking.h build/dock-session.o src/panel/dock-session.h
 
-build/menu-window-set.o: src/menubar/menu-window-set.c src/menubar/menu-window-set.h
-build/menu-window-set-test: tests/menu-window-set.m src/menubar/menu-window-set.c src/menubar/menu-window-set.h
-	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc $< -framework Foundation -framework CoreGraphics -o $@
-.PHONY: test-menu-window-set
-test-menu-window-set: build/menu-window-set-test
-	./build/menu-window-set-test
-test: test-menu-window-set
+build/window-events.o: src/panel/window-events.c src/panel/window-events.h
+	@mkdir -p build
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -fblocks -c $< -o $@
+
+build/window-events-test: tests/window-events.c src/panel/window-events.c src/panel/window-events.h
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -fblocks $< -framework CoreFoundation -o $@
+.PHONY: test-window-event-state
+test-window-event-state: build/window-events-test
+	./build/window-events-test
+test: test-window-event-state
 
 build/owner-watch.o: src/panel/owner-watch.c src/panel/owner-watch.h src/panel/status-record.h
 
@@ -1844,7 +1848,7 @@ build/mask-image.o build/presentation-cache.o build/task-model.o:
 	$(CC) -arch $(ARCH) -fobjc-arc -O2 -Wall -Wextra -fvisibility=hidden -c $< -o $@
 
 build/window-coverage.o build/inject-reclaim.o build/space-state.o \
-    build/docking.o build/menu-window-set.o build/update-schedule.o \
+    build/docking.o build/update-schedule.o \
     build/source-layout-state.o build/retired-keys.o build/menu-sources.o \
     build/control-client.o build/server-settings.o build/clock-line.o \
     build/preview-metrics.o build/row-geometry.o build/icon-highlight.o \
