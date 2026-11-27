@@ -9,6 +9,13 @@ The panel host draws one panel window in each Space.
 Only the panel host changes the geometry and the animation of the panel.
 .Pa config/panel.json
 configures the panel host.
+.Ss Startup
+The host acknowledges transport registration after creating both status
+receivers.
+Owner setup can then begin while the host finishes its windows and
+Dock session.
+The launcher records the PID only after final readiness; the
+command joins all startup jobs before success or rollback.
 .Ss Window
 A panel window holds one composition with five parts:
 .Pp

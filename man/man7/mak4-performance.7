@@ -78,10 +78,12 @@ Panel startup reads height, displays, background and blur in one
 process.
 The configuration is parsed once;
 WindowServer setup, Global Menu initialization and host startup run concurrently.
-Status adoption waits for host readiness, WindowServer setup and icon updates,
-without waiting for the Global Menu watcher.
-Startup joins every job before
-returning success or restoring the panel after a failure.
+Status adoption waits for host transport registration, WindowServer setup and
+icon updates.
+Owner setup overlaps the remaining host preparation.
+Startup
+joins every job, including final host readiness and the Global Menu watcher,
+before returning success or restoring the panel after a failure.
 .Pp
 Control Centre and input-agent icon changes run concurrently.
 The command waits

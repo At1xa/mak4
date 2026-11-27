@@ -16,6 +16,9 @@ status items
 Global Menu setup runs independently of status adoption.
 Startup joins every
 job before rollback, so a delayed watcher cannot start after restoration.
+A transport acknowledgement starts owner setup; final readiness publishes the
+PID.
+Missing final readiness fails startup.
 .It Pa status-canvas.c : bitmap clearing
 CoreGraphics clears pixel bytes and detaches image snapshots before drawing.
 Direct buffer writes clear only row padding, preserving full-buffer comparisons
