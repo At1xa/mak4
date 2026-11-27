@@ -228,7 +228,7 @@ probe-buttons-restore: build/buttons-restore-probe
 	@mkdir -p build/probe
 	./build/buttons-restore-probe "$(PREFIX)/libexec/mak4/build/window-buttons.dylib" "$(PREFIX)/libexec/mak4/assets/oxygen-buttons" > build/probe/buttons-restore.txt
 
-SERVER_OBJECTS := build/layer-roots.o build/reveal-state.o build/kawase.o build/filter-chain.o build/calls.o build/window-drag.o build/server-channel.o
+SERVER_OBJECTS := build/reveal-notice.o build/layer-roots.o build/reveal-state.o build/kawase.o build/filter-chain.o build/calls.o build/window-drag.o build/server-channel.o
 
 build/filter-chain.o: src/menubar/filter-chain.c src/menubar/filter-chain.h
 
@@ -2079,3 +2079,24 @@ build/appkit-method.o: src/menubar/appkit-method.c src/menubar/appkit-method.h
 	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -c $< -o $@
 
 probe-dock-menu probe-status-lifecycle probe-status-window: build/appkit-method.o
+
+build/reveal-notice.o: src/menubar/reveal-notice.c src/menubar/reveal-notice.h
+	@mkdir -p build
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -c $< -o $@
+
+build/reveal-notice-test: tests/reveal-notice.c src/menubar/reveal-notice.c src/menubar/reveal-notice.h
+	@mkdir -p build
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement $< -o $@
+.PHONY: test-reveal-notice
+test-reveal-notice: build/reveal-notice-test
+	./build/reveal-notice-test
+test: test-reveal-notice
+build/menubar.dylib build/menubar-layers-test: src/menubar/reveal-notice.h
+
+build/probe/menu-source-reveal/probe.dylib: scripts/menu-source-probe.c build/appkit-method.o src/menubar/appkit-method.h
+	@mkdir -p build/probe/menu-source-reveal
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -dynamiclib $< build/appkit-method.o -framework AppKit -o $@
+.PHONY: test-panel-source-reveal
+test-panel-source-reveal: build/panel-reveal-live-test build/probe/menu-source-reveal/probe.dylib
+	pgrep -fl 'panel-items panel'
+	env -u MAK4_PEAK -u MAK4_MENU_CONFIG -u MAK4_MENUBAR_RC -u MAK4_ICONS_RC -u MAK4_NO_RELAUNCH MAK4_TEST_SOURCE_PROBE="$(CURDIR)/build/probe/menu-source-reveal/probe.dylib" luajit tests/panel-reveal-live.lua

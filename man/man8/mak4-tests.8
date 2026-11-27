@@ -60,6 +60,13 @@ With quire and the Markdown sources, the target also compares the manuals with t
 .It Cm make test-live
 Foreground windows, real menus and signed test owners.
 Run the target alone, with the native bar visible.
+.It Cm make test-panel-source-reveal
+Runs the fullscreen reveal fixture with the installed runtime and a scoped
+source getter hook in the disposable owner.
+The hook initializes four IDs
+before forwarding to AppKit and counts calls.
+Checks reveal, hide, toolbar
+hold and unchanged native height without native title sources.
 .It Cm make test-panel-fade
 The Mission Control fade without native outputs.
 Run the target with the installed panel on.

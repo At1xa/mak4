@@ -16,7 +16,13 @@ local ok, result = xpcall(function()
     local result = proc.run({'./build/panel-reveal-live-test'})
     if result ~= 0 then return result end
     local root = assert(proc.path(watcher):match('^(.*)/build/menubar%-bar$'))
-    return proc.run({'./build/panel-reveal-live-test', '--runtime', root})
+    local command = {'./build/panel-reveal-live-test', '--runtime', root}
+    local probe = os.getenv('MAK4_TEST_SOURCE_PROBE')
+    if probe then
+        command[#command + 1] = '--source-probe'
+        command[#command + 1] = probe
+    end
+    return proc.run(command)
 end, debug.traceback)
 local current = proc.info(watcher)
 if not stopped and current and current.start_sec == identity.start_sec and

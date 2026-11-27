@@ -35,11 +35,13 @@ The per-bar builder at \f(CR0x184a7c188\fR calls
 ID slots.
 The getter writes only existing replicants; an empty retired array
 leaves those slots untouched.
-Zero-ID publication preserves the settings
-shape in-process but leaves the injected fullscreen panel revealed after the
-cursor exits.
-Source publication therefore requires a separate server contract
-before replacing the current path.
+The replacement companion path uses canonical
+Space reveal for placement and wake-ups, so temporary rebuild arguments cannot
+leave a partially revealed panel.
+.Sy make test-panel-source-reveal
+initializes
+the source-ID slots to zero in a disposable owner and checks fullscreen reveal,
+toolbar hold and hide with native policy still active.
 .Pp
 SkyLight's encoder (\f(CR0x185f64c90\fR) emits command \f(CR0x60\fR; its decoder
 (\f(CR0x185d5727c\fR) accepts source window IDs, reveal and geometry data.
@@ -101,7 +103,7 @@ Persistent target keys retain panel identities across topology changes.
 A transient empty topology does not destroy existing outputs.
 Fullscreen
 panels begin hidden.
-WindowServer posts a Darwin notification on changed reveal
+WindowServer posts a Darwin notification on changed canonical reveal
 amounts; the host reads each current fullscreen WallSpace and applies its amount.
 Menu owners register no reveal observers and send no reveal wake-ups.
 .Pp
