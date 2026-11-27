@@ -821,10 +821,10 @@ test: test-window-event-state
 
 build/owner-watch.o: src/panel/owner-watch.c src/panel/owner-watch.h src/panel/status-record.h
 
-build/status-notice.o: src/panel/status-notice.c src/panel/status-notice.h
+build/status-notice.o: src/panel/status-notice.c src/panel/status-notice.h src/menubar/skylight-build.h
 
-build/status-notice-test: tests/status-notice.c build/status-notice.o
-	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fblocks $^ -framework CoreFoundation -o $@
+build/status-notice-test: tests/status-notice.c src/panel/status-notice.c src/panel/status-notice.h src/menubar/skylight-build.h
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -fblocks $< -framework CoreFoundation -o $@
 
 .PHONY: test-status-notice
 test-status-notice: build/status-notice-test
@@ -968,7 +968,7 @@ test-status-record: build/status-record-test
 	./build/status-record-test
 test: test-status-record
 # Separate, configurable surface; opt-in preview until geometry/status parity is verified.
-MENU_PANEL_DEPS := src/menubar/popup-place.h src/menubar/remote-surface.hpp src/menubar/native-status-items.hpp src/menubar/popup-anchor.hpp src/menubar/space-windows.hpp src/menubar/panel-geometry.h src/menubar/panel-background.hpp src/menubar/panel-appearance.h src/menubar/panel-covered.hpp src/menubar/panel-image.hpp src/menubar/native-presentation.hpp src/menubar/skylight-build.h src/menubar/native-overview.hpp src/dock/frame.hpp src/iconcache.hpp build/menu-panel.o build/reveal-state.o
+MENU_PANEL_DEPS := src/menubar/popup-place.h src/menubar/remote-surface.hpp src/panel/status-notice.h src/menubar/popup-anchor.hpp src/menubar/space-windows.hpp src/menubar/panel-geometry.h src/menubar/panel-background.hpp src/menubar/panel-appearance.h src/menubar/panel-covered.hpp src/menubar/panel-image.hpp src/menubar/native-presentation.hpp src/menubar/skylight-build.h src/menubar/native-overview.hpp src/dock/frame.hpp src/iconcache.hpp build/menu-panel.o build/reveal-state.o
 build/panel-items build/panel-host-test build/panel-fallback-test build/panel-fallback-model-test: src/panel/remote-view.hpp
 build/remote-surface-test: tests/remote-surface.mm tests/check.hpp src/panel/remote-view.hpp src/panel/fade-sources.h src/menubar/remote-surface.hpp src/dock/menubar-fade.hpp src/dock/import-page.hpp src/inject/calls.h build/import-page.o build/calls.o $(PANEL_TRAY) build/icon-highlight.o
 	$(CXX) -arch $(ARCH) $(CXXFLAGS) -fobjc-arc $< -framework AppKit -framework QuartzCore build/import-page.o build/calls.o $(PANEL_TRAY) $(TRAY_APPLET_LIBS) build/icon-highlight.o -o $@
@@ -2062,3 +2062,10 @@ build/space-reveal-test: tests/space-reveal.c src/panel/space-reveal.c src/panel
 test-space-reveal: build/space-reveal-test
 	./build/space-reveal-test
 test: test-space-reveal
+
+# Own-process registration, with the installed panel's discovery left alone.
+build/status-notice-live-test: tests/status-notice-live.m build/status-notice.o
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -fobjc-arc -fblocks $< build/status-notice.o -framework AppKit -o $@
+.PHONY: test-status-notice-live
+test-status-notice-live: build/status-notice-live-test
+	MAK4_PANEL_CHANNEL=notice-fixture ./build/status-notice-live-test

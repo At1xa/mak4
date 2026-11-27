@@ -34,7 +34,7 @@ static void milestone(const char *name){
 #include "../menubar/panel-background.hpp"
 #include "../menubar/native-presentation.hpp"
 #include "../menubar/native-overview.hpp"
-#include "../menubar/native-status-items.hpp"
+#include "status-notice.h"
 #include "../menubar/status-pixels.h"
 #include "../menubar/status-transport.h"
 #include <libproc.h>
@@ -252,7 +252,7 @@ static NSString *drawnApplet(NSDictionary *item){
  NSIndexSet *_currentPanels;
  BOOL _running;
  struct mak4_update_schedule _updates;
- nativePresentation::StatusRegistrations _statusRegistrations;
+ struct mak4_status_notice *_statusRegistrations;
  NSMutableSet<NSNumber *> *_statusPending;
  struct mak4_status_launches *_statusLaunches;
  struct mak4_window_events *_windowEvents;
@@ -317,6 +317,7 @@ static NSString *drawnApplet(NSDictionary *item){
  nativePresentation::Overview _overview;
 }
 - (void)dealloc {
+ mak4_status_notice_stop(_statusRegistrations);
  mak4_window_events_stop(_windowEvents);
  mak4_window_moves_destroy(_moves);
  if(_watchingApplets)tray_applets_unwatch();
@@ -1209,7 +1210,7 @@ static void appletsChanged(void *context){
  }
  milestone("applets");[self repairDock:nil];milestone("Dock session");
  __weak MAK4PanelHost *weak=self;
- _statusRegistrations.start(^{[weak statusItemsChanged];});
+ _statusRegistrations=mak4_status_notice_start(^{[weak statusItemsChanged];});
  milestone("visibility");_overview.start(^(bool active){
   MAK4PanelHost *owner=weak;if(!owner)return;
   if(active)for(NSPanel *window in owner->_windows)[[owner fallbackIn:window] cancelMenu];
@@ -1293,7 +1294,7 @@ static void appletsChanged(void *context){
  mak4_window_moves_destroy(_moves);_moves=nullptr;_docked=NO;menuSurface::docked=false;mak4_docking_clear(&_docking);
  _floatingAnimation={1,1,0};menuSurface::floatingness=1;
  mak4_space_clear(&_spaceState);_frontsSent=nil;
- _statusRegistrations.stop();
+ mak4_status_notice_stop(_statusRegistrations);_statusRegistrations=nullptr;
  mak4_window_events_stop(_windowEvents);_windowEvents=nullptr;mak4_update_cancel(&_updates);
  ++_generation;
  _overview.stop();
