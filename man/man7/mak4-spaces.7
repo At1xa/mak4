@@ -94,6 +94,25 @@ WindowServer posts a Darwin notification on changed reveal
 amounts; the host reads each current fullscreen WallSpace and applies its amount.
 Menu owners register no reveal observers and send no reveal wake-ups.
 .Pp
+.Pa src/panel/space-reveal.c
+admits the SkyLight image before calling
+\f(CRSLSGetSpaceMenuBarReveal\fR (\f(CR0x185d58ec8\fR).
+The server handler at
+\f(CR0x185fcf204\fR returns the minimum of menu Space \f(CR+0x80\fR and the session reveal
+limit, without reading an output window.
+The client performs a server request;
+its native failure value is zero, indistinguishable from a hidden bar.
+.Pp
+Space state
+.Pq Xr mak4-space-state 3
+caches each target's amount between
+server wake-ups.
+App activation, hide, unhide and overview transitions invalidate
+the cache; Space visits and panel rebuilds reset the amount to hidden.
+Overview wake-ups refresh the cache without moving panel geometry.
+The active Space query at AppKit \f(CR0x18429d844\fR calls \f(CRCGSGetActiveSpace\fR;
+the host passes no display-output pointer.
+.Pp
 .Sy make test-panel-reveal
 creates a disposable fullscreen window with a real
 AppKit event loop.

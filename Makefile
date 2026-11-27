@@ -41,7 +41,7 @@ build/menubar-icons.dylib build/menubar-icon-host-test: src/menubar/status-activ
 build/menubar-status.dylib build/menubar-status-test.dylib build/menubar-status-second.dylib build/menubar-status-test: src/panel/tray-grid.h build/tray-metrics.o
 build/panel-row-test: src/panel/tray-grid.h build/tray-metrics.o
 build/menubar-bar.dylib build/menubar-bar-test build/panel-items build/panel-host-test: src/panel/applet-hover.hpp src/panel/icon-highlight.h
-build/panel-items build/panel-host-test build/panel-fallback-test build/panel-fallback-model-test: src/panel/window-moves.h build/window-moves.o src/menubar/native-visibility.hpp src/menubar/native-presentation.hpp src/panel/window-events.h
+build/panel-items build/panel-host-test build/panel-fallback-test build/panel-fallback-model-test: src/panel/window-moves.h build/window-moves.o src/menubar/native-presentation.hpp src/menubar/skylight-build.h src/panel/window-events.h
 build/panel-items build/panel-host-test build/panel-fallback-test build/panel-fallback-model-test: src/menubar/reveal-state.h
 
 build/window-events-live-test: tests/window-events.m src/panel/window-events.h build/window-events.o
@@ -570,7 +570,7 @@ build/reveal-state-test: tests/reveal-state.c src/menubar/reveal-state.h build/r
 test-native-reveal: build/mak4-hash build/reveal-state.o
 	bash tests/reveal-native.sh
 
-build/space-windows-test: tests/space-windows.mm tests/check.hpp src/menubar/space-windows.hpp src/menubar/native-presentation.hpp
+build/space-windows-test: tests/space-windows.mm tests/check.hpp src/menubar/space-windows.hpp src/menubar/native-presentation.hpp src/menubar/skylight-build.h
 	$(CXX) $(CXXFLAGS) -fobjc-arc $< -framework AppKit -o $@
 .PHONY: test-space-windows
 test-space-windows: build/space-windows-test
@@ -747,7 +747,7 @@ TRAY_APPLET_LIBS := -framework Carbon -framework CoreAudio -framework CoreText -
 # The panel side adds the Core Animation expander (src/panel/tray-expander.m).
 PANEL_TRAY := $(TRAY_APPLETS) build/tray-expander.o build/status-record.o build/status-launch.o build/tray-grid.o build/tray-metrics.o build/status-order.o build/tray-layout.o build/tray-accessibility.o build/fade-sources.o build/window-query.o build/source-layout.o build/composition-cache.o build/menu-notice.o build/update-schedule.o build/owner-watch.o build/window-events.o build/status-notice.o
 
-PANEL_TRAY += build/input-region.o build/launch-environment.o build/minimize-targets.o build/docking.o build/space-state.o build/dock-session.o build/menu-query.o
+PANEL_TRAY += build/input-region.o build/launch-environment.o build/minimize-targets.o build/docking.o build/space-state.o build/space-reveal.o build/dock-session.o build/menu-query.o
 
 build/input-region.o: src/panel/input-region.c src/panel/input-region.h
 	@mkdir -p build
@@ -768,7 +768,7 @@ build/launch-environment.o: src/panel/launch-environment.c src/panel/launch-envi
 	@mkdir -p build
 	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -c $< -o $@
 
-build/space-state.o: src/panel/space-state.c src/panel/space-state.h src/panel/docking.h
+build/space-state.o: src/panel/space-state.c src/panel/space-state.h src/panel/docking.h src/panel/space-reveal.h
 
 build/space-state-test: tests/space-state.c build/space-state.o build/docking.o
 	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra $< build/space-state.o build/docking.o -framework CoreFoundation -o $@
@@ -808,11 +808,11 @@ build/docking.o: src/panel/docking.c src/panel/docking.h
 
 build/panel-items build/panel-host-test: build/docking.o src/panel/docking.h build/dock-session.o src/panel/dock-session.h
 
-build/window-events.o: src/panel/window-events.c src/panel/window-events.h
+build/window-events.o: src/panel/window-events.c src/panel/window-events.h src/menubar/skylight-build.h
 	@mkdir -p build
 	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -fblocks -c $< -o $@
 
-build/window-events-test: tests/window-events.c src/panel/window-events.c src/panel/window-events.h
+build/window-events-test: tests/window-events.c src/panel/window-events.c src/panel/window-events.h src/menubar/skylight-build.h
 	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -fblocks $< -framework CoreFoundation -o $@
 .PHONY: test-window-event-state
 test-window-event-state: build/window-events-test
@@ -968,7 +968,7 @@ test-status-record: build/status-record-test
 	./build/status-record-test
 test: test-status-record
 # Separate, configurable surface; opt-in preview until geometry/status parity is verified.
-MENU_PANEL_DEPS := src/menubar/popup-place.h src/menubar/remote-surface.hpp src/menubar/native-status-items.hpp src/menubar/popup-anchor.hpp src/menubar/space-windows.hpp src/menubar/panel-geometry.h src/menubar/panel-background.hpp src/menubar/panel-appearance.h src/menubar/panel-covered.hpp src/menubar/panel-image.hpp src/menubar/native-presentation.hpp src/menubar/native-overview.hpp src/dock/frame.hpp src/iconcache.hpp build/menu-panel.o build/reveal-state.o
+MENU_PANEL_DEPS := src/menubar/popup-place.h src/menubar/remote-surface.hpp src/menubar/native-status-items.hpp src/menubar/popup-anchor.hpp src/menubar/space-windows.hpp src/menubar/panel-geometry.h src/menubar/panel-background.hpp src/menubar/panel-appearance.h src/menubar/panel-covered.hpp src/menubar/panel-image.hpp src/menubar/native-presentation.hpp src/menubar/skylight-build.h src/menubar/native-overview.hpp src/dock/frame.hpp src/iconcache.hpp build/menu-panel.o build/reveal-state.o
 build/panel-items build/panel-host-test build/panel-fallback-test build/panel-fallback-model-test: src/panel/remote-view.hpp
 build/remote-surface-test: tests/remote-surface.mm tests/check.hpp src/panel/remote-view.hpp src/panel/fade-sources.h src/menubar/remote-surface.hpp src/dock/menubar-fade.hpp src/dock/import-page.hpp src/inject/calls.h build/import-page.o build/calls.o $(PANEL_TRAY) build/icon-highlight.o
 	$(CXX) -arch $(ARCH) $(CXXFLAGS) -fobjc-arc $< -framework AppKit -framework QuartzCore build/import-page.o build/calls.o $(PANEL_TRAY) $(TRAY_APPLET_LIBS) build/icon-highlight.o -o $@
@@ -2051,3 +2051,14 @@ test-command-reply: build/command-reply-test
 test: test-command-reply
 
 build/menubar-bar.dylib build/menubar-status.dylib build/menubar-status-test.dylib build/menubar-status-second.dylib: build/command-reply.o src/menubar/command-reply.h
+
+build/space-reveal.o: src/panel/space-reveal.c src/panel/space-reveal.h src/menubar/skylight-build.h
+	@mkdir -p build
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -c $< -o $@
+
+build/space-reveal-test: tests/space-reveal.c src/panel/space-reveal.c src/panel/space-reveal.h src/menubar/skylight-build.h
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement $< -o $@
+.PHONY: test-space-reveal
+test-space-reveal: build/space-reveal-test
+	./build/space-reveal-test
+test: test-space-reveal
