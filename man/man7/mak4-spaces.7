@@ -33,15 +33,18 @@ settings through \f(CRSLSTransactionSetMenuBars\fR, then clears those settings.
 The per-bar builder at \f(CR0x184a7c188\fR calls
 \f(CR_replicantWindows:forHostingWindow:\fR (\f(CR0x184a7bf7c\fR) with four uninitialized
 ID slots.
-The getter writes only existing replicants; an empty retired array
-leaves those slots untouched.
-The replacement companion path uses canonical
-Space reveal for placement and wake-ups, so temporary rebuild arguments cannot
-leave a partially revealed panel.
+The getter writes only existing replicants.
+While titles are retired,
+.Pa src/menubar/native-titles.m
+initializes all four
+slots to zero before forwarding to the native getter.
+AppKit still generates per-bar metadata and global policy.
+.Pp
+The companion replacement uses canonical Space reveal for placement and wake-ups,
+so temporary rebuild arguments cannot leave a partially revealed panel.
 .Sy make test-panel-source-reveal
-initializes
-the source-ID slots to zero in a disposable owner and checks fullscreen reveal,
-toolbar hold and hide with native policy still active.
+checks zero source IDs, policy preservation,
+native restoration and fullscreen reveal, toolbar hold and hide.
 .Pp
 SkyLight's encoder (\f(CR0x185f64c90\fR) emits command \f(CR0x60\fR; its decoder
 (\f(CR0x185d5727c\fR) accepts source window IDs, reveal and geometry data.

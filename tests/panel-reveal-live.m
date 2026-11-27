@@ -122,19 +122,16 @@ main(int argc, char **argv)
 		NSString *status;
 		NSString *directory = nil, *root;
 		void *library = NULL;
-		void *probe = NULL;
-		int (*prepare)(int) = NULL;
 		const char *(*call)(const char *, const char *) = NULL;
 		NSData *configuration;
 		NSDate *deadline;
 		unsigned window = 0, candidate, i, intermediate = 0;
 		unsigned long long space = 0, parent;
 		unsigned long before = 0, after = 0;
-		unsigned long height;
+		unsigned long height, publications = 0;
 		double y = 0;
 		int shown = 0, hidden = 0, held = 0, result = 1;
-		int expected = (argc == 3 || argc == 5) &&
-		    !strcmp(argv[1], "--runtime");
+		int expected = argc == 3 && !strcmp(argv[1], "--runtime");
 
 		if (!CGPreflightPostEventAccess() || !request(1)) {
 			fputs("Installed panel and event-posting access required\n", stderr);
@@ -181,13 +178,6 @@ main(int argc, char **argv)
 				call = library ? dlsym(library, "mak4_menubar_bar_call") : NULL;
 				if (!call || strncmp(call("set", directory.UTF8String), "PASS:", 5))
 					@throw [NSException exceptionWithName:@"test" reason:@"Cannot load installed menu runtime" userInfo:nil];
-				if (argc == 5 && !strcmp(argv[3], "--source-probe")) {
-					probe = dlopen(argv[4], RTLD_NOW | RTLD_LOCAL);
-					prepare = probe ? dlsym(probe, "mak4_menu_source_probe") : NULL;
-					if (!prepare || prepare(1))
-						@throw [NSException exceptionWithName:@"test"
-						    reason:@"Cannot prepare zero-source probe" userInfo:nil];
-				}
 			}
 			[fixture toggleFullScreen:nil];
 			deadline = [NSDate dateWithTimeIntervalSinceNow:8];
@@ -247,19 +237,23 @@ main(int argc, char **argv)
 			printf("nativeMenuHeight=%lu unchanged=%d\n", height,
 			    height > 0 && height != ULONG_MAX &&
 			    height == number(status, @"nativeMenuHeight="));
-			if (prepare)
-				printf("zeroSourceCalls=%d\n", prepare(2));
+			if (expected) {
+				const char *report = call("verify", "");
+				NSString *text = report ? @(report) : nil;
+
+				publications = number(text, @"retiredTitlePublications=");
+				printf("retiredTitlePublications=%lu\n", publications);
+				if (number(text, @"nativeTitlesRetired=") != 1 ||
+				    number(text, @"nativeTitleWindows=") != 0)
+					publications = 0;
+			}
 			result = shown && hidden && held && after > before &&
 			    height > 0 && height != ULONG_MAX &&
 			    height == number(status, @"nativeMenuHeight=") &&
-			    injected() == expected && (!prepare || prepare(2) > 0) ? 0 : 1;
+			    injected() == expected && (!expected || publications > 0) ? 0 : 1;
 		} @catch (NSException *exception) {
 			fprintf(stderr, "%s\n", exception.reason.UTF8String);
 		} @finally {
-			if (prepare)
-				prepare(-1);
-			if (probe)
-				dlclose(probe);
 			if (call)
 				call("restore", "");
 			if (fixture.styleMask & NSWindowStyleMaskFullScreen) {
