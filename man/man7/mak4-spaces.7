@@ -30,6 +30,17 @@ excludes the source from the visible-window list.
 .Pp
 The \f(CRNSCGSTransaction\fR callback at \f(CR0x184402330\fR publishes per-bar and global
 settings through \f(CRSLSTransactionSetMenuBars\fR, then clears those settings.
+The per-bar builder at \f(CR0x184a7c188\fR calls
+\f(CR_replicantWindows:forHostingWindow:\fR (\f(CR0x184a7bf7c\fR) with four uninitialized
+ID slots.
+The getter writes only existing replicants; an empty retired array
+leaves those slots untouched.
+Zero-ID publication preserves the settings
+shape in-process but leaves the injected fullscreen panel revealed after the
+cursor exits.
+Source publication therefore requires a separate server contract
+before replacing the current path.
+.Pp
 SkyLight's encoder (\f(CR0x185f64c90\fR) emits command \f(CR0x60\fR; its decoder
 (\f(CR0x185d5727c\fR) accepts source window IDs, reveal and geometry data.
 .Ss Server outputs and reveal

@@ -577,9 +577,9 @@ test-space-windows: build/space-windows-test
 	./build/space-windows-test
 
 
-build/native-titles-test: tests/native-titles.mm src/menubar/native-title-owner.hpp
+build/native-titles-test: tests/native-titles.m src/menubar/native-titles.h build/native-titles.o build/appkit-method.o
 	@mkdir -p build
-	$(CXX) $(CXXFLAGS) -fobjc-arc $< -framework AppKit -o $@
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc $< build/native-titles.o build/appkit-method.o -framework AppKit -o $@
 
 build/dock-import-page-test: tests/dock-import-page.cpp tests/check.hpp src/dock/import-page.hpp src/dock/import-page.h build/import-page.o
 	$(CXX) -arch $(ARCH) $(CXXFLAGS) $< build/import-page.o -o $@
@@ -607,7 +607,7 @@ test: all build/mak4 build/panel-preview-test build/panel-row-test build/task-ap
 	./build/reveal-state-test
 	./build/dock-import-page-test
 	./build/space-windows-test
-	./build/native-titles-test
+	MAK4_PANEL_CHANNEL=titles-fixture ./build/native-titles-test
 	./build/task-applet-test "$(CURDIR)/assets/oxygen-tasks"
 	./build/panel-items-test
 	./build/panel-test
@@ -976,9 +976,9 @@ build/remote-surface-test: tests/remote-surface.mm tests/check.hpp src/panel/rem
 test-remote-surface: build/remote-surface-test
 	./build/remote-surface-test
 test: test-remote-surface
-build/menubar-bar.dylib: src/menubar/bar.mm src/menubar/work-area.hpp src/menubar/native-title-owner.hpp src/menubar/popup-menu.h build/popup-menu.o src/menubar/reveal-state.h src/panel/clock-renderer.hpp src/panel/row-geometry.h src/menubar/native-events.h build/native-events.o src/menubar/surface-config.hpp $(MENU_PANEL_DEPS) | build/mak4-hash
+build/menubar-bar.dylib: src/menubar/bar.mm src/menubar/work-area.hpp src/menubar/native-titles.h build/native-titles.o build/appkit-method.o src/menubar/popup-menu.h build/popup-menu.o src/menubar/reveal-state.h src/panel/clock-renderer.hpp src/panel/row-geometry.h src/menubar/native-events.h build/native-events.o src/menubar/surface-config.hpp $(MENU_PANEL_DEPS) | build/mak4-hash
 	@mkdir -p build
-	$(CXX) $(DYLIB) -fobjc-arc $< build/command-reply.o build/menu-panel.o build/hosted-panel.o build/weak-ivar.o build/menu-accessibility.o build/menu-model.o build/menu-view.o build/menu-session.o build/menu-input.o build/native-events.o build/popup-menu.o build/popup-hold.o build/reveal-state.o build/menu-sources.o $(filter-out -lobjc,$(CACHE_LIBS)) -framework AppKit -framework QuartzCore -framework CoreText -o $@
+	$(CXX) $(DYLIB) -fobjc-arc $< build/command-reply.o build/native-titles.o build/appkit-method.o build/menu-panel.o build/hosted-panel.o build/weak-ivar.o build/menu-accessibility.o build/menu-model.o build/menu-view.o build/menu-session.o build/menu-input.o build/native-events.o build/popup-menu.o build/popup-hold.o build/reveal-state.o build/menu-sources.o $(filter-out -lobjc,$(CACHE_LIBS)) -framework AppKit -framework QuartzCore -framework CoreText -o $@
 
 build/cache-publish.o: src/cache-publish.c src/cache-publish.h
 	@mkdir -p build
@@ -1060,7 +1060,7 @@ probe-menu-companions: build/companion-policy.o
 .PHONY: probe-dock-menu
 probe-dock-menu:
 	@mkdir -p build/probe/dock-menu
-	$(CXX) -arch arm64e $(CXXFLAGS) -fobjc-arc scripts/dock-menu-probe.mm -framework AppKit -framework ApplicationServices -o build/probe/dock-menu/probe
+	$(CXX) -arch arm64e $(CXXFLAGS) -fobjc-arc scripts/dock-menu-probe.mm build/appkit-method.o -framework AppKit -framework ApplicationServices -o build/probe/dock-menu/probe
 	build/probe/dock-menu/probe
 
 build/status-pixels.o: src/menubar/status-pixels.c src/menubar/status-pixels.h
@@ -1292,14 +1292,14 @@ probe-status-baseline: build/status-baseline-probe
 .PHONY: probe-status-lifecycle
 probe-status-lifecycle:
 	@mkdir -p build/probe/status-lifecycle
-	$(CXX) -arch arm64e $(CXXFLAGS) -fobjc-arc scripts/status-lifecycle-probe.mm -framework AppKit -framework ApplicationServices -o build/probe/status-lifecycle/probe
+	$(CXX) -arch arm64e $(CXXFLAGS) -fobjc-arc scripts/status-lifecycle-probe.mm build/appkit-method.o -framework AppKit -framework ApplicationServices -o build/probe/status-lifecycle/probe
 	pgrep -fl 'panel-items panel' || true
 	build/probe/status-lifecycle/probe > build/probe/status-lifecycle/result.json
 
 .PHONY: probe-status-window
 probe-status-window:
 	@mkdir -p build/probe/status-window
-	$(CXX) -arch arm64e $(CXXFLAGS) -fobjc-arc scripts/status-window-probe.mm -framework AppKit -framework ApplicationServices -o build/probe/status-window/probe
+	$(CXX) -arch arm64e $(CXXFLAGS) -fobjc-arc scripts/status-window-probe.mm build/appkit-method.o -framework AppKit -framework ApplicationServices -o build/probe/status-window/probe
 	pgrep -fl 'panel-items panel' || true
 	build/probe/status-window/probe > build/probe/status-window/result.json
 
@@ -2069,3 +2069,13 @@ build/status-notice-live-test: tests/status-notice-live.m build/status-notice.o
 .PHONY: test-status-notice-live
 test-status-notice-live: build/status-notice-live-test
 	MAK4_PANEL_CHANNEL=notice-fixture ./build/status-notice-live-test
+
+build/native-titles.o: src/menubar/native-titles.m src/menubar/native-titles.h src/menubar/appkit-method.h
+	@mkdir -p build
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -fobjc-arc -c $< -o $@
+
+build/appkit-method.o: src/menubar/appkit-method.c src/menubar/appkit-method.h
+	@mkdir -p build
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -c $< -o $@
+
+probe-dock-menu probe-status-lifecycle probe-status-window: build/appkit-method.o

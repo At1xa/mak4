@@ -55,9 +55,13 @@ An address identifies a place in an admitted image, not a portable interface.
 .Sh NATIVE DEPENDENCIES
 Each entry names a source file and the parts of the Apple bar or of WindowServer that the file uses.
 .Bl -tag -width Ds
-.It Pa native-title-owner.hpp
+.It Pa src/menubar/native-titles.m
 Replaces \f(CRNSMenuBarDisplayWindow._ensureReplicantWindows\fR and calls \f(CR_removeAllReplicants\fR.
 Restores through the display methods and the layout methods.
+Global policy and per-bar reveal, display and status-space metadata remain native.
+Source-ID publication remains coupled to native policy; see
+Space publication
+.Pq Xr mak4-spaces 7 .
 .It Li bar.mm::retireNativeTitles
 Requires the admitted retirement of the title producer.
 An unsupported integrated setup returns an error before a change of the active runtime.
