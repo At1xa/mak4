@@ -12,6 +12,10 @@ retirement; the remaining stages are in
 status items
 .Pq Xr mak4-status-items 7 .
 .Bl -tag -width Ds
+.It Pa src/mak4.c : panel startup failure
+Global Menu setup runs independently of status adoption.
+Startup joins every
+job before rollback, so a delayed watcher cannot start after restoration.
 .It Pa status-canvas.c : bitmap clearing
 CoreGraphics clears pixel bytes and detaches image snapshots before drawing.
 Direct buffer writes clear only row padding, preserving full-buffer comparisons

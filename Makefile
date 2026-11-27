@@ -660,6 +660,10 @@ build/panel-command-test: tests/panel-command.c
 test-panel-command: build/panel-command-test
 	./build/panel-command-test "$(PREFIX)/bin/mak4"
 
+.PHONY: test-panel-startup
+test-panel-startup: build/panel-command-test
+	./build/panel-command-test "$(PREFIX)/bin/mak4" 3 panel
+
 clean:
 	rm -rf build
 
