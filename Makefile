@@ -252,7 +252,7 @@ build/menubar.dylib: src/menubar/runtime.cpp build/raster-cache.o build/companio
 
 # Oxygen status icons, loaded into ControlCenter and TextInputMenuAgent.
 ICON_OWNER := build/icon-owner.o build/status-contract.o build/module-icons.o
-STATUS_MODELS := build/status-lifecycle.o build/status-model.o build/status-contract.o build/status-order.o build/status-accessibility.o build/status-ax-target.o build/popup-content.o
+STATUS_MODELS := build/status-order-key.o build/status-lifecycle.o build/status-model.o build/status-contract.o build/status-order.o build/status-accessibility.o build/status-ax-target.o build/popup-content.o
 
 build/status-model.o: src/menubar/status-model.c src/menubar/status-model.h src/menubar/status-contract.h
 
@@ -1974,8 +1974,8 @@ build/status-entry.o: src/menubar/status-entry.m src/menubar/status-entry.h src/
 
 build/status-lifecycle.o: src/menubar/status-entry.h src/menubar/status-canvas.h
 
-build/status-entry-test: tests/status-entry.m build/status-entry.o build/status-canvas.o build/status-pixels.o
-	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -fobjc-arc -fobjc-arc-exceptions $< build/status-entry.o build/status-canvas.o build/status-pixels.o -framework AppKit -framework IOSurface -lbsm -o $@
+build/status-entry-test: tests/status-entry.m build/status-order-key.o build/status-entry.o build/status-canvas.o build/status-pixels.o
+	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -fobjc-arc -fobjc-arc-exceptions $< build/status-order-key.o build/status-entry.o build/status-canvas.o build/status-pixels.o -framework AppKit -framework IOSurface -lbsm -o $@
 .PHONY: test-status-entry
 test-status-entry: build/status-entry-test
 	./build/status-entry-test
@@ -2098,3 +2098,16 @@ test-panel-source-reveal: build/native-titles-test build/panel-reveal-live-test
 	MAK4_PANEL_CHANNEL=titles-fixture ./build/native-titles-test
 	pgrep -fl 'panel-items panel'
 	env -u MAK4_PEAK -u MAK4_MENU_CONFIG -u MAK4_MENUBAR_RC -u MAK4_ICONS_RC -u MAK4_NO_RELAUNCH luajit tests/panel-reveal-live.lua
+
+build/status-order-key.o: src/menubar/status-order-key.c src/menubar/status-order-key.h
+	@mkdir -p build
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -c $< -o $@
+build/status-entry.o build/status-lifecycle.o: src/menubar/status-order-key.h
+
+build/status-order-runtime-test: tests/status-order-runtime.m build/tray-layout.o build/tray-grid.o build/tray-metrics.o build/status-order.o build/status-pixels.o
+	@mkdir -p build
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -fobjc-arc $< build/tray-layout.o build/tray-grid.o build/tray-metrics.o build/status-order.o build/status-pixels.o -framework AppKit -framework IOSurface -lbsm -o $@
+.PHONY: test-status-order-runtime
+test-status-order-runtime: build/status-order-runtime-test build/menubar-status.dylib
+	MAK4_PANEL_CHANNEL=order-fixture ./build/status-order-runtime-test "$(CURDIR)/build/menubar-status.dylib"
+test: test-status-order-runtime
