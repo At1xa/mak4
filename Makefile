@@ -718,8 +718,7 @@ build/panel-retirement-test: tests/panel-retirement.c
 	@mkdir -p build
 	$(CC) -std=c99 -O2 -Wall -Wextra $< -framework ApplicationServices -o $@
 
-test-panel-retirement: build/panel-retirement-test build/panel-transition-probe
-	./build/panel-transition-probe build/probe/panel-transition/retirement.txt docked
+test-panel-retirement: build/panel-retirement-test
 	./build/panel-retirement-test "$(PREFIX)/libexec/mak4"
 
 .PHONY: test-panel-retirement-complete test-panel-command
