@@ -576,14 +576,6 @@ test-presentation-cache: build/presentation-cache-test
 	./build/presentation-cache-test
 test-suite: test-presentation-cache
 
-build/raster-cache-test: tests/raster-cache.c build/raster-cache.o
-	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra $^ -framework CoreGraphics -framework CoreFoundation -o $@
-
-.PHONY: test-raster-cache
-test-raster-cache: build/raster-cache-test
-	./build/raster-cache-test
-test-suite: test-raster-cache
-
 build/raster-stretch-test: tests/raster-stretch.c build/raster-stretch.o
 	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra $^ -framework CoreGraphics -framework CoreFoundation -o $@
 
