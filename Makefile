@@ -18,7 +18,7 @@ PREFIX ?= $(or $(HOMEBREW_PREFIX),$(shell cat build/.install-prefix 2>/dev/null)
 PANEL_RUNTIME = build/panel-session build/panel-items build/menubar-bar build/menubar-bar.dylib build/menubar-status build/menubar-status.dylib build/top-windows
 # Installed artifacts only. Probes, benchmarks and test dylibs stay in build/.
 PRODUCTION_ARTIFACTS = $(CORES) $(DYLIBS) $(PANEL_RUNTIME) build/mak4-dockd
-production: cores dylibs assets $(PANEL_RUNTIME) build/dock-client-probe build/dock-label-redirect.dylib build/dock-label-contract assets/oxygen-tasks/pieces.tsv assets/oxygen-panel/solid/pieces.tsv
+production: cores dylibs assets $(PANEL_RUNTIME) build/dock-client-probe build/dock-label-redirect.dylib build/dock-label-contract assets/tasks/pieces.tsv assets/panel/solid/pieces.tsv
 production: build/mak4-dockd build/dock-daemon-contract
 	@mkdir -p build
 	@printf '%s\n' $(PRODUCTION_ARTIFACTS) > build/.production-manifest
@@ -202,8 +202,8 @@ build/runtime-unload-test: tests/runtime-unload.m
 
 .PHONY: test-runtime-unload
 test-runtime-unload: build/runtime-unload-test build/window-buttons.dylib build/finder-preview.dylib build/dock-services.dylib build/dock-tile.dylib build/dock-background.dylib
-	./build/runtime-unload-test build/window-buttons.dylib mak4_buttons_call restore assets/oxygen-buttons
-	./build/runtime-unload-test build/window-buttons.dylib mak4_buttons_call release assets/oxygen-buttons
+	./build/runtime-unload-test build/window-buttons.dylib mak4_buttons_call restore assets/buttons
+	./build/runtime-unload-test build/window-buttons.dylib mak4_buttons_call release assets/buttons
 	./build/runtime-unload-test build/finder-preview.dylib port restore
 	./build/runtime-unload-test build/finder-preview.dylib port release
 	./build/runtime-unload-test build/dock-services.dylib idle release
@@ -226,7 +226,7 @@ build/native-menu-geometry-probe: scripts/native-menu-geometry-probe.m
 .PHONY: probe-buttons-restore
 probe-buttons-restore: build/buttons-restore-probe
 	@mkdir -p build/probe
-	./build/buttons-restore-probe "$(PREFIX)/libexec/mak4/build/window-buttons.dylib" "$(PREFIX)/libexec/mak4/assets/oxygen-buttons" > build/probe/buttons-restore.txt
+	./build/buttons-restore-probe "$(PREFIX)/libexec/mak4/build/window-buttons.dylib" "$(PREFIX)/libexec/mak4/assets/buttons" > build/probe/buttons-restore.txt
 
 SERVER_OBJECTS := build/reveal-notice.o build/layer-roots.o build/reveal-state.o build/kawase.o build/filter-chain.o build/calls.o build/window-drag.o build/server-channel.o
 
@@ -288,8 +288,8 @@ build/module-icons-test: tests/module-icons.c build/module-icons.o
 	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra $< build/module-icons.o -o $@
 
 .PHONY: test-module-icons
-test-module-icons: build/module-icons-test assets/oxygen-tray/colors
-	./build/module-icons-test assets/oxygen-tray
+test-module-icons: build/module-icons-test assets/tray/colors
+	./build/module-icons-test assets/tray
 test: test-module-icons
 
 build/menubar-icons.dylib build/menubar-icon-host-test build/menubar-wifi-native-test: $(ICON_OWNER) src/menubar/icon-owner.h src/menubar/module-icons.h build/clock-line.o build/clock-renderer.o build/clock-layout.o src/panel/clock-line.h build/icon-highlight.o src/panel/icon-highlight.h build/tray-art.o src/panel/tray-art.h
@@ -399,13 +399,24 @@ KDE_SOURCES := oxygen=https://invent.kde.org/plasma/oxygen.git@4ac6bae59ccc4140c
                kguiaddons=https://invent.kde.org/frameworks/kguiaddons.git@3309faa29c96ee580b313c7b4ab0ac08038386c1 \
                libplasma=https://invent.kde.org/plasma/libplasma.git@refs/tags/v6.4.6
 .PHONY: kde-sources update-oxygen assets
+# The artwork's sources: the Plasma theme and colour scheme come from THEME_SOURCE,
+# the icon theme from ICON_THEME. Changing any of them regenerates assets/.
+THEME_SOURCE ?= oxygen
+PLASMA_THEME ?= oxygen
+ICON_THEME ?= oxygen-icons
+COLOR_SCHEME ?= Oxygen
+PLASMA_DIR := $(THEME_SOURCE)/desktoptheme/$(PLASMA_THEME)
+COLOR_FILE := $(THEME_SOURCE)/color-schemes/$(COLOR_SCHEME).colors
+THEME_ENV := PLASMA_DIR="$(PLASMA_DIR)" ICON_DIR="$(ICON_THEME)" COLOR_FILE="$(COLOR_FILE)"
+THEME_KEY := $(PLASMA_DIR) $(ICON_THEME) $(COLOR_FILE)
+$(shell mkdir -p build; [ "$$(cat build/theme.stamp 2>/dev/null)" = "$(THEME_KEY)" ] || echo "$(THEME_KEY)" >build/theme.stamp)
 kde-sources:
 	@for s in $(KDE_SOURCES); do dir=$${s%%=*}; spec=$${s#*=}; [ -d $$dir ] && continue; \
 	  echo "Fetching $$dir"; git init -q $$dir && git -C $$dir remote add origin $${spec%@*} && \
 	  git -C $$dir fetch -q --depth 1 origin $${spec##*@} && git -C $$dir checkout -q FETCH_HEAD || { rm -rf $$dir; exit 1; }; done
-ASSETS := assets/oxygen-panel/pieces.tsv assets/oxygen-panel/solid/pieces.tsv \
-          assets/oxygen-buttons/close_active@2x.png \
-          assets/oxygen-tray/colors assets/oxygen/places/folder/256.png assets/oxygen-tasks/pieces.tsv
+ASSETS := assets/panel/pieces.tsv assets/panel/solid/pieces.tsv \
+          assets/buttons/close_active@2x.png \
+          assets/tray/colors assets/icons/places/folder/256.png assets/tasks/pieces.tsv
 assets: $(ASSETS)
 # Moves every checkout to upstream's latest commit and regenerates the artwork;
 # copy the printed commits into KDE_SOURCES to keep them.
@@ -418,30 +429,30 @@ update-oxygen: kde-sources
 build/panel-export: src/dock/export.cpp
 	@mkdir -p build
 	$(CXX) -std=c++17 -O2 $< $$(pkg-config --cflags --libs Qt6Svg Qt6Gui) "-Wl,-rpath,$$(pkg-config --variable=libdir Qt6Gui)" -o $@
-assets/oxygen-panel/pieces.tsv: build/panel-export | kde-sources
-	./build/panel-export oxygen/desktoptheme/oxygen/widgets/panel-background.svg assets/oxygen-panel
+assets/panel/pieces.tsv: build/panel-export build/theme.stamp | kde-sources
+	./build/panel-export $(PLASMA_DIR)/widgets/panel-background.svg assets/panel
 # The opaque panel pixels Plasma cross-fades in as panelOpacity rises (Panel.qml:166-180):
 # solid/widgets/panel-background.svg is the same frame without the themed 70% body opacity, and
 # keeps the theme's solid/ override convention inside the panel assets directory.
-assets/oxygen-panel/solid/pieces.tsv: build/panel-export | kde-sources
-	./build/panel-export oxygen/desktoptheme/oxygen/solid/widgets/panel-background.svg assets/oxygen-panel/solid
+assets/panel/solid/pieces.tsv: build/panel-export build/theme.stamp | kde-sources
+	./build/panel-export $(PLASMA_DIR)/solid/widgets/panel-background.svg assets/panel/solid
 
 KCOLORS := kguiaddons/src/colors
 build/buttons-export: src/buttons/export.cpp src/buttons/kguiaddons_export.h | kde-sources
 	@mkdir -p build
 	$(CXX) -std=c++17 -O2 -Isrc/buttons -I$(KCOLORS) src/buttons/export.cpp $(KCOLORS)/kcolorutils.cpp $(KCOLORS)/kcolorspaces.cpp $$(pkg-config --cflags --libs Qt6Gui) "-Wl,-rpath,$$(pkg-config --variable=libdir Qt6Gui)" -o $@
-assets/oxygen-buttons/close_active@2x.png: build/buttons-export
-	QT_QPA_PLATFORM=offscreen ./build/buttons-export assets/oxygen-buttons
+assets/buttons/close_active@2x.png: build/buttons-export build/theme.stamp
+	QT_QPA_PLATFORM=offscreen ./build/buttons-export assets/buttons
 
 build/svg-filter: src/svg-filter.cpp
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) $< -lz -o $@
 
-assets/oxygen-tray/colors: assets/build-tray.sh build/svg-filter | kde-sources
-	bash assets/build-tray.sh
+assets/tray/colors: assets/build-tray.sh build/svg-filter build/theme.stamp | kde-sources
+	$(THEME_ENV) bash assets/build-tray.sh
 
-assets/oxygen/places/folder/256.png: assets/build-oxygen.sh build/svg-filter | kde-sources
-	bash assets/build-oxygen.sh places/folder
+assets/icons/places/folder/256.png: assets/build-icons.sh build/svg-filter build/theme.stamp | kde-sources
+	$(THEME_ENV) bash assets/build-icons.sh places/folder
 
 # --- tests (no privileged writes) ---
 build/wifi-events-test: tests/wifi-events.cpp src/menubar/wifi-events.hpp
@@ -535,7 +546,7 @@ build/panel-mask-stretch: scripts/panel-raster-render.cpp build/panel-mask-stret
 
 .PHONY: probe-panel-mask-stretch
 probe-panel-mask-stretch: build/panel-mask-stretch
-	./build/panel-mask-stretch assets/oxygen-panel
+	./build/panel-mask-stretch assets/panel
 
 build/panel-raster-probe.o: scripts/panel-raster.c
 	@mkdir -p build
@@ -601,14 +612,14 @@ test-status-tracking: build/menubar-status-test build/menubar-status-test.dylib 
 
 test: test-status-tracking
 
-test: all build/mak4 build/panel-preview-test build/panel-row-test build/task-applet-test build/panel-items-test build/panel-test build/panel-background-test build/backup-test build/preview-test build/wifi-events-test build/clock-test build/panel-appearance-test build/menubar-wifi-native-test build/menubar-events-test build/menubar-icon-host-test build/menubar-layers-test build/menubar-control-port-test assets/oxygen-panel/pieces.tsv assets/oxygen-panel/solid/pieces.tsv
+test: all build/mak4 build/panel-preview-test build/panel-row-test build/task-applet-test build/panel-items-test build/panel-test build/panel-background-test build/backup-test build/preview-test build/wifi-events-test build/clock-test build/panel-appearance-test build/menubar-wifi-native-test build/menubar-events-test build/menubar-icon-host-test build/menubar-layers-test build/menubar-control-port-test assets/panel/pieces.tsv assets/panel/solid/pieces.tsv
 	./build/panel-preview-test "$(CURDIR)"
 	./build/panel-row-test
 	./build/reveal-state-test
 	./build/dock-import-page-test
 	./build/space-windows-test
 	MAK4_PANEL_CHANNEL=titles-fixture ./build/native-titles-test
-	./build/task-applet-test "$(CURDIR)/assets/oxygen-tasks"
+	./build/task-applet-test "$(CURDIR)/assets/tasks"
 	./build/panel-items-test
 	./build/panel-test
 	./build/panel-background-test
@@ -618,7 +629,7 @@ test: all build/mak4 build/panel-preview-test build/panel-row-test build/task-ap
 	./build/menubar-wifi-native-test
 	./build/menubar-events-test
 	./build/menubar-icon-host-test
-	./build/menubar-layers-test "$(CURDIR)/assets/oxygen-panel"
+	./build/menubar-layers-test "$(CURDIR)/assets/panel"
 	bash tests/menubar-control-port.sh
 	./build/backup-test
 	./build/preview-test
@@ -1168,7 +1179,7 @@ build/tray-battery-test: tests/tray-battery.c src/panel/tray-art.h src/panel/tra
 
 .PHONY: test-tray-battery
 test-tray-battery: build/tray-battery-test assets
-	./build/tray-battery-test assets/oxygen-tray
+	./build/tray-battery-test assets/tray
 test: test-tray-battery
 
 build/tray-sound-test: tests/tray-sound.c src/panel/tray-sound.h build/tray-sound.o
@@ -1200,7 +1211,7 @@ build/tray-applets-test: tests/tray-applets.c src/panel/tray-applets.h src/panel
 
 .PHONY: test-tray-applets
 test-tray-applets: build/tray-applets-test assets
-	./build/tray-applets-test assets/oxygen-tray
+	./build/tray-applets-test assets/tray
 test: test-tray-applets
 
 build/tray-expander-test: tests/tray-expander.m src/panel/tray-expander.h src/panel/tray-art.h build/tray-expander.o build/tray-art.o build/icon-highlight.o
@@ -1208,7 +1219,7 @@ build/tray-expander-test: tests/tray-expander.m src/panel/tray-expander.h src/pa
 
 .PHONY: test-tray-expander
 test-tray-expander: build/tray-expander-test assets
-	./build/tray-expander-test assets/oxygen-tray
+	./build/tray-expander-test assets/tray
 test: test-tray-expander
 
 build/battery-icon.o: src/menubar/battery-icon.c src/menubar/battery-icon.h
@@ -1541,9 +1552,9 @@ test-panel-fallback: build/panel-fallback-test build/PanelReopen.app/Contents/Ma
 build/tasks-export: src/panel/tasks-export.cpp
 	@mkdir -p build
 	$(CXX) -std=c++17 -O2 $< $$(pkg-config --cflags --libs Qt6Svg Qt6Gui) "-Wl,-rpath,$$(pkg-config --variable=libdir Qt6Gui)" -o $@
-assets/oxygen-tasks/pieces.tsv: build/tasks-export | kde-sources
-	QT_QPA_PLATFORM=offscreen ./build/tasks-export oxygen/desktoptheme/oxygen/widgets/tasks.svg assets/oxygen-tasks
-	QT_QPA_PLATFORM=offscreen ./build/tasks-export --frames oxygen/desktoptheme/oxygen/widgets/tasks.svg assets/oxygen-tasks 16 96
+assets/tasks/pieces.tsv: build/tasks-export build/theme.stamp | kde-sources
+	QT_QPA_PLATFORM=offscreen ./build/tasks-export $(PLASMA_DIR)/widgets/tasks.svg assets/tasks
+	QT_QPA_PLATFORM=offscreen ./build/tasks-export --frames $(PLASMA_DIR)/widgets/tasks.svg assets/tasks 16 96
 
 build/task-applet-test: tests/task-applet.mm tests/check.hpp src/panel/dock-items.mm src/panel/dock-items.hpp $(TASK_APPLET_DEPS) build/raster-cache.o build/icon-highlight.o build/launch-environment.o
 	@mkdir -p build

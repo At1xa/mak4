@@ -14,7 +14,7 @@ autohide=''
 
 dock() {
 	luajit "$installed/src/runtime" "$installed" "$state" run \
-	    dock-background 0 "$1" "$installed/assets/oxygen-panel"
+	    dock-background 0 "$1" "$installed/assets/panel"
 }
 inspect() { "$installed/build/dock-call" "$port" "$1"; }
 cleanup() {
