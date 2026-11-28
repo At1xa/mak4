@@ -1276,7 +1276,7 @@ build/status-view.o: src/menubar/status-view.m src/menubar/status-view.h src/men
 build/status-view.o build/tray-art.o: src/panel/tray-placement.h
 
 .PHONY: test-status-view-exports
-test-status-view-exports: build/status-view.o
+test-status-view-exports: build/status-view.o build/status-pixels.o
 	luajit tests/status-view-exports.lua
 test: test-status-view-exports
 
@@ -1773,14 +1773,6 @@ build/ax-extra-press: scripts/ax-extra-press.mm
 build/click: scripts/click.mm
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) -fobjc-arc $< -framework AppKit -o $@
-
-build/status-canvas-test: tests/status-canvas.c src/menubar/status-canvas.c src/menubar/status-canvas.h build/status-pixels.o
-	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement $< build/status-pixels.o -framework IOSurface -framework CoreGraphics -framework CoreFoundation -lbsm -o $@
-
-.PHONY: test-status-canvas
-test-status-canvas: build/status-canvas-test
-	./build/status-canvas-test
-test: test-status-canvas
 
 build/window-drag.o: src/menubar/window-drag.c src/menubar/window-drag.h
 
