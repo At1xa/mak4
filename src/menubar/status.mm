@@ -1,3 +1,4 @@
+#include "../objc.h"
 #include "command-reply.h"
 // Opt-in status surface preview. Rehosts this process's native status item views in themed
 // panels on the configured bar edge. The native bar, its reservation and the original status
@@ -34,7 +35,6 @@
 #include "status-transport.h"
 #include "popup-anchor.hpp"
 #include "popup-content.h"
-#include "../objc.h"
 #include "native-events.h"
 #include "../panel/icon-highlight.h"
 #ifndef MAK4_STATUS_CLASS

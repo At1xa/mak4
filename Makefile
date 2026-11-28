@@ -1905,7 +1905,7 @@ build/icon-owner.o build/source-layout-bridge.o build/composition-cache.o \
 	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc -c $< -o $@
 
 # Runtime modules moved from Objective-C to C: Cocoa may throw through them.
-OBJC_C := build/status-view.o build/status-slot.o build/status-registration.o build/popup-hold.o build/menu-model.o build/native-titles.o build/native-events.o
+OBJC_C := build/status-view.o build/status-slot.o build/status-registration.o build/popup-hold.o build/menu-model.o build/native-titles.o build/native-events.o build/menu-accessibility.o build/menu-view.o build/menu-session.o build/menu-input.o build/popup-menu.o
 $(OBJC_C):
 	@mkdir -p build
 	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fexceptions -fblocks -c $(filter %.c,$^) -o $@
@@ -2018,9 +2018,7 @@ build/weak-ivar.o: src/menubar/weak-ivar.c src/menubar/weak-ivar.h
 	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -fvisibility=hidden -c $< -o $@
 
 build/menubar-bar.dylib: build/menu-accessibility.o
-build/menu-accessibility.o: src/menubar/menu-accessibility.m src/menubar/menu-accessibility.h src/menubar/weak-ivar.h
-	@mkdir -p build
-	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -fobjc-arc -fvisibility=hidden -c $< -o $@
+build/menu-accessibility.o: src/menubar/menu-accessibility.c src/objc.h src/menubar/menu-accessibility.h src/menubar/weak-ivar.h
 
 build/menu-accessibility-test: tests/menu-accessibility.m build/menu-accessibility.o build/weak-ivar.o
 	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -fobjc-arc $< build/menu-accessibility.o build/weak-ivar.o -framework AppKit -o $@
@@ -2029,9 +2027,7 @@ test-menu-accessibility: build/menu-accessibility-test
 	./build/menu-accessibility-test
 test-suite: test-menu-accessibility
 
-build/popup-menu.o: src/menubar/popup-menu.m src/menubar/popup-menu.h src/menubar/weak-ivar.h
-	@mkdir -p build
-	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -fobjc-arc -fobjc-arc-exceptions -fvisibility=hidden -c $< -o $@
+build/popup-menu.o: src/menubar/popup-menu.c src/objc.h src/menubar/popup-menu.h src/menubar/weak-ivar.h
 
 build/popup-menu-test: tests/popup-menu.m build/popup-menu.o build/weak-ivar.o
 	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -fobjc-arc -fobjc-arc-exceptions $< build/popup-menu.o build/weak-ivar.o -framework AppKit -o $@
@@ -2064,9 +2060,7 @@ test-menu-model: build/menu-model-test
 test-suite: test-menu-model
 
 build/menubar-bar.dylib: build/menu-view.o
-build/menu-view.o: src/menubar/menu-view.m src/menubar/menu-view.h src/menubar/menu-model.h src/menubar/menu-accessibility.h
-	@mkdir -p build
-	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -fobjc-arc -fobjc-arc-exceptions -fvisibility=hidden -c $< -o $@
+build/menu-view.o: src/menubar/menu-view.c src/objc.h src/menubar/menu-view.h src/menubar/menu-model.h src/menubar/menu-accessibility.h
 
 build/menu-view-test: tests/menu-view.m build/menu-view.o build/menu-model.o build/menu-accessibility.o build/weak-ivar.o
 	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -fobjc-arc -fobjc-arc-exceptions $< build/menu-view.o build/menu-model.o build/menu-accessibility.o build/weak-ivar.o -framework AppKit -framework CoreText -o $@
@@ -2086,9 +2080,7 @@ test-popup-hold: build/popup-hold-test
 test-suite: test-popup-hold
 
 build/menubar-bar.dylib: build/menu-session.o
-build/menu-session.o: src/menubar/menu-session.m src/menubar/menu-session.h src/menubar/menu-view.h src/menubar/menu-model.h src/menubar/popup-hold.h
-	@mkdir -p build
-	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -fobjc-arc -fobjc-arc-exceptions -fvisibility=hidden -c $< -o $@
+build/menu-session.o: src/menubar/menu-session.c src/objc.h src/menubar/menu-session.h src/menubar/menu-view.h src/menubar/menu-model.h src/menubar/popup-hold.h
 
 build/menu-session-test: tests/menu-session.m build/menu-session.o build/menu-input.o build/menu-sources.o build/native-events.o build/popup-menu.o build/menu-view.o build/menu-model.o build/menu-accessibility.o build/weak-ivar.o build/popup-hold.o
 	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -fobjc-arc -fobjc-arc-exceptions $< build/menu-session.o build/menu-input.o build/menu-sources.o build/native-events.o build/popup-menu.o build/menu-view.o build/menu-model.o build/menu-accessibility.o build/weak-ivar.o build/popup-hold.o -framework AppKit -framework CoreText -o $@
@@ -2100,9 +2092,7 @@ test-suite: test-menu-session
 build/native-events.o: src/menubar/native-events.c src/objc.h src/menubar/native-events.h
 
 build/menubar-bar.dylib: build/menu-input.o
-build/menu-input.o: src/menubar/menu-input.m src/menubar/menu-sources.h src/menubar/menu-input.h src/menubar/menu-session.h src/menubar/menu-model.h src/menubar/menu-view.h src/menubar/native-events.h src/menubar/popup-menu.h src/menubar/panel-geometry.h
-	@mkdir -p build
-	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -fobjc-arc -fobjc-arc-exceptions -fvisibility=hidden -c $< -o $@
+build/menu-input.o: src/menubar/menu-input.c src/objc.h src/menubar/menu-sources.h src/menubar/menu-input.h src/menubar/menu-session.h src/menubar/menu-model.h src/menubar/menu-view.h src/menubar/native-events.h src/menubar/popup-menu.h src/menubar/panel-geometry.h
 
 build/command-reply.o: src/menubar/command-reply.c src/menubar/command-reply.h src/objc.h
 	@mkdir -p build
