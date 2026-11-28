@@ -17,11 +17,13 @@ checks shipped product contracts without a live session.
 .Cm make test
 stops at the first failure.
 .Pp
-Independent lifetime fixtures run with at most five jobs.
-Cases using the same
-runtime control service stay serial.
-After a failure, make waits for fixtures
-already running and returns nonzero.
+Production artifacts build before the test schedule starts.
+Independent
+contracts share at most five jobs, including lifetime fixtures.
+Cases using
+the same runtime control service stay serial.
+After a failure, make waits for
+fixtures already running and returns nonzero.
 .Pp
 A test is one program in
 .Pa tests/ .
