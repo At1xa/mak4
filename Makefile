@@ -1152,7 +1152,11 @@ build/status-launch.o: src/panel/status-launch.m src/panel/status-launch.h src/p
 build/status-launch-fixture.o: src/panel/status-launch.m src/panel/status-launch.h src/panel/status-record.h
 	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc -Dproc_pidpath=fixture_proc_pidpath -c $< -o $@
 
-build/status-launch-test: tests/status-launch.m build/status-launch-fixture.o build/status-record.o
+build/status-launch-child: tests/status-launch-child.c
+	@mkdir -p build
+	$(CC) -std=c99 -O2 -Wall -Wextra $< -o $@
+
+build/status-launch-test: tests/status-launch.m build/status-launch-fixture.o build/status-record.o build/status-launch-child
 	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc $< build/status-launch-fixture.o build/status-record.o -framework Foundation -o $@
 
 .PHONY: test-status-launch
