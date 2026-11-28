@@ -2140,3 +2140,10 @@ test: test-panel-theme
 test-icon-lookup: build/icon-lookup
 	luajit tests/icon-lookup.lua build/icon-lookup
 test: test-icon-lookup
+
+build/probe-surface-inuse: scripts/probe-surface-inuse.c build/status-pixels.o
+	$(CC) -arch $(ARCH) -O2 -Isrc/menubar $< build/status-pixels.o -framework IOSurface -framework CoreGraphics -framework CoreFoundation -lbsm -o $@
+.PHONY: probe-surface-inuse
+probe-surface-inuse: build/probe-surface-inuse
+	@mkdir -p build/probe
+	./build/probe-surface-inuse > build/probe/surface-inuse.txt
