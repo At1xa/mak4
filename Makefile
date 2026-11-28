@@ -1205,7 +1205,7 @@ test-suite: test-status-created
 
 build/menubar-status.dylib build/menubar-status-test.dylib: $(STATUS_MODELS) build/popup-material.o src/menubar/popup-material.h
 
-build/status-registration.o: src/menubar/status-registration.m src/menubar/status-registration.h
+build/status-registration.o: src/menubar/status-registration.c src/objc.h src/menubar/status-registration.h
 
 build/status-registration-test: tests/status-registration.m build/status-registration.o
 	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc $< build/status-registration.o -framework AppKit -o $@
@@ -1900,12 +1900,12 @@ test-suite: test-popup-material
 build/icon-owner.o build/source-layout-bridge.o build/composition-cache.o \
     build/fade-sources.o build/status-accessibility.o \
     build/tray-accessibility.o build/tray-layout.o build/status-launch.o \
-    build/status-registration.o build/status-views.o build/tray-expander.o:
+    build/status-views.o build/tray-expander.o:
 	@mkdir -p build
 	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc -c $< -o $@
 
 # Runtime modules moved from Objective-C to C: Cocoa may throw through them.
-OBJC_C := build/status-view.o build/status-slot.o
+OBJC_C := build/status-view.o build/status-slot.o build/status-registration.o build/popup-hold.o build/menu-model.o build/native-titles.o
 $(OBJC_C):
 	@mkdir -p build
 	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fexceptions -fblocks -c $(filter %.c,$^) -o $@
@@ -2054,9 +2054,7 @@ test-status-entry: build/status-entry-test
 test-suite: test-status-entry
 
 build/menubar-bar.dylib: build/menu-model.o
-build/menu-model.o: src/menubar/menu-model.m src/menubar/menu-model.h
-	@mkdir -p build
-	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -fobjc-arc -fobjc-arc-exceptions -fvisibility=hidden -c $< -o $@
+build/menu-model.o: src/menubar/menu-model.c src/objc.h src/menubar/menu-model.h
 
 build/menu-model-test: tests/menu-model.m build/menu-model.o
 	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -fobjc-arc -fobjc-arc-exceptions $< build/menu-model.o -framework AppKit -framework CoreText -o $@
@@ -2078,9 +2076,7 @@ test-menu-view: build/menu-view-test
 test-suite: test-menu-view
 
 build/menubar-bar.dylib: build/popup-hold.o
-build/popup-hold.o: src/menubar/popup-hold.m src/menubar/popup-hold.h
-	@mkdir -p build
-	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -fobjc-arc -fobjc-arc-exceptions -fvisibility=hidden -c $< -o $@
+build/popup-hold.o: src/menubar/popup-hold.c src/objc.h src/menubar/popup-hold.h
 
 build/popup-hold-test: tests/popup-hold.m build/popup-hold.o
 	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -fobjc-arc -fobjc-arc-exceptions $< build/popup-hold.o -framework AppKit -o $@
@@ -2142,9 +2138,7 @@ build/status-notice-live-test: tests/status-notice-live.m build/status-notice.o
 test-status-notice-live: build/status-notice-live-test
 	MAK4_PANEL_CHANNEL=notice-fixture ./build/status-notice-live-test
 
-build/native-titles.o: src/menubar/native-titles.m src/menubar/native-titles.h src/menubar/appkit-method.h
-	@mkdir -p build
-	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -fobjc-arc -c $< -o $@
+build/native-titles.o: src/menubar/native-titles.c src/objc.h src/menubar/native-titles.h src/menubar/appkit-method.h
 
 build/appkit-method.o: src/menubar/appkit-method.c src/menubar/appkit-method.h
 	@mkdir -p build
