@@ -445,11 +445,15 @@ build/buttons-export: src/buttons/export.cpp src/buttons/kguiaddons_export.h | k
 assets/buttons/close_active@2x.png: build/buttons-export build/theme.stamp
 	QT_QPA_PLATFORM=offscreen ./build/buttons-export assets/buttons
 
+build/icon-lookup: src/icon-lookup.c src/arg.h
+	@mkdir -p build
+	$(CC) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement $< -o $@
+
 build/svg-filter: src/svg-filter.cpp
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) $< -lz -o $@
 
-assets/tray/colors: assets/build-tray.sh build/svg-filter build/theme.stamp | kde-sources
+assets/tray/colors: assets/build-tray.sh build/svg-filter build/icon-lookup build/theme.stamp | kde-sources
 	$(THEME_ENV) bash assets/build-tray.sh
 
 assets/icons/places/folder/256.png: assets/build-icons.sh build/svg-filter build/theme.stamp | kde-sources
@@ -2131,3 +2135,8 @@ build/panel-theme-test: tests/panel-theme.c build/panel-theme.o
 test-panel-theme: build/panel-theme-test
 	./build/panel-theme-test
 test: test-panel-theme
+
+.PHONY: test-icon-lookup
+test-icon-lookup: build/icon-lookup
+	luajit tests/icon-lookup.lua build/icon-lookup
+test: test-icon-lookup
