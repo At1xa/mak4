@@ -417,10 +417,12 @@ THEME_SOURCE ?= oxygen
 PLASMA_THEME ?= oxygen
 ICON_THEME ?= oxygen-icons
 COLOR_SCHEME ?= Oxygen
+# An Aurorae decoration directory for the window buttons; empty draws Oxygen's.
+DECORATION ?=
 PLASMA_DIR := $(THEME_SOURCE)/desktoptheme/$(PLASMA_THEME)
 COLOR_FILE := $(THEME_SOURCE)/color-schemes/$(COLOR_SCHEME).colors
 THEME_ENV := PLASMA_DIR="$(PLASMA_DIR)" ICON_DIR="$(ICON_THEME)" COLOR_FILE="$(COLOR_FILE)"
-THEME_KEY := $(PLASMA_DIR) $(ICON_THEME) $(COLOR_FILE)
+THEME_KEY := $(PLASMA_DIR) $(ICON_THEME) $(COLOR_FILE) $(DECORATION)
 # KSvg falls back to Breeze for artwork a theme does not ship (Breeze Light and Dark
 # carry only colours), and recolours stylesheets with the theme's colours, or the
 # selected colour scheme for a theme without them.
@@ -460,8 +462,16 @@ KCOLORS := kguiaddons/src/colors
 build/buttons-export: src/buttons/export.cpp src/buttons/kguiaddons_export.h | kde-sources
 	@mkdir -p build
 	$(CXX) -std=c++17 -O2 -Isrc/buttons -I$(KCOLORS) src/buttons/export.cpp $(KCOLORS)/kcolorutils.cpp $(KCOLORS)/kcolorspaces.cpp $$(pkg-config --cflags --libs Qt6Gui) "-Wl,-rpath,$$(pkg-config --variable=libdir Qt6Gui)" -o $@
-assets/buttons/close_active@2x.png: build/buttons-export build/theme.stamp
-	QT_QPA_PLATFORM=offscreen ./build/buttons-export assets/buttons
+assets/buttons/close_active@2x.png: $(if $(DECORATION),build/aurorae-export,build/buttons-export) build/theme.stamp
+	QT_QPA_PLATFORM=offscreen $(if $(DECORATION),./build/aurorae-export "$(DECORATION)",./build/buttons-export) assets/buttons
+
+build/aurorae-export: src/buttons/aurorae-export.cpp
+	@mkdir -p build
+	$(CXX) -std=c++17 -O2 $< $$(pkg-config --cflags --libs Qt6Svg Qt6Gui) "-Wl,-rpath,$$(pkg-config --variable=libdir Qt6Gui)" -o $@
+.PHONY: test-aurorae-export
+test-aurorae-export: build/aurorae-export
+	luajit tests/aurorae-export.lua build/aurorae-export
+test: test-aurorae-export
 
 build/icon-lookup: src/icon-lookup.c src/arg.h
 	@mkdir -p build
