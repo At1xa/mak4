@@ -266,9 +266,10 @@ STATUS_MODELS := build/status-order-key.o build/status-lifecycle.o build/status-
 
 build/status-model.o: src/menubar/status-model.c src/menubar/status-model.h src/menubar/status-contract.h
 
-build/popup-material.o: src/menubar/popup-material.m src/menubar/popup-material.h
+build/popup-material.o: src/menubar/popup-material.c src/menubar/popup-material.h src/objc.h
 
-build/popup-content.o: src/menubar/popup-content.m src/menubar/popup-content.h src/menubar/popup-place.h
+build/popup-content.o: src/menubar/popup-content.c src/menubar/popup-content.h src/menubar/popup-place.h src/objc.h
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -c $< -o $@
 
 build/status-order.o: src/menubar/status-order.c src/menubar/status-order.h
 
@@ -1883,8 +1884,15 @@ build/layer-roots.o build/reveal-state.o build/companion-policy.o build/window-d
 	@mkdir -p build
 	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -c $< -o $@
 
-build/popup-material.o build/popup-content.o:
-	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc -c $< -o $@
+build/popup-material.o:
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -fblocks -c $< -o $@
+
+build/popup-material-test: tests/popup-material.m build/popup-material.o
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc $< build/popup-material.o -framework AppKit -framework QuartzCore -o $@
+.PHONY: test-popup-material
+test-popup-material: build/popup-material-test
+	./build/popup-material-test
+test: test-popup-material
 
 build/icon-owner.o build/source-layout-bridge.o build/composition-cache.o \
     build/fade-sources.o build/status-accessibility.o \
@@ -2094,9 +2102,9 @@ build/menu-input.o: src/menubar/menu-input.m src/menubar/menu-sources.h src/menu
 	@mkdir -p build
 	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -fobjc-arc -fobjc-arc-exceptions -fvisibility=hidden -c $< -o $@
 
-build/command-reply.o: src/menubar/command-reply.m src/menubar/command-reply.h
+build/command-reply.o: src/menubar/command-reply.c src/menubar/command-reply.h src/objc.h
 	@mkdir -p build
-	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -fobjc-arc -c $< -o $@
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -c $< -o $@
 
 build/command-reply-test: tests/command-reply.m build/command-reply.o
 	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -fobjc-arc $< build/command-reply.o -framework Foundation -o $@
@@ -2186,3 +2194,11 @@ build/probe-surface-inuse: scripts/probe-surface-inuse.c build/status-pixels.o
 probe-surface-inuse: build/probe-surface-inuse
 	@mkdir -p build/probe
 	./build/probe-surface-inuse > build/probe/surface-inuse.txt
+
+# Runtime objects converted to C. dyld never unloads an image with Objective-C
+# metadata, so these must stay free of it (optimization: per-app stale images).
+OBJC_FREE := build/command-reply.o build/popup-content.o build/popup-material.o
+.PHONY: test-objc-free
+test-objc-free: $(OBJC_FREE)
+	@for o in $(OBJC_FREE); do if otool -l $$o | grep -q __objc; then echo "FAIL: $$o has Objective-C metadata"; exit 1; fi; done; echo "PASS: $(words $(OBJC_FREE)) runtime objects carry no Objective-C metadata"
+test: test-objc-free
