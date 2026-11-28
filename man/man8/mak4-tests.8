@@ -63,6 +63,10 @@ Checks the manuals in
 .Pa man/
 with mandoc.
 With quire and the Markdown sources, the target also compares the manuals with the sources.
+.It Cm make test-objc-free
+Rejects Objective-C metadata in converted runtime objects, which must remain
+unloadable.
+An unreadable object also fails the check.
 .It Cm make test-live
 Foreground windows, real menus and signed test owners.
 Includes the windowless tray fixture that opens popups at simulated panel slots.

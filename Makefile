@@ -2178,8 +2178,18 @@ probe-surface-inuse: build/probe-surface-inuse
 
 # Runtime objects converted to C. dyld never unloads an image with Objective-C
 # metadata, so these must stay free of it (optimization: per-app stale images).
-OBJC_FREE := build/command-reply.o build/popup-content.o build/popup-material.o
+OBJC_FREE := build/command-reply.o build/popup-content.o build/popup-material.o \
+    build/status-order-key.o build/status-model.o build/status-contract.o \
+    build/status-order.o build/status-ax-target.o build/status-pixels.o \
+    build/status-canvas.o build/status-transport.o build/status-offer.o \
+    build/menu-sources.o build/control-client.o build/reveal-state.o \
+    build/tray-metrics.o build/tray-grid.o build/popup-place.o \
+    build/reveal-notice.o build/layer-roots.o build/kawase.o \
+    build/filter-chain.o build/calls.o build/window-drag.o \
+    build/server-channel.o build/companion-policy.o build/import-page.o \
+    build/dock-lifecycle.o build/frame-gate.o build/minimize-target.o \
+    build/minimize-targets.o
 .PHONY: test-objc-free
 test-objc-free: $(OBJC_FREE)
-	@for o in $(OBJC_FREE); do if otool -l $$o | grep -q __objc; then echo "FAIL: $$o has Objective-C metadata"; exit 1; fi; done; echo "PASS: $(words $(OBJC_FREE)) runtime objects carry no Objective-C metadata"
+	luajit tests/objc-free.lua $(OBJC_FREE)
 test: test-objc-free
