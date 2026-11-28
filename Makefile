@@ -238,7 +238,7 @@ probe-buttons-restore: build/buttons-restore-probe
 	@mkdir -p build/probe
 	./build/buttons-restore-probe "$(PREFIX)/libexec/mak4/build/window-buttons.dylib" "$(PREFIX)/libexec/mak4/assets/buttons" > build/probe/buttons-restore.txt
 
-SERVER_OBJECTS := build/reveal-notice.o build/layer-roots.o build/reveal-state.o build/kawase.o build/filter-chain.o build/calls.o build/window-drag.o build/server-channel.o
+SERVER_OBJECTS := build/reveal-notice.o build/reveal-state.o build/kawase.o build/filter-chain.o build/calls.o build/window-drag.o build/server-channel.o
 
 build/filter-chain.o: src/menubar/filter-chain.c src/menubar/filter-chain.h
 
@@ -256,9 +256,9 @@ build/kawase.o: src/menubar/kawase.c src/menubar/kawase.h src/menubar/filter-cha
 
 build/companion-policy.o: src/menubar/companion-policy.c src/menubar/companion-policy.h
 
-build/menubar.dylib: src/menubar/runtime.cpp build/raster-cache.o build/companion-policy.o $(SERVER_OBJECTS) src/menubar/kawase.h src/menubar/window-drag.h src/menubar/server-channel.h src/menubar/server-skylight.hpp src/menubar/server-outputs.hpp src/menubar/server-menu-status.hpp src/menubar/server-companions.hpp src/menubar/server-visibility.hpp src/menubar/server-tracking.hpp src/menubar/reveal-state.h src/dock/frame.hpp src/iconcache.hpp
+build/menubar.dylib: src/menubar/runtime.cpp build/companion-policy.o $(SERVER_OBJECTS) src/menubar/kawase.h src/menubar/window-drag.h src/menubar/server-channel.h src/menubar/server-skylight.hpp src/menubar/server-outputs.hpp src/menubar/server-menu-status.hpp src/menubar/server-companions.hpp src/menubar/server-visibility.hpp src/menubar/server-tracking.hpp src/menubar/reveal-state.h src/iconcache.hpp
 	@mkdir -p build
-	$(CXX) $(DYLIB) $< build/raster-cache.o build/companion-policy.o $(SERVER_OBJECTS) $(CACHE_LIBS) -framework IOSurface -Wl,-exported_symbol,_menubar_run -framework Metal -framework Foundation -o $@
+	$(CXX) $(DYLIB) $< build/companion-policy.o $(SERVER_OBJECTS) -framework CoreFoundation -framework CoreGraphics -framework IOSurface -Wl,-exported_symbol,_menubar_run -framework Metal -framework Foundation -o $@
 
 # Oxygen status icons, loaded into ControlCenter and TextInputMenuAgent.
 ICON_OWNER := build/icon-owner.o build/status-contract.o build/module-icons.o
@@ -656,7 +656,7 @@ test-status-tracking: build/menubar-status-test
 
 test: test-status-tracking
 
-test: all build/mak4 test-panel-preview test-panel-row build/task-applet-test build/panel-items-test build/panel-test build/panel-background-test build/backup-test build/preview-test build/wifi-events-test build/clock-test build/panel-appearance-test build/menubar-wifi-native-test build/menubar-events-test build/menubar-icon-host-test build/menubar-layers-test assets/panel/pieces.tsv assets/panel/solid/pieces.tsv
+test: all build/mak4 test-panel-preview test-panel-row build/task-applet-test build/panel-items-test build/panel-test build/panel-background-test build/backup-test build/preview-test build/wifi-events-test build/clock-test build/panel-appearance-test build/menubar-wifi-native-test build/menubar-events-test build/menubar-icon-host-test assets/panel/pieces.tsv assets/panel/solid/pieces.tsv
 	./build/reveal-state-test
 	./build/dock-import-page-test
 	./build/space-windows-test
@@ -671,7 +671,6 @@ test: all build/mak4 test-panel-preview test-panel-row build/task-applet-test bu
 	./build/menubar-wifi-native-test
 	./build/menubar-events-test
 	./build/menubar-icon-host-test
-	./build/menubar-layers-test "$(CURDIR)/assets/panel"
 	./build/backup-test
 	./build/preview-test
 
@@ -1472,9 +1471,6 @@ build/menubar-wifi-native-test: tests/menubar-wifi-native.mm src/menubar/icons.c
 
 
 
-build/menubar-layers-test: tests/menubar-layers.mm src/menubar/runtime.cpp build/raster-cache.o $(SERVER_OBJECTS) src/dock/frame.hpp src/iconcache.hpp build/companion-policy.o
-	@mkdir -p build
-	$(CXX) -arch arm64e $(CXXFLAGS) -Wno-auto-var-id $< build/raster-cache.o build/companion-policy.o $(SERVER_OBJECTS) $(CACHE_LIBS) -framework Foundation -framework QuartzCore -framework IOSurface -framework Metal -o $@
 
 
 # Independent panel task model: public LaunchServices/Workspace, no native Dock host.
@@ -1852,7 +1848,7 @@ build/import-page.o build/calls.o build/dock-lifecycle.o build/frame-gate.o \
 	@mkdir -p build
 	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -c $< -o $@
 
-build/layer-roots.o build/reveal-state.o build/companion-policy.o build/window-drag.o build/server-channel.o \
+build/reveal-state.o build/companion-policy.o build/window-drag.o build/server-channel.o \
     build/minimize-target.o build/minimize-targets.o:
 	@mkdir -p build
 	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -c $< -o $@
@@ -1953,7 +1949,6 @@ build/tray-metrics.o: src/panel/tray-metrics.c src/panel/tray-grid.h
 
 build/reveal-state.o: src/menubar/reveal-state.c src/menubar/reveal-state.h
 
-build/layer-roots.o: src/menubar/layer-roots.c src/menubar/layer-roots.h
 
 build/status-slot.o: src/menubar/status-slot.m src/menubar/status-slot.h
 	@mkdir -p build
@@ -2128,7 +2123,7 @@ build/reveal-notice-test: tests/reveal-notice.c src/menubar/reveal-notice.c src/
 test-reveal-notice: build/reveal-notice-test
 	./build/reveal-notice-test
 test: test-reveal-notice
-build/menubar.dylib build/menubar-layers-test: src/menubar/reveal-notice.h
+build/menubar.dylib: src/menubar/reveal-notice.h
 
 .PHONY: test-panel-source-reveal
 test-panel-source-reveal: build/native-titles-test build/panel-reveal-live-test
@@ -2176,7 +2171,7 @@ OBJC_FREE := build/command-reply.o build/popup-content.o build/popup-material.o 
     build/status-canvas.o build/status-transport.o build/status-offer.o \
     build/menu-sources.o build/control-client.o build/reveal-state.o \
     build/tray-metrics.o build/tray-grid.o build/popup-place.o \
-    build/reveal-notice.o build/layer-roots.o build/kawase.o \
+    build/reveal-notice.o build/kawase.o \
     build/filter-chain.o build/calls.o build/window-drag.o \
     build/server-channel.o build/companion-policy.o build/import-page.o \
     build/dock-lifecycle.o build/frame-gate.o build/minimize-target.o \

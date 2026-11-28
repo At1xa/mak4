@@ -14,8 +14,8 @@
 #include <unistd.h>
 
 #define CHECK(e) do { if (!(e)) { \
-	fprintf(stderr, "%s:%d: %s\n", __FILE__, __LINE__, #e); \
-	exit(1); \
+    fprintf(stderr, "%s:%d: %s\n", __FILE__, __LINE__, #e); \
+    exit(1); \
 } } while (0)
 
 static char directory[] = "/private/tmp/mak4-replay.XXXXXX";
@@ -124,12 +124,14 @@ fixture_nftw(const char *path,
 static int
 fixture_rename(const char *from, const char *to)
 {
-	char a[PATH_MAX], b[PATH_MAX], token[128], command[256], report[PATH_MAX];
+	char a[PATH_MAX], b[PATH_MAX], token[128], command[256];
+	char report[PATH_MAX];
 	FILE *file;
 	int count, result;
 
 	result = rename(mapped(from, a), mapped(to, b));
-	if (result || strlen(to) < 8 || strcmp(to + strlen(to) - 8, ".request"))
+	if (result || strlen(to) < 8 ||
+	    strcmp(to + strlen(to) - 8, ".request"))
 		return result;
 	file = fixture_fopen(to, "r");
 	CHECK(file && fgets(token, sizeof(token), file));
@@ -150,7 +152,8 @@ fixture_rename(const char *from, const char *to)
 
 static int
 fixture_spawn(pid_t *pid, const char *program,
-    const posix_spawn_file_actions_t *actions, const posix_spawnattr_t *attributes,
+    const posix_spawn_file_actions_t *actions,
+    const posix_spawnattr_t *attributes,
     char *const arguments[], char *const environment[])
 {
 	char *child[] = {"/usr/bin/true", NULL};
@@ -159,7 +162,8 @@ fixture_spawn(pid_t *pid, const char *program,
 	CHECK(atoi(arguments[1]) == getpid());
 	CHECK(strstr(arguments[2], "/runtime-new.dylib"));
 	CHECK(!arguments[3]);
-	return posix_spawn(pid, child[0], actions, attributes, child, environment);
+	return posix_spawn(pid, child[0], actions, attributes, child,
+	    environment);
 }
 
 #define fopen fixture_fopen
@@ -229,7 +233,8 @@ main(void)
 
 	CHECK(replace("kawase-status", assets, current, current) == 0);
 	expect("runtime-new.request\tkawase-status\n");
-	CHECK(replace("outputs-retire 10 20 30 48", assets, current, old) == 0);
+	CHECK(replace("outputs-retire 10 20 30 48", assets, current,
+	    old) == 0);
 	expect("runtime-old.request\tretire\n"
 	    "runtime-new.request\toutputs-retire 10 20 30 48\n");
 	saved = record_for(DEST "/outputs");
@@ -247,6 +252,7 @@ main(void)
 	expect("runtime-old.request\tretire\n"
 	    "runtime-new.request\tkawase-status\n");
 	CHECK(nftw(directory, unlink_entry, 16, FTW_DEPTH | FTW_PHYS) == 0);
-	puts("PASS: replacement replays exact retirement; restore and a new server do not");
+	puts("PASS: replacement replays exact retirement; restore and "
+	    "a new server do not");
 	return 0;
 }
