@@ -9,6 +9,7 @@
 #include <CoreGraphics/CoreGraphics.h>
 #include <CoreText/CoreText.h>
 #include <dispatch/dispatch.h>
+#include <dlfcn.h>
 #include <math.h>
 #include <objc/message.h>
 #include <objc/runtime.h>
@@ -20,6 +21,8 @@
 #include <unistd.h>
 
 #include "../objc.h"
+#include "../inject/calls.h"
+#include "../inject/unload.h"
 #include "command-reply.h"
 #include "menu-accessibility.h"
 #include "menu-control.h"
@@ -64,6 +67,9 @@ static id configuration, font, foreground, model, published;
 static CGFloat height, start;
 static int installed, flushpending, overview;
 static unsigned long rebuilds, lines, observing, attributed;
+/* 1 while an unload is scheduled, 2 once committed (unload.h). */
+static int pending;
+static CFMessagePortRef control;
 /* A panel press's timeline (systemUptime, as the press event's timestamp):
  * delivered when its queued open starts, prepared when the menu is handed
  * to AppKit. */
@@ -72,6 +78,7 @@ static struct {
 	unsigned long opens;
 } timing = {-1, 0, -1, -1, -1, 0, 0};
 
+const char *mak4_menubar_bar_call(const char *command, const char *argument);
 static void publish(int retiring);
 static void schedule(void);
 static void layout(void);
@@ -394,17 +401,30 @@ popup(id view, CGRect rect, id source)
 	    CGPoint, anchor, id, remote ? 0 : view);
 }
 
+/* Leaves the image's call group, exceptions included. */
+static void
+leave(int *entered)
+{
+	if (*entered)
+		dispatch_group_leave(mak4_calls());
+}
+
 static void
 track(id view, long index)
 {
+	/* A nested tracking loop runs main-queue work, an unload step
+	 * included: the group holds it back until tracking returns. */
+	int entered __attribute__((cleanup(leave))) = 0;
 	/* Held locally: opening a dynamic menu can rebuild entries. */
-	id held __attribute__((cleanup(releasing))) = data(view)->entries ?
-	    (id)CFRetain(data(view)->entries) : 0;
+	id held __attribute__((cleanup(releasing))) = 0;
 	const struct Mak4MenuEntry *entry;
 	id item, source, menu;
 	CGRect rect;
 	long position;
 
+	dispatch_group_enter(mak4_calls());
+	entered = 1;
+	held = data(view)->entries ? (id)CFRetain(data(view)->entries) : 0;
 	entry = held ? mak4_menu_model_entry(held, (unsigned long)index) : NULL;
 	if (!entry || (!data(view)->remote && !MSG(id, view, "window")))
 		return;
@@ -616,16 +636,20 @@ static void
 schedule(void)
 {
 	if (!MSG(BOOL, CLS("NSThread"), "isMainThread")) {
+		dispatch_group_enter(mak4_calls());
 		dispatch_async(dispatch_get_main_queue(), ^{
 			schedule();
+			dispatch_group_leave(mak4_calls());
 		});
 		return;
 	}
 	if (flushpending)
 		return;
 	flushpending = 1;
+	dispatch_group_enter(mak4_calls());
 	CFRunLoopPerformBlock(CFRunLoopGetMain(), kCFRunLoopCommonModes, ^{
 		flush();
+		dispatch_group_leave(mak4_calls());
 	});
 	CFRunLoopWakeUp(CFRunLoopGetMain());
 }
@@ -781,8 +805,11 @@ retirekey(void)
 	return sel_registerName("mak4MenubarBarRetire");
 }
 
+static void retire(void);
+
+/* A newer build retires this one through the slot. */
 static void (^const retireblock)(void) = ^{
-	restore(0);
+	retire();
 };
 
 static void
@@ -830,6 +857,30 @@ restore(int keepcache)
 	if (objc_getAssociatedObject(NSApp, retirekey()) == (id)retireblock)
 		objc_setAssociatedObject(NSApp, retirekey(), 0,
 		    OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+/*
+ * The image's last changes before it unloads, on the main queue: nothing
+ * may point into it. It stays while the runtime is on again, a menu is
+ * open, or objects of its classes live on.
+ */
+static int
+ready(void)
+{
+	if (installed || mak4_menu_session.view)
+		return 0;
+	return mak4_popup_hold_remove() && mak4_native_events_remove() &&
+	    mak4_menu_view_clear() && mak4_menu_ax_clear() &&
+	    mak4_menu_model_clear() && mak4_popup_menu_clear();
+}
+
+/* Off for good: restore the owner, then unload once its calls drain. */
+static void
+retire(void)
+{
+	restore(0);
+	mak4_unload_later((const void *)&mak4_menubar_bar_call, control,
+	    mak4_calls(), ready, &pending);
 }
 
 static void
@@ -1043,6 +1094,7 @@ remoteopen(const char *argument)
 	if (!view)
 		return "ERROR: no such menu source.\n";
 	CFRetain(view);
+	dispatch_group_enter(mak4_calls());
 	mak4_menu_defer(^{
 		struct Mak4MenuSession *s = &mak4_menu_session;
 
@@ -1056,6 +1108,7 @@ remoteopen(const char *argument)
 			MSG1(void, view, "openIndex:", long, index);
 		}
 		CFRelease(view);
+		dispatch_group_leave(mak4_calls());
 	});
 	return "PASS: menu opening.\n";
 }
@@ -1142,7 +1195,7 @@ answer(void *context)
 	else if (!strcmp(c->command, "remote-layout"))
 		c->reply = remotelayout(c->argument);
 	else if (!strcmp(c->command, "restore")) {
-		restore(0);
+		retire();
 		snprintf(c->text, sizeof(c->text), "PASS: menu preview removed; "
 		    "native title lifecycle restored, nativeTitleWindows=%lu.\n",
 		    mak4_native_titles_windows());
@@ -1164,14 +1217,14 @@ mak4_menubar_bar_call(const char *command, const char *argument)
 {
 	struct Call c = {command, argument ? argument : "", NULL, {0}};
 
+	if (__atomic_load_n(&pending, __ATOMIC_RELAXED) == 2)
+		return "ERROR: menu runtime unloading.\n";
 	if (MSG(BOOL, CLS("NSThread"), "isMainThread"))
 		answer(&c);
 	else
 		dispatch_sync_f(dispatch_get_main_queue(), &c, answer);
 	return mak4_command_reply("bar", c.reply);
 }
-
-static CFMessagePortRef control;
 
 __attribute__((constructor)) static void
 listen(void)

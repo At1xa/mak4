@@ -215,13 +215,15 @@ build/runtime-unload-test: tests/runtime-unload.m
 	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc $< -framework AppKit -o $@
 
 .PHONY: test-runtime-unload
-UNLOAD_TESTS := test-unload-buttons test-unload-preview test-unload-services test-unload-tile test-unload-background
+UNLOAD_TESTS := test-unload-bar test-unload-buttons test-unload-preview test-unload-services test-unload-tile test-unload-background
 LIFETIME_TESTS := test-runtime-unload test-server-unload test-folder-watch test-preview test-status-launch test-panel-process
 test-lifetimes-run: $(LIFETIME_TESTS)
-test-runtime-unload: build/runtime-unload-test build/window-buttons.dylib build/finder-preview.dylib build/dock-services.dylib build/dock-tile.dylib build/dock-background.dylib
+test-runtime-unload: build/runtime-unload-test build/menubar-bar.dylib build/window-buttons.dylib build/finder-preview.dylib build/dock-services.dylib build/dock-tile.dylib build/dock-background.dylib
 	+luajit tests/time-budget.lua 5 test-runtime-unload -- $(MAKE) -j5 $(UNLOAD_TESTS) AUTO_INSTALL=0
 
 .PHONY: $(UNLOAD_TESTS)
+test-unload-bar: build/runtime-unload-test build/menubar-bar.dylib
+	MAK4_PANEL_CHANNEL=unload-bar ./build/runtime-unload-test build/menubar-bar.dylib mak4_menubar_bar_call restore tests/bar-unload
 test-unload-buttons: build/runtime-unload-test build/window-buttons.dylib
 	./build/runtime-unload-test build/window-buttons.dylib mak4_buttons_call restore assets/buttons
 	./build/runtime-unload-test build/window-buttons.dylib mak4_buttons_call release assets/buttons
@@ -1058,11 +1060,11 @@ BAR_OBJECTS := build/bar.o build/command-reply.o build/native-titles.o \
     build/menu-accessibility.o build/menu-model.o build/menu-view.o \
     build/menu-session.o build/menu-input.o build/native-events.o \
     build/popup-menu.o build/popup-hold.o build/menu-sources.o \
-    build/work-area.o build/menu-control.o
+    build/work-area.o build/menu-control.o build/calls.o
 build/menubar-bar.dylib: $(BAR_OBJECTS)
 	@mkdir -p build
 	$(CC) -arch $(ARCH) -dynamiclib -Wl,-S $(BAR_OBJECTS) $(CACHE_LIBS) -framework AppKit -framework QuartzCore -framework CoreText -framework ColorSync -o $@
-build/bar.o: src/menubar/bar.c src/objc.h src/menubar/command-reply.h src/menubar/menu-accessibility.h src/menubar/menu-control.h src/menubar/menu-input.h src/menubar/menu-model.h src/menubar/menu-session.h src/menubar/menu-sources.h src/menubar/menu-view.h src/menubar/native-events.h src/menubar/native-titles.h src/menubar/panel-geometry.h src/menubar/panel-image.h src/menubar/popup-anchor.h src/menubar/popup-hold.h src/menubar/popup-menu.h src/menubar/remote.h src/menubar/spaces.h src/menubar/surface.h src/menubar/work-area.h src/panel/applet-hover.h
+build/bar.o: src/menubar/bar.c src/objc.h src/inject/calls.h src/inject/unload.h src/menubar/command-reply.h src/menubar/menu-accessibility.h src/menubar/menu-control.h src/menubar/menu-input.h src/menubar/menu-model.h src/menubar/menu-session.h src/menubar/menu-sources.h src/menubar/menu-view.h src/menubar/native-events.h src/menubar/native-titles.h src/menubar/panel-geometry.h src/menubar/panel-image.h src/menubar/popup-anchor.h src/menubar/popup-hold.h src/menubar/popup-menu.h src/menubar/remote.h src/menubar/spaces.h src/menubar/surface.h src/menubar/work-area.h src/panel/applet-hover.h
 build/popup-anchor.o: src/menubar/popup-anchor.c src/objc.h src/menubar/popup-anchor.h src/menubar/popup-place.h
 build/work-area.o: src/menubar/work-area.c src/objc.h src/menubar/work-area.h
 build/applet-hover.o: src/panel/applet-hover.c src/objc.h src/panel/applet-hover.h src/panel/icon-highlight.h
@@ -2033,10 +2035,10 @@ build/weak-ivar.o: src/menubar/weak-ivar.c src/menubar/weak-ivar.h
 	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -fvisibility=hidden -c $< -o $@
 
 build/menubar-bar.dylib: build/menu-accessibility.o
-build/menu-accessibility.o: src/menubar/menu-accessibility.c src/objc.h src/menubar/menu-accessibility.h src/menubar/weak-ivar.h
+build/menu-accessibility.o: src/menubar/menu-accessibility.c src/objc.h src/inject/calls.h src/menubar/menu-accessibility.h src/menubar/weak-ivar.h
 
-build/menu-accessibility-test: tests/menu-accessibility.m build/menu-accessibility.o build/weak-ivar.o
-	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -fobjc-arc $< build/menu-accessibility.o build/weak-ivar.o -framework AppKit -o $@
+build/menu-accessibility-test: tests/menu-accessibility.m build/menu-accessibility.o build/calls.o build/weak-ivar.o
+	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -fobjc-arc $< build/menu-accessibility.o build/calls.o build/weak-ivar.o -framework AppKit -o $@
 .PHONY: test-menu-accessibility
 test-menu-accessibility: build/menu-accessibility-test
 	./build/menu-accessibility-test
@@ -2077,8 +2079,8 @@ test-suite: test-menu-model
 build/menubar-bar.dylib: build/menu-view.o
 build/menu-view.o: src/menubar/menu-view.c src/objc.h src/menubar/menu-view.h src/menubar/menu-model.h src/menubar/menu-accessibility.h
 
-build/menu-view-test: tests/menu-view.m build/menu-view.o build/menu-model.o build/menu-accessibility.o build/weak-ivar.o
-	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -fobjc-arc -fobjc-arc-exceptions $< build/menu-view.o build/menu-model.o build/menu-accessibility.o build/weak-ivar.o -framework AppKit -framework CoreText -o $@
+build/menu-view-test: tests/menu-view.m build/menu-view.o build/menu-model.o build/menu-accessibility.o build/calls.o build/weak-ivar.o
+	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -fobjc-arc -fobjc-arc-exceptions $< build/menu-view.o build/menu-model.o build/menu-accessibility.o build/calls.o build/weak-ivar.o -framework AppKit -framework CoreText -o $@
 .PHONY: test-menu-view
 test-menu-view: build/menu-view-test
 	./build/menu-view-test
@@ -2097,8 +2099,8 @@ test-suite: test-popup-hold
 build/menubar-bar.dylib: build/menu-session.o
 build/menu-session.o: src/menubar/menu-session.c src/objc.h src/menubar/menu-session.h src/menubar/menu-view.h src/menubar/menu-model.h src/menubar/popup-hold.h
 
-build/menu-session-test: tests/menu-session.m build/menu-session.o build/menu-input.o build/menu-sources.o build/native-events.o build/popup-menu.o build/menu-view.o build/menu-model.o build/menu-accessibility.o build/weak-ivar.o build/popup-hold.o
-	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -fobjc-arc -fobjc-arc-exceptions $< build/menu-session.o build/menu-input.o build/menu-sources.o build/native-events.o build/popup-menu.o build/menu-view.o build/menu-model.o build/menu-accessibility.o build/weak-ivar.o build/popup-hold.o -framework AppKit -framework CoreText -o $@
+build/menu-session-test: tests/menu-session.m build/menu-session.o build/menu-input.o build/menu-sources.o build/native-events.o build/popup-menu.o build/menu-view.o build/menu-model.o build/menu-accessibility.o build/calls.o build/weak-ivar.o build/popup-hold.o
+	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -fobjc-arc -fobjc-arc-exceptions $< build/menu-session.o build/menu-input.o build/menu-sources.o build/native-events.o build/popup-menu.o build/menu-view.o build/menu-model.o build/menu-accessibility.o build/calls.o build/weak-ivar.o build/popup-hold.o -framework AppKit -framework CoreText -o $@
 .PHONY: test-menu-session
 test-menu-session: build/menu-session-test
 	./build/menu-session-test
