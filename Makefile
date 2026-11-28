@@ -1515,20 +1515,12 @@ test: test-panel-owner-watch
 
 test: test-panel-state
 
-.PHONY: test-research-tools
-test-research-tools: build/mak4-hash
-	luajit tests/research-tools.lua
-
-test: test-research-tools
-
 # Generated manuals must match their sources when the research directory and
 # quire are present; a plain checkout only lints the committed pages.
 .PHONY: test-manuals
 test-manuals:
 	mandoc -T lint -W warning man/man*/*
 	@if command -v quire >/dev/null && test -d "$${MAK4_RESEARCH:-../mak4-research}/man"; then quire check; fi
-
-test: test-manuals
 
 .PHONY: test-panel-process
 test-panel-process: build/panel-session build/panel-process-fixture

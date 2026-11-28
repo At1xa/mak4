@@ -13,7 +13,7 @@
 .Op Cm AUTO_INSTALL=0
 .Sh DESCRIPTION
 .Cm make test
-builds and runs every test that needs no live session.
+checks shipped product contracts without a live session.
 .Cm make test
 stops at the first failure.
 .Pp
@@ -50,8 +50,9 @@ Panel row: 1 passed, 1 failed
 .Ss Targets
 .Bl -tag -width Ds
 .It Cm make test
-Every test that needs no live session, and
-.Cm test-manuals .
+Product boundary tests that need no live session.
+Manual checks run separately with
+.Cm make test-manuals .
 .It Cm make test-panel-row , Cm make test-panel-preview
 Shared clock and row rendering and panel preview checks.
 Related module targets include these checks; a full run executes each once.
