@@ -1,4 +1,3 @@
-#include <mach/mach_time.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -193,52 +192,10 @@ clear_padding(void)
 	mak4_status_canvas_clear(&canvas);
 }
 
-static void
-benchmark(int cached, int changing)
-{
-	struct Mak4StatusCanvas canvas = {0};
-	mach_timebase_info_data_t timebase;
-	IOSurfaceRef current = NULL, candidate;
-	CGContextRef context;
-	uint64_t start, elapsed;
-	unsigned i;
-
-	start = mach_absolute_time();
-	for (i = 0; i < 10000; i++) {
-		if (cached) {
-			candidate = frame(&canvas, 44, current,
-			    changing && (i & 1));
-		} else {
-			candidate = mak4_status_pixels_create(44, 44);
-			CHECK(candidate);
-			context = mak4_status_pixels_lock(candidate);
-			CHECK(context);
-			paint(context, changing && (i & 1));
-			CHECK(mak4_status_pixels_unlock(candidate, context));
-		}
-		CHECK(candidate);
-		CHECK(mak4_status_pixels_equal(candidate, current) >= 0);
-		if (current)
-			CFRelease(current);
-		current = candidate;
-	}
-	elapsed = mach_absolute_time() - start;
-	mach_timebase_info(&timebase);
-	printf("%s %s: %.2f us/frame\n", cached ? "canvas" : "direct",
-	    changing ? "changing" : "unchanged",
-	    (double)elapsed * timebase.numer / timebase.denom / 1e7);
-	CFRelease(current);
-	mak4_status_canvas_clear(&canvas);
-}
-
 int
 main(void)
 {
 	verify();
 	clear_padding();
-	benchmark(0, 0);
-	benchmark(1, 0);
-	benchmark(0, 1);
-	benchmark(1, 1);
 	return 0;
 }
