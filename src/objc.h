@@ -30,4 +30,13 @@
         sel_registerName(s), (a1), (a2), (a3), (a4))
 #define CLS(name) ((id)objc_getClass(name))
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+/* Runs work(context); nonzero when it threw (objc-try.cpp). */
+int mak4_try(void (*work)(void *), void *context);
+#ifdef __cplusplus
+}
+#endif
+
 #endif

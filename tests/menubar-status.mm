@@ -10,6 +10,7 @@
 #include <string>
 #include "../src/menubar/remote-surface.hpp"
 #include "../src/menubar/status-pixels.h"
+#include "../src/menubar/status-canvas.h"
 #include "../src/menubar/status-view.h"
 #include "../src/menubar/hosted-panel.h"
 using Call=const char *(*)(const char *,const char *);
