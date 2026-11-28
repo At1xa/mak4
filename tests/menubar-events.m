@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../src/objc.h"
 #include "../src/menubar/native-events.h"
 
 #define CHECK(e) do { \

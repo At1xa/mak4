@@ -41,6 +41,12 @@
 #else
 #define OBJ(T) id
 #endif
+/* A parameter type, where function pointer types must match. */
+#ifdef __OBJC__
+#define ARG(T) T *
+#else
+#define ARG(T) id
+#endif
 #if defined(__OBJC__) && __has_feature(objc_arc)
 #define PTR(o) ((__bridge void *)(o))
 #else

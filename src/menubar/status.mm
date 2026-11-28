@@ -34,6 +34,7 @@
 #include "status-transport.h"
 #include "popup-anchor.hpp"
 #include "popup-content.h"
+#include "../objc.h"
 #include "native-events.h"
 #include "../panel/icon-highlight.h"
 #ifndef MAK4_STATUS_CLASS

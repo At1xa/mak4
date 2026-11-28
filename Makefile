@@ -1905,7 +1905,7 @@ build/icon-owner.o build/source-layout-bridge.o build/composition-cache.o \
 	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc -c $< -o $@
 
 # Runtime modules moved from Objective-C to C: Cocoa may throw through them.
-OBJC_C := build/status-view.o build/status-slot.o build/status-registration.o build/popup-hold.o build/menu-model.o build/native-titles.o
+OBJC_C := build/status-view.o build/status-slot.o build/status-registration.o build/popup-hold.o build/menu-model.o build/native-titles.o build/native-events.o
 $(OBJC_C):
 	@mkdir -p build
 	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fexceptions -fblocks -c $(filter %.c,$^) -o $@
@@ -2097,9 +2097,7 @@ test-menu-session: build/menu-session-test
 	./build/menu-session-test
 test-suite: test-menu-session
 
-build/native-events.o: src/menubar/native-events.m src/menubar/native-events.h
-	@mkdir -p build
-	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -fobjc-arc -fobjc-arc-exceptions -fvisibility=hidden -c $< -o $@
+build/native-events.o: src/menubar/native-events.c src/objc.h src/menubar/native-events.h
 
 build/menubar-bar.dylib: build/menu-input.o
 build/menu-input.o: src/menubar/menu-input.m src/menubar/menu-sources.h src/menubar/menu-input.h src/menubar/menu-session.h src/menubar/menu-model.h src/menubar/menu-view.h src/menubar/native-events.h src/menubar/popup-menu.h src/menubar/panel-geometry.h
