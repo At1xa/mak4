@@ -17,6 +17,12 @@ checks shipped product contracts without a live session.
 .Cm make test
 stops at the first failure.
 .Pp
+Independent lifetime fixtures run with at most five jobs.
+Cases using the same
+runtime control service stay serial.
+After a failure, make waits for fixtures
+already running and returns nonzero.
+.Pp
 A test is one program in
 .Pa tests/ .
 A test calls the functions of one module.
@@ -56,6 +62,22 @@ Manual checks run separately with
 .It Cm make test-panel-row , Cm make test-panel-preview
 Shared clock and row rendering and panel preview checks.
 Related module targets include these checks; a full run executes each once.
+.It Cm make test-lifetimes
+Runs runtime unload, server unload, folder watch, preview, status launch and
+panel process fixtures concurrently.
+Every fixture owns its files and processes.
+Runtime unload uses deferred windows that never appear on screen.
+Each runtime copy has a unique control-service name and is removed on exit.
+.It Cm make test-status-order-runtime
+Waits for exact tray metadata and restored native views with a three-second
+bound.
+.It Cm build/native-titles-test
+Preserves menu policy and actions across two retirement cycles and two menu
+changes per cycle.
+.It Cm make test-native-events-live
+Opens real menus to check native key and mouse tracking.
+The default suite checks event dispatch, forwarding and hook restoration
+in-process without opening menus.
 .It Cm make test-status-drawing
 Windowless tray pixels, forwarded clicks, popup anchors and restoration.
 Opens popups at simulated panel positions; run as a live check.
