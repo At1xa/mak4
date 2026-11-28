@@ -67,6 +67,12 @@ With quire and the Markdown sources, the target also compares the manuals with t
 Rejects Objective-C metadata in converted runtime objects, which must remain
 unloadable.
 An unreadable object also fails the check.
+.It Cm make test-windowserver-replace
+Checks retirement requests across runtime replacement with temporary staging
+files and a disposable child in place of the injector.
+Explicit restore, new retirement settings and another server PID cannot
+replay stale settings.
+The fixture never contacts WindowServer.
 .It Cm make test-live
 Foreground windows, real menus and signed test owners.
 Includes the windowless tray fixture that opens popups at simulated panel slots.

@@ -2185,3 +2185,11 @@ OBJC_FREE := build/command-reply.o build/popup-content.o build/popup-material.o 
 test-objc-free: $(OBJC_FREE)
 	luajit tests/objc-free.lua $(OBJC_FREE)
 test: test-objc-free
+
+build/windowserver-replace-test: tests/windowserver-replace.c src/windowserver.c src/util.c src/util.h
+	@mkdir -p build
+	$(CC) -std=c99 -O2 -Wall -Wextra -Wno-deprecated-declarations $< src/util.c -o $@
+.PHONY: test-windowserver-replace
+test-windowserver-replace: build/windowserver-replace-test
+	./build/windowserver-replace-test
+test: test-windowserver-replace
