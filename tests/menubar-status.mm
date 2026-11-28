@@ -9,6 +9,7 @@
 #include <stdexcept>
 #include <string>
 #include "../src/objc.h"
+#include "../src/objc.h"
 #include "../src/menubar/remote-surface.hpp"
 #include "../src/menubar/status-pixels.h"
 #include "../src/menubar/status-canvas.h"

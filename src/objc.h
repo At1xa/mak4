@@ -74,8 +74,10 @@ id objc_loadWeakRetained(id *location);
 #ifdef __cplusplus
 extern "C" {
 #endif
-/* Runs work(context); nonzero when it threw (objc-try.cpp). */
-int mak4_try(void (*work)(void *), void *context);
+/* Runs work(context); nonzero when it threw (objc-try.cpp, linked into
+ * each converted module). */
+__attribute__((visibility("hidden"))) int mak4_try(void (*work)(void *),
+    void *context);
 #ifdef __cplusplus
 }
 #endif
