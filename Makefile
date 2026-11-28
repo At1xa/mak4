@@ -1275,13 +1275,10 @@ build/status-view.o: src/menubar/status-view.m src/menubar/status-view.h src/men
 
 build/status-view.o build/tray-art.o: src/panel/tray-placement.h
 
-build/status-render-test: tests/status-render.m build/status-view.o build/status-canvas.o build/status-pixels.o
-	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc $< build/status-view.o build/status-canvas.o build/status-pixels.o -framework AppKit -framework QuartzCore -framework IOSurface -lbsm -o $@
-
-.PHONY: test-status-render
-test-status-render: build/status-render-test
-	MAK4_PANEL_CHANNEL=render ./build/status-render-test
-test: test-status-render
+.PHONY: test-status-view-exports
+test-status-view-exports: build/status-view.o
+	luajit tests/status-view-exports.lua
+test: test-status-view-exports
 
 build/status-window-input-test: tests/status-window-input.c build/status-pixels.o
 	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra $< build/status-pixels.o -framework AppKit -framework IOSurface -lbsm -o $@
@@ -1461,9 +1458,9 @@ build/menubar-control-port-test: tests/menubar-control-port.mm src/menubar/contr
 
 
 
-build/menubar-icon-host-test: tests/menubar-icon-host.mm src/menubar/icons.cpp src/menubar/battery-icon.h src/panel/tray-battery.h src/panel/tray-playing.h src/panel/tray-sound.h build/battery-icon.o build/tray-battery.o build/tray-sound.o build/tray-playing.o src/menubar/wifi-events.hpp src/dock/port.hpp src/inject/unload.h src/iconcache.hpp src/menubar/status-pixels.h src/menubar/status-view.h build/status-pixels.o build/status-view.o build/status-canvas.o
+build/menubar-icon-host-test: tests/menubar-icon-host.mm src/menubar/icons.cpp src/menubar/battery-icon.h src/panel/tray-battery.h src/panel/tray-playing.h src/panel/tray-sound.h build/battery-icon.o build/tray-battery.o build/tray-sound.o build/tray-playing.o src/menubar/wifi-events.hpp src/dock/port.hpp src/inject/unload.h src/iconcache.hpp
 	@mkdir -p build
-	$(CXX) -arch arm64e $(CXXFLAGS) -Wno-auto-var-id $< build/clock-line.o build/clock-renderer.o build/clock-layout.o build/status-pixels.o build/status-view.o build/status-canvas.o build/battery-icon.o build/tray-battery.o build/tray-sound.o build/tray-playing.o $(ICON_OWNER) $(CACHE_LIBS) -framework AppKit -framework CoreAudio -framework CoreText -framework IOKit -framework Carbon -framework IOSurface -framework QuartzCore -lbsm build/icon-highlight.o build/tray-art.o -o $@
+	$(CXX) -arch arm64e $(CXXFLAGS) -Wno-auto-var-id $< build/clock-line.o build/clock-renderer.o build/clock-layout.o build/battery-icon.o build/tray-battery.o build/tray-sound.o build/tray-playing.o $(ICON_OWNER) $(CACHE_LIBS) -framework AppKit -framework CoreAudio -framework CoreText -framework IOKit -framework Carbon -framework QuartzCore build/icon-highlight.o build/tray-art.o -o $@
 
 build/menubar-icon-host-test build/menubar-wifi-native-test: src/panel/clock-renderer.hpp
 
