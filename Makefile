@@ -534,6 +534,7 @@ build/panel-image.o: src/menubar/panel-image.cpp src/menubar/panel-image.hpp src
 
 build/raster-stretch.o: src/menubar/raster-stretch.c src/menubar/raster-stretch.h
 build/surface.o: src/menubar/surface.c src/objc.h src/menubar/surface.h src/menubar/panel-geometry.h src/menubar/panel-theme.h
+build/remote.o: src/menubar/remote.c src/objc.h src/menubar/remote.h
 build/spaces.o: src/menubar/spaces.c src/objc.h src/menubar/spaces.h src/menubar/skylight-build.h
 
 build/mask-image.o: src/menubar/mask-image.c src/objc.h src/menubar/mask-image.h
@@ -568,7 +569,7 @@ test-window-coverage: build/window-coverage-test
 	./build/window-coverage-test
 test-suite: test-window-coverage
 
-MENU_PANEL_OBJECTS = build/surface.o build/spaces.o build/panel-image.o build/raster-cache.o build/raster-stretch.o build/mask-image.o build/clock-line.o build/clock-renderer.o build/clock-layout.o build/row-geometry.o build/window-coverage.o build/icon-highlight.o build/panel-appearance.o build/panel-theme.o build/panel-geometry.o
+MENU_PANEL_OBJECTS = build/surface.o build/remote.o build/spaces.o build/panel-image.o build/raster-cache.o build/raster-stretch.o build/mask-image.o build/clock-line.o build/clock-renderer.o build/clock-layout.o build/row-geometry.o build/window-coverage.o build/icon-highlight.o build/panel-appearance.o build/panel-theme.o build/panel-geometry.o
 build/menu-panel.o: $(MENU_PANEL_OBJECTS) Makefile
 	ld -arch $(ARCH) -r -keep_private_externs $(MENU_PANEL_OBJECTS) -o $@
 
@@ -1049,7 +1050,7 @@ test-status-record: build/status-record-test
 	./build/status-record-test
 test-suite: test-status-record
 # Separate, configurable surface; opt-in preview until geometry/status parity is verified.
-MENU_PANEL_DEPS := src/menubar/popup-place.h src/menubar/remote-surface.hpp src/panel/status-notice.h src/menubar/popup-anchor.hpp src/menubar/space-windows.hpp src/menubar/panel-geometry.h src/menubar/panel-background.hpp src/menubar/panel-appearance.h src/menubar/panel-covered.hpp src/menubar/panel-image.hpp src/menubar/native-presentation.hpp src/menubar/spaces.h src/menubar/skylight-build.h src/menubar/native-overview.hpp src/dock/frame.hpp src/iconcache.hpp build/menu-panel.o build/reveal-state.o
+MENU_PANEL_DEPS := src/menubar/popup-place.h src/menubar/remote-surface.hpp src/menubar/remote.h src/panel/status-notice.h src/menubar/popup-anchor.hpp src/menubar/space-windows.hpp src/menubar/panel-geometry.h src/menubar/panel-background.hpp src/menubar/panel-appearance.h src/menubar/panel-covered.hpp src/menubar/panel-image.hpp src/menubar/native-presentation.hpp src/menubar/spaces.h src/menubar/skylight-build.h src/menubar/native-overview.hpp src/dock/frame.hpp src/iconcache.hpp build/menu-panel.o build/reveal-state.o
 build/panel-items build/panel-host-test build/panel-fallback-model-test: src/panel/remote-view.hpp
 build/menubar-bar.dylib: src/menubar/bar.mm src/menubar/work-area.hpp src/menubar/native-titles.h build/native-titles.o build/appkit-method.o src/menubar/popup-menu.h build/popup-menu.o src/menubar/reveal-state.h src/panel/clock-renderer.hpp src/panel/row-geometry.h src/menubar/native-events.h build/native-events.o src/menubar/surface-config.hpp src/menubar/surface.h $(MENU_PANEL_DEPS) | build/mak4-hash
 	@mkdir -p build
@@ -1907,7 +1908,7 @@ build/icon-owner.o build/source-layout-bridge.o build/composition-cache.o \
 	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc -c $< -o $@
 
 # Runtime modules moved from Objective-C to C: Cocoa may throw through them.
-OBJC_C := build/status-view.o build/status-slot.o build/status-registration.o build/popup-hold.o build/menu-model.o build/native-titles.o build/native-events.o build/menu-accessibility.o build/menu-view.o build/menu-session.o build/menu-input.o build/popup-menu.o build/hosted-panel.o build/status-views.o build/status-accessibility.o build/surface.o build/spaces.o
+OBJC_C := build/status-view.o build/status-slot.o build/status-registration.o build/popup-hold.o build/menu-model.o build/native-titles.o build/native-events.o build/menu-accessibility.o build/menu-view.o build/menu-session.o build/menu-input.o build/popup-menu.o build/hosted-panel.o build/status-views.o build/status-accessibility.o build/surface.o build/spaces.o build/remote.o
 $(OBJC_C): build/objc-try.o
 	@mkdir -p build
 	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fexceptions -fblocks -c $(filter %.c,$^) -o $@.c.o
