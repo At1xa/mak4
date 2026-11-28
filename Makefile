@@ -403,10 +403,12 @@ build/transition-probe: scripts/transition-probe.mm src/menubar/native-overview.
 #   oxygen        Plasma theme, colours, look-and-feel   (panel frame)
 #   oxygen-icons  the icon theme                         (tray icons, folder icon)
 #   kguiaddons    KColorUtils                            (window buttons)
+#   ksvg          KSvg 6.19 FrameSvg and colour stylesheets (panel artwork)
 #   libplasma     Plasma 6.4.6 panel geometry            (panel layout)
 KDE_SOURCES := oxygen=https://invent.kde.org/plasma/oxygen.git@4ac6bae59ccc4140cad2dc585f2946aa78f99b7f \
                oxygen-icons=https://invent.kde.org/frameworks/oxygen-icons.git@acf76c74a1ab863a6cdf31d36ec29bbc710eed58 \
                kguiaddons=https://invent.kde.org/frameworks/kguiaddons.git@3309faa29c96ee580b313c7b4ab0ac08038386c1 \
+               ksvg=https://invent.kde.org/frameworks/ksvg.git@dc56f39510e68b916d64530f46dbb296beef95cc \
                libplasma=https://invent.kde.org/plasma/libplasma.git@refs/tags/v6.4.6
 .PHONY: kde-sources update-oxygen assets
 # The artwork's sources: the Plasma theme and colour scheme come from THEME_SOURCE,
@@ -419,6 +421,12 @@ PLASMA_DIR := $(THEME_SOURCE)/desktoptheme/$(PLASMA_THEME)
 COLOR_FILE := $(THEME_SOURCE)/color-schemes/$(COLOR_SCHEME).colors
 THEME_ENV := PLASMA_DIR="$(PLASMA_DIR)" ICON_DIR="$(ICON_THEME)" COLOR_FILE="$(COLOR_FILE)"
 THEME_KEY := $(PLASMA_DIR) $(ICON_THEME) $(COLOR_FILE)
+# KSvg falls back to Breeze for artwork a theme does not ship (Breeze Light and Dark
+# carry only colours), and recolours stylesheets with the theme's colours, or the
+# selected colour scheme for a theme without them.
+FALLBACK_DIR := libplasma/src/desktoptheme/breeze
+theme_svg = $(firstword $(wildcard $(PLASMA_DIR)/$(1)) $(FALLBACK_DIR)/$(1))
+THEME_COLORS := $(firstword $(wildcard $(PLASMA_DIR)/colors $(COLOR_FILE)))
 $(shell mkdir -p build; [ "$$(cat build/theme.stamp 2>/dev/null)" = "$(THEME_KEY)" ] || echo "$(THEME_KEY)" >build/theme.stamp)
 kde-sources:
 	@for s in $(KDE_SOURCES); do dir=$${s%%=*}; spec=$${s#*=}; [ -d $$dir ] && continue; \
@@ -440,13 +448,13 @@ build/panel-export: src/dock/export.cpp
 	@mkdir -p build
 	$(CXX) -std=c++17 -O2 $< $$(pkg-config --cflags --libs Qt6Svg Qt6Gui) "-Wl,-rpath,$$(pkg-config --variable=libdir Qt6Gui)" -o $@
 assets/panel/pieces.tsv: build/panel-export build/theme.stamp | kde-sources
-	./build/panel-export $(PLASMA_DIR)/widgets/panel-background.svg assets/panel
+	./build/panel-export $(call theme_svg,widgets/panel-background.svg) assets/panel $(THEME_COLORS)
 	cp $(PLASMA_DIR)/plasmarc assets/panel/plasmarc
 # The opaque panel pixels Plasma cross-fades in as panelOpacity rises (Panel.qml:166-180):
 # solid/widgets/panel-background.svg is the same frame without the themed 70% body opacity, and
 # keeps the theme's solid/ override convention inside the panel assets directory.
 assets/panel/solid/pieces.tsv: build/panel-export build/theme.stamp | kde-sources
-	./build/panel-export $(PLASMA_DIR)/solid/widgets/panel-background.svg assets/panel/solid
+	./build/panel-export $(call theme_svg,solid/widgets/panel-background.svg) assets/panel/solid $(THEME_COLORS)
 
 KCOLORS := kguiaddons/src/colors
 build/buttons-export: src/buttons/export.cpp src/buttons/kguiaddons_export.h | kde-sources
@@ -581,6 +589,17 @@ build/raster-settle: scripts/panel-raster-render.cpp build/raster-settle.o build
 build/panel-test: tests/panel.cpp tests/check.hpp build/menu-panel.o src/menubar/panel-geometry.h src/menubar/panel-image.hpp src/dock/frame.hpp src/iconcache.hpp
 	@mkdir -p build
 	$(CXX) -arch $(ARCH) $(CXXFLAGS) $< build/menu-panel.o $(CACHE_LIBS) -framework AppKit -o $@
+
+# Breeze, Breeze Light and Breeze Dark through the exporter and frame.hpp.
+build/theme-frames-test: tests/theme-frames.cpp tests/check.hpp src/dock/frame.hpp src/iconcache.hpp
+	$(CXX) -arch $(ARCH) $(CXXFLAGS) $< $(CACHE_LIBS) -o $@
+.PHONY: test-theme-frames
+test-theme-frames: build/theme-frames-test build/panel-export | kde-sources
+	@mkdir -p build/probe/theme-frames
+	QT_QPA_PLATFORM=offscreen ./build/panel-export $(FALLBACK_DIR)/widgets/panel-background.svg build/probe/theme-frames/breeze >/dev/null
+	for t in breeze-light breeze-dark; do QT_QPA_PLATFORM=offscreen ./build/panel-export $(FALLBACK_DIR)/widgets/panel-background.svg build/probe/theme-frames/$$t libplasma/src/desktoptheme/$$t/colors >/dev/null || exit 1; done
+	./build/theme-frames-test build/probe/theme-frames/breeze=239,240,241 build/probe/theme-frames/breeze-light=239,240,241 build/probe/theme-frames/breeze-dark=32,35,38
+test: test-theme-frames
 
 
 build/panel-background-test: tests/panel-background.mm tests/check.hpp src/menubar/panel-geometry.h src/menubar/panel-background.hpp src/menubar/panel-appearance.h src/menubar/panel-covered.hpp src/menubar/surface-config.hpp src/menubar/panel-image.hpp build/menu-panel.o
