@@ -29,7 +29,7 @@ end
 
 local function supervise(dir)
 	local pid = tonumber(run(('(cd %s && exec env MAK4_PANEL_STARTUP=0 '
-	    .. 'MAK4_PANEL_RESTORE=/usr/bin/touch %s /bin/sleep 30) '
+	    .. 'MAK4_PANEL_RESTORE=/usr/bin/touch %s --guard /bin/sleep 30) '
 	    .. '>/dev/null 2>&1 & echo $!'):format(dir, helper)))
 	local host
 	assert(wait(function()

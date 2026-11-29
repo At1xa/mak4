@@ -1,5 +1,6 @@
 /*
- * The panel host's supervisor, recorded as the host's PID. It keeps the host
+ * The supervisor of a panel process, recorded as its PID. With --guard (the
+ * host only) it also restores the desktop. It keeps the host
  * out of the starting shell's session and guarantees the desktop is never
  * left with neither the panel nor the native menu bar and Dock: a host that
  * ends without being stopped (killed, crashed, taken down with whatever
@@ -72,7 +73,13 @@ main(int argc, char **argv)
 	struct sigaction action = {0};
 	time_t started;
 	int status;
+	int guard = 0;
 
+	if (argc > 1 && !strcmp(argv[1], "--guard")) {
+		guard = 1;
+		argv++;
+		argc--;
+	}
 	if (argc < 2)
 		return 2;
 	if (signal(SIGHUP, SIG_IGN) == SIG_ERR) {
@@ -101,7 +108,7 @@ main(int argc, char **argv)
 	while (waitpid(host, &status, 0) < 0)
 		if (errno != EINTR)
 			return 1;
-	if (!stopping && time(NULL) - started >= startup()) {
+	if (guard && !stopping && time(NULL) - started >= startup()) {
 		fprintf(stderr, "panel host ended unexpectedly (%s %d); "
 		    "restoring the native menu bar and Dock\n",
 		    WIFSIGNALED(status) ? "signal" : "status",
