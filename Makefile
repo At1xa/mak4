@@ -1801,9 +1801,9 @@ build/status-swiftui-dispose-probe: scripts/status-swiftui-dispose-probe.c
 build/status-swiftui-dispose-probe.dylib: scripts/status-swiftui-dispose-probe.c $(STATUS_MODELS) build/status-pixels.o
 	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fblocks -dynamiclib -DMAK4_SWIFT_STATUS_OUTPUT='"$(CURDIR)/build/probe/status-model-rebuild/swift.txt"' $< $(STATUS_MODELS) build/status-pixels.o -framework AppKit -framework IOSurface -lobjc -lbsm -o $@
 
-.PHONY: probe-status-swiftui-model probe-status-swiftui-state probe-status-swiftui-popup probe-status-swiftui-input probe-status-swiftui-lifecycle probe-status-swiftui-runtime probe-status-swiftui-accessibility
-probe-status-swiftui-runtime probe-status-swiftui-accessibility: build/menubar-status-test.dylib
-probe-status-swiftui-model probe-status-swiftui-state probe-status-swiftui-popup probe-status-swiftui-input probe-status-swiftui-lifecycle probe-status-swiftui-runtime probe-status-swiftui-accessibility: build/status-swiftui-dispose-probe build/status-swiftui-dispose-probe.dylib
+.PHONY: probe-status-swiftui-model probe-status-swiftui-state probe-status-swiftui-popup probe-status-swiftui-input probe-status-swiftui-lifecycle probe-status-swiftui-runtime probe-status-swiftui-accessibility probe-status-swiftui-late-accessibility
+probe-status-swiftui-runtime probe-status-swiftui-accessibility probe-status-swiftui-late-accessibility: build/menubar-status-test.dylib
+probe-status-swiftui-model probe-status-swiftui-state probe-status-swiftui-popup probe-status-swiftui-input probe-status-swiftui-lifecycle probe-status-swiftui-runtime probe-status-swiftui-accessibility probe-status-swiftui-late-accessibility: build/status-swiftui-dispose-probe build/status-swiftui-dispose-probe.dylib
 	@mkdir -p build/probe/status-model-rebuild/runtime
 	fixture=$$(MAK4_CUSTOM_STATUS_BUILD_ONLY=1 scripts/custom-status-probe); \
 	state=$${MAK4_SWIFT_STATUS_STATE-}; \
@@ -1818,6 +1818,7 @@ probe-status-swiftui-model probe-status-swiftui-state probe-status-swiftui-popup
 	probe-status-swiftui-lifecycle) state=attached; popup=1; input=1; lifecycle=1;; \
 	probe-status-swiftui-runtime) state=attached; popup=1; input=1; lifecycle=1; runtime="$(CURDIR)/build/menubar-status-test.dylib";; \
 	probe-status-swiftui-accessibility) state=attached; popup=1; input=1; lifecycle=1; runtime="$(CURDIR)/build/menubar-status-test.dylib"; ax=1;; \
+	probe-status-swiftui-late-accessibility) state=attached; popup=1; input=1; lifecycle=1; runtime="$(CURDIR)/build/menubar-status-test.dylib"; ax=1; export MAK4_SWIFT_STATUS_LATE_AX=1;; \
 	esac; \
 	MAK4_SWIFT_STATUS_AX="$$ax" MAK4_SWIFT_STATUS_RUNTIME="$$runtime" MAK4_SWIFT_STATUS_STATE="$$state" MAK4_SWIFT_STATUS_POPUP="$$popup" MAK4_SWIFT_STATUS_INPUT="$$input" MAK4_SWIFT_STATUS_LIFECYCLE="$$lifecycle" MAK4_PANEL_CHANNEL=retirement-probe ./build/status-swiftui-dispose-probe "$(CURDIR)/build/status-swiftui-dispose-probe.dylib" "$$fixture" "$(CURDIR)/build/probe/status-model-rebuild/swift-fixture.json"
 
