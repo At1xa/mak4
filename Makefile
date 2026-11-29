@@ -215,10 +215,10 @@ build/runtime-unload-test: tests/runtime-unload.m
 	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc $< -framework AppKit -o $@
 
 .PHONY: test-runtime-unload
-UNLOAD_TESTS := test-unload-bar test-unload-status test-unload-buttons test-unload-preview test-unload-services test-unload-tile test-unload-background
+UNLOAD_TESTS := test-unload-bar test-unload-status test-unload-icons test-unload-buttons test-unload-preview test-unload-services test-unload-tile test-unload-background
 LIFETIME_TESTS := test-runtime-unload test-server-unload test-folder-watch test-preview test-status-launch test-panel-process
 test-lifetimes-run: $(LIFETIME_TESTS)
-test-runtime-unload: build/runtime-unload-test build/menubar-bar.dylib build/menubar-status.dylib build/window-buttons.dylib build/finder-preview.dylib build/dock-services.dylib build/dock-tile.dylib build/dock-background.dylib
+test-runtime-unload: build/runtime-unload-test build/menubar-bar.dylib build/menubar-status.dylib build/menubar-icons.dylib build/window-buttons.dylib build/finder-preview.dylib build/dock-services.dylib build/dock-tile.dylib build/dock-background.dylib
 	+luajit tests/time-budget.lua 5 test-runtime-unload -- $(MAKE) -j5 $(UNLOAD_TESTS) AUTO_INSTALL=0
 
 .PHONY: $(UNLOAD_TESTS)
@@ -226,6 +226,8 @@ test-unload-bar: build/runtime-unload-test build/menubar-bar.dylib
 	MAK4_PANEL_CHANNEL=unload-bar ./build/runtime-unload-test build/menubar-bar.dylib mak4_menubar_bar_call restore tests/bar-unload
 test-unload-status: build/runtime-unload-test build/menubar-status.dylib
 	MAK4_PANEL_CHANNEL=unload-status ./build/runtime-unload-test build/menubar-status.dylib mak4_menubar_status_call restore tests/status-unload
+test-unload-icons: build/runtime-unload-test build/menubar-icons.dylib
+	./build/runtime-unload-test build/menubar-icons.dylib idle release
 test-unload-buttons: build/runtime-unload-test build/window-buttons.dylib
 	./build/runtime-unload-test build/window-buttons.dylib mak4_buttons_call restore assets/buttons
 	./build/runtime-unload-test build/window-buttons.dylib mak4_buttons_call release assets/buttons
