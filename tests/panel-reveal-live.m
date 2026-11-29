@@ -186,13 +186,18 @@ main(int argc, char **argv)
 		unsigned window = 0, candidate, i;
 		unsigned long long space = 0, parent;
 		unsigned long height, publications = 0;
-		double y = 0;
+		double y = 0, hold = 1;
+		char *end;
 		int shown = 0, hidden = 0, held = 0, result = 1;
 		__block BOOL entered = NO;
 		id entering;
 
-		if (argc != 2) {
-			fputs("usage: panel-reveal-live-test INSTALLED_ROOT\n", stderr);
+		if (argc == 3)
+			hold = strtod(argv[2], &end);
+		if ((argc != 2 && argc != 3) || (argc == 3 &&
+		    (!*argv[2] || *end || !isfinite(hold) || hold < 1 || hold > 30))) {
+			fputs("usage: panel-reveal-live-test INSTALLED_ROOT "
+			    "[HOLD_SECONDS]\n", stderr);
 			return 2;
 		}
 		root = @(argv[1]);
@@ -335,7 +340,7 @@ main(int argc, char **argv)
 				printf("toolbarPoint={%.3f,%.3f}\n", toolbarPoint.x,
 				    toolbarPoint.y);
 				held = 1;
-				deadline = [NSDate dateWithTimeIntervalSinceNow:1];
+				deadline = [NSDate dateWithTimeIntervalSinceNow:hold];
 				while (deadline.timeIntervalSinceNow > 0) {
 					pump(.01);
 					if (!sample(window, &y) || y != 0) {
@@ -345,6 +350,7 @@ main(int argc, char **argv)
 						held = 0;
 					}
 				}
+				printf("toolbarHoldSeconds=%.3f held=%d\n", hold, held);
 			}
 			move(away);
 			for (i = 0; i < 250 && !hidden; ++i) {

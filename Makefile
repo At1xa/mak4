@@ -2351,6 +2351,11 @@ test-panel-source-reveal: build/native-titles-test build/panel-reveal-live-test
 	pgrep -fl 'panel-items panel'
 	env -u MAK4_PEAK -u MAK4_MENU_CONFIG -u MAK4_MENUBAR_RC -u MAK4_ICONS_RC -u MAK4_NO_RELAUNCH luajit tests/panel-reveal-live.lua
 
+.PHONY: test-panel-toolbar-hold
+test-panel-toolbar-hold: build/panel-reveal-live-test
+	pgrep -fl 'panel-items panel'
+	env -u MAK4_PEAK -u MAK4_MENU_CONFIG -u MAK4_MENUBAR_RC -u MAK4_ICONS_RC -u MAK4_NO_RELAUNCH luajit tests/panel-reveal-live.lua 3
+
 build/status-order-key.o: src/menubar/status-order-key.c src/menubar/status-order-key.h
 	@mkdir -p build
 	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -c $< -o $@
