@@ -21,6 +21,7 @@ static void milestone(const char *name){
 #include "owner-watch.h"
 #include "docking.h"
 #include "space-state.h"
+#include "space-fronts.h"
 #include "dock-session.h"
 #include "minimize-targets.h"
 #include "input-region.h"
@@ -712,22 +713,7 @@ static NSString *drawnApplet(NSDictionary *item){
 // Spaces not visited since the host started: the owner of each Space's topmost ordinary
 // window, which is the app WindowServer makes active when the Space is entered.
 - (void)seedFronts {
- using Spaces=CFArrayRef(*)(uint32_t,uint32_t,CFArrayRef);using Connection=uint32_t(*)();
- static Spaces spacesFor=(Spaces)dlsym(RTLD_DEFAULT,"SLSCopySpacesForWindows");
- static Connection connection=(Connection)dlsym(RTLD_DEFAULT,"SLSMainConnectionID");
- auto targets=menuSpaces::targets(_spaceTopology);
- if(spacesFor && connection && nativePresentation::matchingSkyLight((void *)spacesFor)){
-  NSArray *windows=CFBridgingRelease(CGWindowListCopyWindowInfo(kCGWindowListOptionAll|kCGWindowListExcludeDesktopElements,kCGNullWindowID));
-  for(NSDictionary *info in windows){ // front to back
-   if([info[(id)kCGWindowLayer] intValue]!=0 || [info[(id)kCGWindowAlpha] doubleValue]<=0)continue;
-   pid_t pid=[info[(id)kCGWindowOwnerPID] intValue];
-   if([NSRunningApplication runningApplicationWithProcessIdentifier:pid].activationPolicy!=NSApplicationActivationPolicyRegular)continue;
-   NSArray *ids=@[info[(id)kCGWindowNumber]];
-   NSArray *spaces=CFBridgingRelease(spacesFor(connection(),7,(__bridge CFArrayRef)ids));
-   for(NSNumber *space in spaces)for(const auto &target:targets)
-    if(target.space==space.unsignedLongLongValue && !mak4_space_front(&_spaceState,target.key().c_str()))mak4_space_set_front(&_spaceState,target.key().c_str(),pid);
-  }
- }
+ mak4_space_seed_fronts(&_spaceState,_spaceTopology);
  [self recordFront];
 }
 // "KEY=PID ..." to every Global Menu runtime: each keeps its menu on the Spaces it fronts, so a

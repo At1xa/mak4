@@ -836,7 +836,7 @@ TRAY_APPLET_LIBS := -framework Carbon -framework CoreAudio -framework CoreText -
 # The panel side adds the Core Animation expander (src/panel/tray-expander.m).
 PANEL_TRAY := $(TRAY_APPLETS) build/tray-expander.o build/status-record.o build/status-launch.o build/tray-grid.o build/tray-metrics.o build/status-order.o build/tray-layout.o build/tray-accessibility.o build/fade-sources.o build/window-query.o build/source-layout.o build/composition-cache.o build/menu-notice.o build/update-schedule.o build/owner-watch.o build/window-events.o build/status-notice.o
 
-PANEL_TRAY += build/input-region.o build/launch-environment.o build/minimize-targets.o build/docking.o build/space-state.o build/space-reveal.o build/dock-session.o build/menu-query.o
+PANEL_TRAY += build/input-region.o build/launch-environment.o build/minimize-targets.o build/docking.o build/space-state.o build/space-fronts.o build/space-reveal.o build/dock-session.o build/menu-query.o
 
 build/input-region.o: src/panel/input-region.c src/panel/input-region.h
 	@mkdir -p build
@@ -856,6 +856,16 @@ build/window-drag-live: scripts/window-drag-live.m
 build/launch-environment.o: src/panel/launch-environment.c src/panel/launch-environment.h
 	@mkdir -p build
 	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -c $< -o $@
+
+build/space-fronts.o: src/panel/space-fronts.c src/panel/space-fronts.h src/panel/space-state.h src/menubar/spaces.h src/menubar/skylight-build.h src/objc.h
+
+build/space-fronts-test: tests/space-fronts.c src/panel/space-fronts.c src/panel/space-fronts.h build/space-state.o build/docking.o build/spaces.o
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra $< build/space-state.o build/docking.o build/spaces.o -framework AppKit -o $@
+
+.PHONY: test-space-fronts
+test-space-fronts: build/space-fronts-test
+	./build/space-fronts-test
+test-suite: test-space-fronts
 
 build/space-state.o: src/panel/space-state.c src/panel/space-state.h src/panel/docking.h src/panel/space-reveal.h
 
@@ -1951,7 +1961,7 @@ build/source-layout-bridge.o build/composition-cache.o \
 	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc -c $< -o $@
 
 # Runtime modules moved from Objective-C to C: Cocoa may throw through them.
-OBJC_C := build/status-view.o build/status-slot.o build/status-registration.o build/popup-hold.o build/menu-model.o build/native-titles.o build/native-events.o build/menu-accessibility.o build/menu-view.o build/menu-session.o build/menu-input.o build/popup-menu.o build/hosted-panel.o build/status-views.o build/status-accessibility.o build/surface.o build/spaces.o build/remote.o build/bar.o build/popup-anchor.o build/work-area.o build/applet-hover.o build/menu-control.o build/status-lifecycle.o build/status-entry.o build/icon-owner.o
+OBJC_C := build/space-fronts.o build/status-view.o build/status-slot.o build/status-registration.o build/popup-hold.o build/menu-model.o build/native-titles.o build/native-events.o build/menu-accessibility.o build/menu-view.o build/menu-session.o build/menu-input.o build/popup-menu.o build/hosted-panel.o build/status-views.o build/status-accessibility.o build/surface.o build/spaces.o build/remote.o build/bar.o build/popup-anchor.o build/work-area.o build/applet-hover.o build/menu-control.o build/status-lifecycle.o build/status-entry.o build/icon-owner.o
 $(OBJC_C): build/objc-try.o
 	@mkdir -p build
 	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fexceptions -fblocks -c $(filter %.c,$^) -o $@.c.o
