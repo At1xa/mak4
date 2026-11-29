@@ -1205,9 +1205,9 @@ probe-menu-creation:
 	build/probe/menu-creation/probe
 
 .PHONY: probe-menu-context
-probe-menu-context:
+probe-menu-context: build/image-uuid.o
 	@mkdir -p build/probe/menu-context-test
-	$(CXX) -arch arm64e $(CXXFLAGS) -fobjc-arc scripts/menu-context-probe.mm -framework AppKit -o build/probe/menu-context-test/probe
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement scripts/menu-context-probe.c build/image-uuid.o -framework AppKit -o build/probe/menu-context-test/probe
 	build/probe/menu-context-test/probe
 
 MENU_PATCH_OBJECTS = build/image-uuid.o build/menu-output.o build/code-page.o build/companion-policy.o build/companions.o build/companion-trace.o build/reveal-state.o build/reveal-notice.o build/menu-visibility.o build/menu-status.o

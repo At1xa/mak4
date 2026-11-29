@@ -254,7 +254,13 @@ The alpha result does not show that registered status items fade without an outp
 Does not run the changed instruction.
 Does not show that the technique works or is safe in WindowServer.
 .It Sy probe-menu-context
-Does not test a server context or the release of a real server window.
+The C probe admits the image UUID, routine prefixes and complete routine hashes.
+Native teardown releases fourteen retained context objects with either a synthetic
+output or no output.
+Repeated clearing releases no object twice.
+Both cases reset reveal from 0.25 to 1, so this full clear is not
+established as selective context retirement.
+The probe does not test a server context or a real server window release.
 .It Sy probe-menu-gate
 Does not rebuild a Space.
 A rebuild needs the WindowServer session.
