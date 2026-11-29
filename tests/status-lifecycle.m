@@ -417,6 +417,44 @@ creationpressure(void)
 	mak4_status_lifecycle_clear();
 }
 
+static void
+replacecustom(void)
+{
+	NSStatusItem *item;
+	NSView *first, *second;
+	NSLayoutConstraint *firstwidth, *secondwidth;
+
+	item = [NSStatusBar.systemStatusBar statusItemWithLength:24];
+	first = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 24, 22)];
+	second = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 32, 22)];
+	firstwidth = [first.widthAnchor constraintEqualToConstant:24];
+	secondwidth = [second.widthAnchor constraintEqualToConstant:32];
+	firstwidth.active = secondwidth.active = YES;
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+	item.view = first;
+	CHECK(mak4_status_lifecycle_hook(changed, 1));
+	CHECK(mak4_status_lifecycle_retire(item));
+	CHECK(!firstwidth.active && !first.window);
+	item.view = second;
+	CHECK(mak4_status_lifecycle_state(item)[@"root"] == second);
+	CHECK(firstwidth.active);
+	CHECK(!secondwidth.active && !second.window);
+	item.view = first;
+	CHECK(secondwidth.active && !firstwidth.active);
+	CHECK(!first.window && !second.window);
+	item.view = second;
+	CHECK(firstwidth.active && !secondwidth.active);
+	CHECK(mak4_status_lifecycle_unhook());
+	CHECK(item.view == second && second.window);
+	CHECK(firstwidth.active && secondwidth.active);
+#pragma clang diagnostic pop
+	[NSStatusBar.systemStatusBar removeStatusItem:item];
+	mak4_status_lifecycle_clear();
+	puts("PASS: custom-view replacement returns old constraints "
+	    "and restores the current view's constraints");
+}
+
 int
 main(void)
 {
@@ -656,6 +694,7 @@ main(void)
 	}
 	@autoreleasepool {
 		creationpressure();
+		replacecustom();
 		puts("PASS: 128 custom items keep unique identities, no native "
 		    "backings and exact removal/restoration under creation pressure");
 	}

@@ -44,6 +44,15 @@ factory and data callbacks.
 Lifecycle synchronization uses direct typed fields instead of KVC dictionaries
 and boxed geometry values.
 The callbacks preserve each loaded runtime's storage offset.
+.Ss Custom view replacement
+A retired item owns the saved constraints of its current view.
+Replacement
+returns saved self-size constraints to the departing view, then captures the
+replacement view constraints.
+Native restoration activates only the current
+view constraints.
+The lifecycle fixture swaps two constrained custom views
+repeatedly without native backing and checks both detached and restored constraints.
 .Ss Observer accounting
 The status report counts active entry, local, workspace and distributed
 notification subscriptions.

@@ -254,10 +254,27 @@ unflag(int **flagp)
 	**flagp = 0;
 }
 
+static id
+selfconstraints(id view)
+{
+	id saved = MSG(id, CLS("NSMutableArray"), "array");
+	id constraints = getter(view, "constraints"), constraint;
+	unsigned long i;
+
+	for (i = 0; i < count(constraints); i++) {
+		constraint = at(constraints, i);
+		if (MSG(BOOL, constraint, "isActive") &&
+		    MSG(id, constraint, "firstItem") == view &&
+		    !MSG(id, constraint, "secondItem"))
+			MSG1(void, saved, "addObject:", id, constraint);
+	}
+	return saved;
+}
+
 static void
 resize(id item, id entry)
 {
-	id content, root, button, previous, cell;
+	id content, root, button, previous, cell, saved;
 	CGRect frame;
 	CGSize size;
 	CGFloat width, thickness;
@@ -269,6 +286,16 @@ resize(id item, id entry)
 	if (!content)
 		return;
 	if ((previous = get(entry, "view")) != content) {
+		if (previous) {
+			saved = get(entry, "constraints");
+			MSG1(void, CLS("NSLayoutConstraint"),
+			    "activateConstraints:", id, saved);
+			saved = selfconstraints(
+			    mak4_status_requires_window(content) ? 0 : content);
+			put(entry, "constraints", saved);
+			MSG1(void, CLS("NSLayoutConstraint"),
+			    "deactivateConstraints:", id, saved);
+		}
 		if (kind(previous, "NSButton") && (cell = getter(previous, "cell")))
 			MSG1(void, cells, "removeObjectForKey:", id, cell);
 		MSG(void, get(entry, "root"), "removeFromSuperview");
@@ -728,8 +755,7 @@ int
 mak4_status_lifecycle_retire(id item)
 {
 	struct Retire r = {item, 0, 0, 0, 0, 0, 0};
-	id constraints, constraint, single;
-	unsigned long i;
+	id single;
 
 	if (!active || !mainthread() || state(item))
 		return 0;
@@ -750,15 +776,7 @@ mak4_status_lifecycle_retire(id item)
 	r.context = mak4_status_requires_window(r.content);
 	if ((r.custom || r.context) && !mak4_status_model_hold(r.window))
 		return 0;
-	r.constraints = MSG(id, CLS("NSMutableArray"), "array");
-	constraints = r.context ? 0 : getter(r.content, "constraints");
-	for (i = 0; i < count(constraints); i++) {
-		constraint = at(constraints, i);
-		if (MSG(BOOL, constraint, "isActive") &&
-		    MSG(id, constraint, "firstItem") == r.content &&
-		    !MSG(id, constraint, "secondItem"))
-			MSG1(void, r.constraints, "addObject:", id, constraint);
-	}
+	r.constraints = selfconstraints(r.context ? 0 : r.content);
 	/* The native fields held the only references. */
 	CFRetain(r.window);
 	MSG(id, r.window, "autorelease");
