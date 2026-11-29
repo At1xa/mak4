@@ -413,9 +413,9 @@ test-report: build/report-test build/mak4-report
 test-suite: test-report
 
 # Talks to the Dock runtimes once they are loaded (no lldb).
-build/dock-call: src/dock/call.cpp
+build/dock-call: src/dock/call.c
 	@mkdir -p build
-	$(CXX) $(CXXFLAGS) $< -framework CoreFoundation -o $@
+	$(CC) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement $< -framework CoreFoundation -o $@
 
 # Read-only native reservation diagnostic, admitted only for the analyzed SkyLight UUID.
 build/dock-reservation-probe: scripts/dock-reservation-probe.mm
