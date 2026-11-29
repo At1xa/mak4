@@ -242,6 +242,10 @@ A single
 pass checks active title retirement, no native title windows, intercepted
 source-ID requests, reveal, hide, toolbar hold and unchanged native height.
 The foreground app and cursor are restored; existing fullscreen state is kept.
+.Pp
+The output records the toolbar point and the first hold loss, including
+panel position and remaining observation time, to distinguish coordinate
+changes from reveal failures.
 .It Cm make test-panel-fade
 The Mission Control fade without native outputs.
 Run the target with the installed panel on.
