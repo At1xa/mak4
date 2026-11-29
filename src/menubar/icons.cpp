@@ -26,6 +26,7 @@
 #include <unordered_set>
 #include "status-activation.hpp"
 #include "icon-owner.h"
+#include "../inject/calls.h"
 #include "module-icons.h"
 #include "../panel/tray-battery.h"
 #include "../panel/tray-playing.h"
@@ -447,10 +448,13 @@ void wifiQuality(id self, SEL, id name, long rssi, double) {
     wifiLastQualityRSSI=rssi;
     ++wifiQualityReports;
   }
-  if (wifiChannel.post(sessionOf(self), name ? msg<const char *>(name, "UTF8String") : nullptr, wifi::level(rssi)))
+  if (wifiChannel.post(sessionOf(self), name ? msg<const char *>(name, "UTF8String") : nullptr, wifi::level(rssi))) {
+    dispatch_group_enter(mak4_calls());
     dispatch_async(dispatch_get_main_queue(), ^{
       if (auto level = wifiChannel.take(); level && wifiClient && items[Wifi].on) showWifi(*level);
+      dispatch_group_leave(mak4_calls());
     });
+  }
 }
 // Power, link, SSID and mode events, and ControlCenter's own (below), all ask for the same
 // fresh read: a burst from any mix of them is one updateWifi() on the main thread.
@@ -461,17 +465,21 @@ void queueWifiRead(uint32_t session) {
   uint32_t queued=wifiReadQueued;
   do { if(queued==session || queued>session)return; }
   while(!wifiReadQueued.compare_exchange_weak(queued,session));
+  dispatch_group_enter(mak4_calls());
   dispatch_async(dispatch_get_main_queue(), ^{
     uint32_t queued = session;
     wifiReadQueued.compare_exchange_strong(queued, 0); // before reading: a later event queues its own
     if (currentSession(session)) updateWifi();
+    dispatch_group_leave(mak4_calls());
   });
 }
 void wifiChanged(id self, SEL, id) { queueWifiRead(sessionOf(self)); }
 void wifiInterrupted(id self, SEL) {
   uint32_t session = sessionOf(self);
+  dispatch_group_enter(mak4_calls());
   dispatch_async(dispatch_get_main_queue(), ^{
     if (currentSession(session) && items[Wifi].on) { track(Wifi, false); track(Wifi, true); }
+    dispatch_group_leave(mak4_calls());
   });
 }
 // ControlCenter's own Wi-Fi client delegate also hears the system's Wi-Fi changes:
@@ -987,4 +995,11 @@ void runtime::handle(const std::vector<std::string> &args, std::ostringstream &o
   } else
     throw std::runtime_error("Unknown command: " + cmd);
 }
-void runtime::release() { releaseAll(); }
+// The image stays while an icon is on again; otherwise it unloads once queued
+// Wi-Fi reads drain (unload.h).
+static int unloadReady() {
+  for (int k = 0; k < KindCount; k++) if (items[k].on) return 0;
+  mak4_icon_owner_clear();
+  return 1;
+}
+void runtime::release() { releaseAll(); unload(mak4_calls(), unloadReady); }
