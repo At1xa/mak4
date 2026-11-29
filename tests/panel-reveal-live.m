@@ -169,7 +169,7 @@ main(int argc, char **argv)
 {
 	@autoreleasepool {
 		NSRunningApplication *original, *existing;
-		NSWindow *fixture;
+		NSWindow *fixture = nil;
 		NSMenu *menu;
 		NSMenuItem *application;
 		NSView *buttons;
@@ -190,7 +190,7 @@ main(int argc, char **argv)
 		char *end;
 		int shown = 0, hidden = 0, held = 0, result = 1;
 		__block BOOL entered = NO;
-		id entering;
+		id entering = nil;
 
 		if (argc == 3)
 			hold = strtod(argv[2], &end);
