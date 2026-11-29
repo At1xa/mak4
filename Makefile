@@ -79,9 +79,9 @@ build/dock-lifecycle.o: src/dock/lifecycle.c src/dock/lifecycle.h src/dock/impor
 
 build/frame-gate.o: src/dock/frame-gate.c src/dock/frame-gate.h src/dock/minimize-target.h src/dock/import-page.h src/dock/lifecycle.h src/inject/calls.h
 
-build/dock-background.dylib: src/dock/background.cpp src/dock/menubar-fade.hpp src/dock/import-page.hpp src/dock/frame-gate.h src/dock/frame.hpp src/dock/port.hpp src/inject/unload.h src/inject/calls.h src/iconcache.hpp build/import-page.o build/frame-gate.o build/minimize-target.o build/dock-lifecycle.o build/calls.o
+build/dock-background.dylib: src/dock/background.cpp build/frame-piece.o src/dock/frame-piece.h src/dock/menubar-fade.hpp src/dock/import-page.hpp src/dock/frame-gate.h src/dock/frame.hpp src/dock/port.hpp src/inject/unload.h src/inject/calls.h src/iconcache.hpp build/import-page.o build/frame-gate.o build/minimize-target.o build/dock-lifecycle.o build/calls.o
 	@mkdir -p build
-	$(CXX) $(DYLIB) $< build/import-page.o build/frame-gate.o build/minimize-target.o build/dock-lifecycle.o build/calls.o $(CACHE_LIBS) -o $@
+	$(CXX) $(DYLIB) $< build/frame-piece.o build/import-page.o build/frame-gate.o build/minimize-target.o build/dock-lifecycle.o build/calls.o $(CACHE_LIBS) -o $@
 
 build/dock-retirement-probe.dylib: scripts/dock-retirement-probe.c
 	@mkdir -p build
@@ -534,9 +534,29 @@ build/raster-cache.o: src/menubar/raster-cache.c src/menubar/raster-cache.h
 	@mkdir -p build
 	$(CC) -arch $(ARCH) -std=c99 -D_POSIX_C_SOURCE=200809L -O2 -Wall -Wextra -fvisibility=hidden -c $< -o $@
 
-build/panel-image.o: src/menubar/panel-image.cpp src/menubar/panel-image.hpp src/menubar/raster-cache.h src/menubar/raster-policy.h src/menubar/raster-stretch.h src/dock/frame.hpp src/iconcache.hpp
+build/panel-image.o: src/menubar/panel-image.cpp src/dock/frame-piece.h src/menubar/panel-image.hpp src/menubar/raster-cache.h src/menubar/raster-policy.h src/menubar/raster-stretch.h src/dock/frame.hpp src/iconcache.hpp
 	@mkdir -p build
 	$(CXX) -arch $(ARCH) $(CXXFLAGS) -fvisibility=hidden -fvisibility-inlines-hidden -c $< -o $@
+
+build/frame-piece.o: src/dock/frame-piece.c src/dock/frame-piece.h
+	@mkdir -p build
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fvisibility=hidden -c $< -o $@
+
+build/frame-piece-test: tests/frame-piece.c build/frame-piece.o src/dock/frame-piece.h
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra $< build/frame-piece.o -framework CoreFoundation -framework CoreGraphics -framework ImageIO -o $@
+
+.PHONY: test-frame-piece
+test-frame-piece: build/frame-piece-test
+	./build/frame-piece-test assets/panel/north-center.png assets/panel/solid/north-center.png
+test-suite: test-frame-piece
+
+build/raster-stretch-bench: scripts/raster-stretch-bench.c build/raster-stretch.o
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra $< build/raster-stretch.o -framework CoreFoundation -framework CoreGraphics -o $@
+
+.PHONY: probe-raster-stretch
+probe-raster-stretch: build/raster-stretch-bench
+	@mkdir -p build/probe
+	./build/raster-stretch-bench > build/probe/raster-stretch.txt
 
 build/raster-stretch.o: src/menubar/raster-stretch.c src/menubar/raster-stretch.h
 build/surface.o: src/menubar/surface.c src/objc.h src/menubar/surface.h src/menubar/panel-geometry.h src/menubar/panel-theme.h
@@ -575,7 +595,7 @@ test-window-coverage: build/window-coverage-test
 	./build/window-coverage-test
 test-suite: test-window-coverage
 
-MENU_PANEL_OBJECTS = build/surface.o build/popup-anchor.o build/applet-hover.o build/remote.o build/spaces.o build/panel-image.o build/raster-cache.o build/raster-stretch.o build/mask-image.o build/clock-line.o build/clock-renderer.o build/clock-layout.o build/row-geometry.o build/window-coverage.o build/icon-highlight.o build/panel-appearance.o build/panel-theme.o build/panel-geometry.o
+MENU_PANEL_OBJECTS = build/frame-piece.o build/surface.o build/popup-anchor.o build/applet-hover.o build/remote.o build/spaces.o build/panel-image.o build/raster-cache.o build/raster-stretch.o build/mask-image.o build/clock-line.o build/clock-renderer.o build/clock-layout.o build/row-geometry.o build/window-coverage.o build/icon-highlight.o build/panel-appearance.o build/panel-theme.o build/panel-geometry.o
 build/menu-panel.o: $(MENU_PANEL_OBJECTS) Makefile
 	ld -arch $(ARCH) -r -keep_private_externs $(MENU_PANEL_OBJECTS) -o $@
 
@@ -626,8 +646,8 @@ build/panel-test: tests/panel.cpp tests/check.hpp build/menu-panel.o src/menubar
 	$(CXX) -arch $(ARCH) $(CXXFLAGS) $< build/menu-panel.o $(CACHE_LIBS) -framework AppKit -o $@
 
 # Breeze, Breeze Light and Breeze Dark through the exporter and frame.hpp.
-build/theme-frames-test: tests/theme-frames.cpp tests/check.hpp src/dock/frame.hpp src/iconcache.hpp
-	$(CXX) -arch $(ARCH) $(CXXFLAGS) $< $(CACHE_LIBS) -o $@
+build/theme-frames-test: tests/theme-frames.cpp build/frame-piece.o src/dock/frame-piece.h tests/check.hpp src/dock/frame.hpp src/iconcache.hpp
+	$(CXX) -arch $(ARCH) $(CXXFLAGS) $< build/frame-piece.o $(CACHE_LIBS) -o $@
 .PHONY: test-theme-frames
 test-theme-frames: build/theme-frames-test build/panel-export | kde-sources
 	@mkdir -p build/probe/theme-frames
@@ -1566,11 +1586,14 @@ build/menubar-wifi-native-test: tests/menubar-wifi-native.mm src/menubar/icons.c
 # Independent panel task model: public LaunchServices/Workspace, no native Dock host.
 TASK_APPLET_OBJECTS := build/badge-text.o build/task-geometry.o build/task-badge.o build/presentation-cache.o build/task-theme.o build/task-model.o build/preview-metrics.o
 TASK_APPLET_DEPS := src/menubar/popup-anchor.hpp src/menubar/popup-anchor.h src/menubar/popup-place.h src/dock/app-menu.hpp src/panel/dock-options.hpp src/panel/task-badge.h src/panel/clock-renderer.hpp src/panel/row-geometry.h build/task-applet.o src/panel/task-applet.hpp src/panel/task-image.hpp src/panel/icon-highlight.h src/panel/task-geometry.h src/dock/frame.hpp src/panel/badge-text.h $(TASK_APPLET_OBJECTS)
+
+build/task-construction-probe: scripts/task-construction-probe.m build/frame-piece.o src/dock/frame-piece.h build/dock-items.o $(TASK_APPLET_DEPS) build/raster-cache.o build/icon-highlight.o build/launch-environment.o build/popup-anchor.o
+	$(CC) -arch $(ARCH) -O2 -Wall -Wextra -fobjc-arc -fblocks $< build/frame-piece.o build/dock-items.o build/task-applet.o build/raster-cache.o build/launch-environment.o build/popup-anchor.o -framework AppKit -framework ApplicationServices -framework QuartzCore -framework UniformTypeIdentifiers $(filter-out -lobjc,$(CACHE_LIBS)) build/icon-highlight.o $(TASK_APPLET_OBJECTS) -lc++ -o $@
 build/dock-items.o: src/panel/dock-items.mm src/panel/dock-items.hpp src/panel/task-model.h src/dock/app-menu.hpp src/panel/dock-options.hpp src/panel/launch-environment.h
 	@mkdir -p build
 	$(CXX) -arch $(ARCH) $(CXXFLAGS) -fobjc-arc -c $< -o $@
 
-build/task-applet.o: src/panel/task-applet.mm src/panel/task-applet.hpp src/panel/dock-items.hpp src/panel/task-model.h src/panel/task-image.hpp src/dock/frame.hpp src/iconcache.hpp src/panel/icon-highlight.h src/panel/task-theme.h src/panel/task-geometry.h src/panel/task-badge.h src/panel/badge-text.h src/panel/presentation-cache.h src/menubar/popup-anchor.hpp src/menubar/popup-anchor.h src/menubar/popup-place.h
+build/task-applet.o: src/panel/task-applet.mm src/dock/frame-piece.h src/panel/task-applet.hpp src/panel/dock-items.hpp src/panel/task-model.h src/panel/task-image.hpp src/dock/frame.hpp src/iconcache.hpp src/panel/icon-highlight.h src/panel/task-theme.h src/panel/task-geometry.h src/panel/task-badge.h src/panel/badge-text.h src/panel/presentation-cache.h src/menubar/popup-anchor.hpp src/menubar/popup-anchor.h src/menubar/popup-place.h
 	@mkdir -p build
 	$(CXX) -arch $(ARCH) $(CXXFLAGS) -fobjc-arc -c $< -o $@
 
@@ -1667,9 +1690,9 @@ assets/tasks/pieces.tsv: build/tasks-export build/theme.stamp | kde-sources
 	QT_QPA_PLATFORM=offscreen ./build/tasks-export $(PLASMA_DIR)/widgets/tasks.svg assets/tasks
 	QT_QPA_PLATFORM=offscreen ./build/tasks-export --frames $(PLASMA_DIR)/widgets/tasks.svg assets/tasks 16 96
 
-build/task-applet-test: tests/task-applet.mm tests/check.hpp build/dock-items.o src/panel/dock-items.hpp $(TASK_APPLET_DEPS) build/raster-cache.o build/icon-highlight.o build/launch-environment.o build/popup-anchor.o
+build/task-applet-test: tests/task-applet.mm build/frame-piece.o src/dock/frame-piece.h tests/check.hpp build/dock-items.o src/panel/dock-items.hpp $(TASK_APPLET_DEPS) build/raster-cache.o build/icon-highlight.o build/launch-environment.o build/popup-anchor.o
 	@mkdir -p build
-	$(CXX) -arch $(ARCH) $(CXXFLAGS) -fobjc-arc tests/task-applet.mm build/dock-items.o build/task-applet.o build/raster-cache.o build/launch-environment.o build/popup-anchor.o -framework AppKit -framework ApplicationServices -framework QuartzCore -framework UniformTypeIdentifiers $(filter-out -lobjc,$(CACHE_LIBS)) build/icon-highlight.o $(TASK_APPLET_OBJECTS) -o $@
+	$(CXX) -arch $(ARCH) $(CXXFLAGS) -fobjc-arc tests/task-applet.mm build/frame-piece.o build/dock-items.o build/task-applet.o build/raster-cache.o build/launch-environment.o build/popup-anchor.o -framework AppKit -framework ApplicationServices -framework QuartzCore -framework UniformTypeIdentifiers $(filter-out -lobjc,$(CACHE_LIBS)) build/icon-highlight.o $(TASK_APPLET_OBJECTS) -o $@
 
 # Foreground integration: only this signed windowless fixture is opened/terminated.
 build/PanelReopen.app/Contents/MacOS/PanelReopen: tests/panel-reopen-fixture.mm

@@ -450,6 +450,7 @@ static NSString *drawnApplet(NSDictionary *item){
  mak4_space_retain(&_spaceState,&_docking,(__bridge CFSetRef)liveSpaces);[self postFronts];
  _screens=expanded;
  _background.prepare(_configuration);
+ milestone("background prepared");
  // Reuse the complete Plasma compositor: shadow tiles extend beyond the panel,
  // and the masked backdrop and solid/translucent frames are composed once.
  for(const auto &target:_spaceTargets){
@@ -464,10 +465,12 @@ static NSString *drawnApplet(NSDictionary *item){
   window.level=NSStatusWindowLevel+1;window.ignoresMouseEvents=NO; // = panel-background.hpp backgroundLevel
   window.acceptsMouseMovedEvents=YES;
   menuSpaces::bind(window,target);
+  milestone("panel window bound");
   NSView *clip=[[NSView alloc] initWithFrame:NSMakeRect(0,0,NSWidth(surface.window),NSHeight(surface.window))];
   NSView *composition=[[NSView alloc] initWithFrame:NSMakeRect(0,0,NSWidth(surface.frame),surface.thickness)];
   composition.identifier=@"mak4.panel-body";composition.wantsLayer=YES;[clip addSubview:composition];
   MAK4PanelPreview *view=[[MAK4PanelPreview alloc] initWithRoot:_root model:_model];
+  milestone("panel preview initialized");
   view.drawsChrome=YES;view.frame=composition.bounds;view.accessibilityLabel=@"Oxygen panel";
   view.drawsBackground=NO;
   NSMutableDictionary *bodyConfiguration=[_configuration mutableCopy];bodyConfiguration[@"floating"]=@NO;
@@ -483,11 +486,13 @@ static NSString *drawnApplet(NSDictionary *item){
   fallback.contentLeft=surface.geometry.content.left-surface.geometry.frame.x;
   if(_fallbackPid>0)[fallback showItems:_fallbackItems ?: @[]];
   [composition addSubview:view];[composition addSubview:fallback];window.contentView=clip;[view start];
+  milestone("panel preview started");
   [_windows addObject:window];_displays.push_back(screen.frame);
  }
  for(NSPanel *window in previous){[[self fallbackIn:window] clear];[[self viewIn:window] stop];window.identifier=nil;[window orderOut:nil];[window close];}
  _background.poses=[self poses];
  _background.update(_configuration,NSIndexSet.indexSet,NSStatusWindowLevel,&_spaceTargets,_windows,false);
+ milestone("panel backgrounds updated");
  [self publishFadeWindows];
  [self scheduleFrameRefresh];[self scheduleMeasure];
 }

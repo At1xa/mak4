@@ -46,6 +46,14 @@ one startup scan and stops once every target has a front.
 Known fronts
 require no window snapshot.
 .Pp
+Mask compaction intersects constant spans with contiguous row reads.
+Exact
+pixel reconstruction, padded rows and row-dependent cap widths are checked by
+.Sy make test-raster-stretch .
+Uniform frame centers use the
+frame-piece classifier
+.Pq Xr mak4-frame-piece 3 .
+.Pp
 The WindowServer runtime retires native outputs and leaves panel artwork to
 the panel host.
 Runtime replacement replays the recorded retirement settings.
