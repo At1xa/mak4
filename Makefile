@@ -1064,7 +1064,7 @@ BAR_OBJECTS := build/bar.o build/command-reply.o build/native-titles.o \
     build/menu-accessibility.o build/menu-model.o build/menu-view.o \
     build/menu-session.o build/menu-input.o build/native-events.o \
     build/popup-menu.o build/popup-hold.o build/menu-sources.o \
-    build/work-area.o build/menu-control.o build/calls.o
+    build/work-area.o build/menu-control.o build/control-name.o build/calls.o
 build/menubar-bar.dylib: $(BAR_OBJECTS)
 	@mkdir -p build
 	$(CC) -arch $(ARCH) -dynamiclib -Wl,-S $(BAR_OBJECTS) $(CACHE_LIBS) -framework AppKit -framework QuartzCore -framework CoreText -framework ColorSync -o $@
@@ -1072,7 +1072,7 @@ build/bar.o: src/menubar/bar.c src/objc.h src/inject/calls.h src/inject/unload.h
 build/popup-anchor.o: src/menubar/popup-anchor.c src/objc.h src/menubar/popup-anchor.h src/menubar/popup-place.h
 build/work-area.o: src/menubar/work-area.c src/objc.h src/menubar/work-area.h
 build/applet-hover.o: src/panel/applet-hover.c src/objc.h src/panel/applet-hover.h src/panel/icon-highlight.h
-build/menu-control.o: src/menubar/menu-control.c src/menubar/menu-control.h
+build/menu-control.o: src/menubar/menu-control.c src/menubar/menu-control.h src/menubar/control-name.h
 
 build/cache-publish.o: src/cache-publish.c src/cache-publish.h
 	@mkdir -p build
@@ -1081,23 +1081,27 @@ build/cache-publish-test: tests/cache-publish.c src/cache-publish.c src/cache-pu
 	@mkdir -p build
 	$(CC) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement tests/cache-publish.c src/cache-publish.c -o $@
 .PHONY: test-cache-publish
-build/control-client.o: src/menubar/control-client.c src/menubar/control-client.h
+build/control-client.o: src/menubar/control-client.c src/menubar/control-client.h src/menubar/control-name.h
 
-build/control-client-test: tests/control-client.c src/menubar/control-client.c src/menubar/control-client.h
+build/control-name.o: src/menubar/control-name.c src/menubar/control-name.h
 	@mkdir -p build
-	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement $< -framework CoreFoundation -o $@
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -c $< -o $@
+
+build/control-client-test: tests/control-client.c src/menubar/control-client.c src/menubar/control-client.h src/menubar/control-name.c src/menubar/control-name.h
+	@mkdir -p build
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement $< src/menubar/control-name.c -framework CoreFoundation -o $@
 
 .PHONY: test-control-client
 test-control-client: build/control-client-test build/menubar-control-port-test
 	./build/control-client-test
-	bash tests/menubar-control-port.sh
+	./build/menubar-control-port-test
 test-suite: test-control-client
 
-build/menubar-bar build/menubar-status build/style-cache-test build/menubar-control-port-test: build/control-client.o src/menubar/control-client.h
+build/menubar-bar build/menubar-status build/style-cache-test build/menubar-control-port-test: build/control-client.o build/control-name.o src/menubar/control-client.h
 
 build/style-cache-test: tests/style-cache.mm src/menubar/title-controller.mm src/cache-publish.h build/cache-publish.o src/inject/main.cpp src/inject/bootstrap.S src/inject/api.hpp
 	@mkdir -p build
-	$(CXX) -arch $(ARCH) $(CXXFLAGS) -fobjc-arc -DMAK4_INJECT_LIBRARY tests/style-cache.mm src/inject/main.cpp src/inject/bootstrap.S build/inject-reclaim.o build/cache-publish.o build/control-client.o -framework AppKit -o $@
+	$(CXX) -arch $(ARCH) $(CXXFLAGS) -fobjc-arc -DMAK4_INJECT_LIBRARY tests/style-cache.mm src/inject/main.cpp src/inject/bootstrap.S build/inject-reclaim.o build/cache-publish.o build/control-client.o build/control-name.o -framework AppKit -o $@
 test-cache-publish: build/cache-publish-test build/style-cache-test
 	./build/cache-publish-test
 	./build/style-cache-test
@@ -1105,7 +1109,7 @@ test-suite: test-cache-publish
 
 build/menubar-bar: src/menubar/title-controller.mm src/cache-publish.h build/cache-publish.o src/inject/main.cpp src/inject/bootstrap.S src/inject/api.hpp src/inject/entitlements.plist
 	@mkdir -p build
-	$(CXX) -arch arm64e $(CXXFLAGS) -fobjc-arc -DMAK4_INJECT_LIBRARY -DMAK4_MENU_RUNTIME='"menubar-bar"' -DMAK4_MENU_ENTRY='"mak4_menubar_bar_call"' -DMAK4_MENU_STATE='"menu-bar"' -DMAK4_MENU_STYLE='"/config/menubar.json"' -DMAK4_MENU_STYLE_FILE='"bar.json"' src/menubar/title-controller.mm src/inject/main.cpp src/inject/bootstrap.S build/inject-reclaim.o build/cache-publish.o build/control-client.o -framework AppKit -o $@
+	$(CXX) -arch arm64e $(CXXFLAGS) -fobjc-arc -DMAK4_INJECT_LIBRARY -DMAK4_MENU_RUNTIME='"menubar-bar"' -DMAK4_MENU_ENTRY='"mak4_menubar_bar_call"' -DMAK4_MENU_STATE='"menu-bar"' -DMAK4_MENU_STYLE='"/config/menubar.json"' -DMAK4_MENU_STYLE_FILE='"bar.json"' src/menubar/title-controller.mm src/inject/main.cpp src/inject/bootstrap.S build/inject-reclaim.o build/cache-publish.o build/control-client.o build/control-name.o -framework AppKit -o $@
 	codesign --force --sign - --entitlements src/inject/entitlements.plist $@
 
 # The status runtime: C only, so its image can unload from the owner. Each
@@ -1116,7 +1120,7 @@ STATUS_OBJECTS := build/command-reply.o build/menu-panel.o \
     build/status-entry.o build/status-views.o build/status-slot.o \
     build/hosted-panel.o build/weak-ivar.o build/status-registration.o \
     $(STATUS_MODELS) build/popup-place.o build/popup-material.o \
-    build/menu-control.o build/calls.o
+    build/menu-control.o build/control-name.o build/calls.o
 STATUS_SOURCES := src/menubar/status.c src/objc.h src/inject/calls.h \
     src/inject/unload.h src/menubar/status-entry.h \
     src/menubar/status-lifecycle.h src/menubar/status-views.h \
@@ -1138,7 +1142,7 @@ build/menubar-status-test.dylib: build/status-test.o $(STATUS_OBJECTS)
 
 build/menubar-status: src/menubar/title-controller.mm src/cache-publish.h build/cache-publish.o src/inject/main.cpp src/inject/bootstrap.S src/inject/api.hpp src/inject/entitlements.plist
 	@mkdir -p build
-	$(CXX) -arch arm64e $(CXXFLAGS) -fobjc-arc -DMAK4_STATUS_CAPABILITY -DMAK4_INJECT_LIBRARY -DMAK4_MENU_INCLUDE_ACCESSORY -DMAK4_MENU_SUPPORT_REFRESH -DMAK4_MENU_RUNTIME='"menubar-status"' -DMAK4_MENU_ENTRY='"mak4_menubar_status_call"' -DMAK4_MENU_STATE='"menu-status"' -DMAK4_MENU_STYLE='"/config/menubar.json"' -DMAK4_MENU_STYLE_FILE='"bar.json"' src/menubar/title-controller.mm src/inject/main.cpp src/inject/bootstrap.S build/inject-reclaim.o build/cache-publish.o build/status-offer.o build/control-client.o -framework AppKit -o $@
+	$(CXX) -arch arm64e $(CXXFLAGS) -fobjc-arc -DMAK4_STATUS_CAPABILITY -DMAK4_INJECT_LIBRARY -DMAK4_MENU_INCLUDE_ACCESSORY -DMAK4_MENU_SUPPORT_REFRESH -DMAK4_MENU_RUNTIME='"menubar-status"' -DMAK4_MENU_ENTRY='"mak4_menubar_status_call"' -DMAK4_MENU_STATE='"menu-status"' -DMAK4_MENU_STYLE='"/config/menubar.json"' -DMAK4_MENU_STYLE_FILE='"bar.json"' src/menubar/title-controller.mm src/inject/main.cpp src/inject/bootstrap.S build/inject-reclaim.o build/cache-publish.o build/status-offer.o build/control-client.o build/control-name.o -framework AppKit -o $@
 	codesign --force --sign - --entitlements src/inject/entitlements.plist $@
 
 build/menubar-bar-test: tests/menubar-bar.m
@@ -1421,13 +1425,13 @@ probe-status-window:
 
 # Explicit-PID geometry/click probe in Control Center (scripts/controlcenter-probe).
 CC_PROBE := build/probe/controlcenter-probe
-$(CC_PROBE)/probe.dylib: scripts/controlcenter-probe.mm src/menubar/status-activation.hpp src/menubar/control-port.hpp
+$(CC_PROBE)/probe.dylib: scripts/controlcenter-probe.mm src/menubar/status-activation.hpp build/menu-control.o build/control-name.o src/menubar/menu-control.h
 	@mkdir -p $(@D)
-	$(CXX) -arch arm64e -std=c++17 -O2 -fobjc-arc -dynamiclib $< -framework AppKit -framework QuartzCore -o $@
+	$(CXX) -arch arm64e -std=c++17 -O2 -fobjc-arc -dynamiclib $< build/menu-control.o build/control-name.o -framework AppKit -framework QuartzCore -o $@
 	codesign --force --sign - $@
-$(CC_PROBE)/client: scripts/controlcenter-probe-client.mm src/inject/api.hpp src/menubar/control-port.hpp src/inject/main.cpp src/inject/bootstrap.S src/inject/entitlements.plist build/control-client.o src/menubar/control-client.h build/inject-reclaim.o build/mak4-reclaim src/inject/request.h src/inject/reclaim.h
+$(CC_PROBE)/client: scripts/controlcenter-probe-client.mm src/inject/api.hpp src/menubar/control-port.hpp src/inject/main.cpp src/inject/bootstrap.S src/inject/entitlements.plist build/control-client.o build/control-name.o src/menubar/control-client.h build/inject-reclaim.o build/mak4-reclaim src/inject/request.h src/inject/reclaim.h
 	@mkdir -p $(@D)
-	$(CXX) -arch arm64e -std=c++17 -O2 -fobjc-arc -DMAK4_INJECT_LIBRARY $< src/inject/main.cpp src/inject/bootstrap.S build/inject-reclaim.o build/control-client.o -framework AppKit -o $@
+	$(CXX) -arch arm64e -std=c++17 -O2 -fobjc-arc -DMAK4_INJECT_LIBRARY $< src/inject/main.cpp src/inject/bootstrap.S build/inject-reclaim.o build/control-client.o build/control-name.o -framework AppKit -o $@
 	codesign --force --sign - --entitlements src/inject/entitlements.plist $@
 
 # KWin's dual Kawase blur as Gaussian sigmas (blurSigma), and its edge difference.
@@ -1527,9 +1531,9 @@ test-status-drawing: build/menubar-status-test build/menubar-status-test.dylib
 	MAK4_PANEL_CHANNEL=test ./build/menubar-status-test "$(CURDIR)/build/menubar-status-test.dylib" --windowless-tray-only
 
 
-build/menubar-control-port-test: tests/menubar-control-port.mm src/menubar/control-port.hpp
+build/menubar-control-port-test: tests/menubar-control-port.c build/menu-control.o build/control-client.o build/control-name.o src/menubar/menu-control.h src/menubar/control-name.h
 	@mkdir -p build
-	$(CXX) -arch $(ARCH) $(CXXFLAGS) -fobjc-arc $< build/control-client.o -framework Foundation -o $@
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra $< build/menu-control.o build/control-client.o build/control-name.o -framework Foundation -o $@
 
 
 
