@@ -24,12 +24,9 @@
 // flushes the window list.
 #include "server-menu-status.hpp"
 #include "server-visibility.hpp"
+#include "code-page.h"
 #include <ostream>
 #include <string>
-#include <libkern/OSCacheControl.h>
-#include <mach/mach.h>
-#include <mach/mach_vm.h>
-#include <sys/mman.h>
 
 namespace serverOutputs {
 using skylight::Routine;
@@ -53,21 +50,9 @@ inline bool gated(){return *site()==retired;}
 // The remap swaps the mapping under the VM map lock; the main thread, which runs
 // menu-bar rebuilds, is executing this function meanwhile.
 inline void patch(uint32_t *target,const uint32_t *words,size_t count){
- size_t size=count*sizeof *words;if(!memcmp(target,words,size))return;
- auto page=uintptr_t(target)&~uintptr_t(vm_page_size-1),offset=uintptr_t(target)-page;
- if(offset+size>vm_page_size)throw std::runtime_error("SkyLight patch crosses a page");
- void *copy=mmap(nullptr,vm_page_size,PROT_READ|PROT_WRITE,MAP_PRIVATE|MAP_ANON,-1,0);
- if(copy==MAP_FAILED)throw std::runtime_error("Cannot allocate a SkyLight page copy");
- memcpy(copy,reinterpret_cast<void *>(page),vm_page_size);memcpy(static_cast<char *>(copy)+offset,words,size);
- if(mprotect(copy,vm_page_size,PROT_READ|PROT_EXEC)){munmap(copy,vm_page_size);throw std::runtime_error("SkyLight page copy cannot be executable");}
- sys_icache_invalidate(copy,vm_page_size);
- mach_vm_address_t address=page;vm_prot_t current=0,maximum=0;
- kern_return_t result=mach_vm_remap(mach_task_self(),&address,vm_page_size,0,VM_FLAGS_FIXED|VM_FLAGS_OVERWRITE,
-  mach_task_self(),mach_vm_address_t(copy),false,&current,&maximum,VM_INHERIT_NONE);
- munmap(copy,vm_page_size);
- if(result!=KERN_SUCCESS)throw std::runtime_error("SkyLight page remap failed: "+std::to_string(result));
- sys_icache_invalidate(reinterpret_cast<void *>(page),vm_page_size);
- if(memcmp(target,words,size))throw std::runtime_error("SkyLight code page did not change");
+ int code=0;
+ if(const char *error=mak4_code_page_patch(target,words,count,&code))
+  throw std::runtime_error(std::string(error)+(code?": "+std::to_string(code):""));
 }
 inline void write(uint32_t word){patch(site(),&word,1);}
 inline void forEach(void (^body)(uint8_t *)){
