@@ -45,14 +45,18 @@ Lifecycle synchronization uses direct typed fields instead of KVC dictionaries
 and boxed geometry values.
 The callbacks preserve each loaded runtime's storage offset.
 .Ss Custom view replacement
-A retired item owns the saved constraints of its current view.
-Replacement
-returns saved self-size constraints to the departing view, then captures the
-replacement view constraints.
-Native restoration activates only the current
-view constraints.
-The lifecycle fixture swaps two constrained custom views
-repeatedly without native backing and checks both detached and restored constraints.
+A retired item owns the saved constraints and autoresizing translation setting
+of its current custom view.
+Replacement returns those settings to the departing
+view, then captures the replacement view settings.
+Native restoration activates
+only the current view constraints and restores that view's translation setting.
+.Pp
+The lifecycle fixture swaps two constrained custom views repeatedly, including
+transitions through a standard status button, without native backing.
+The
+fixture checks enabled and disabled translation, detached view settings and
+native restoration after an attachment failure and retry.
 .Ss Observer accounting
 The status report counts active entry, local, workspace and distributed
 notification subscriptions.
