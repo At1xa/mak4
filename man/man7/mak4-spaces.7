@@ -146,6 +146,8 @@ visible without changing the published native menu height.
 .Sy make test-panel-toolbar-hold AUTO_INSTALL=0
 samples the panel throughout a
 three-second hold over the revealed toolbar, then requires the panel to hide.
+The report includes the native WallSpace reveal at hold entry and at the first
+failed sample, distinguishing native hide progression from panel-only movement.
 The test restores the pointer and foreground and resumes owner discovery.
 The shorter reveal check retains its one-second hold for its existing timing budget.
 A sustained hold on one fullscreen owner does not prove display or Space transitions.

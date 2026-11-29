@@ -1892,9 +1892,9 @@ build/app-windows: scripts/app-windows.mm
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) -fobjc-arc $< -framework AppKit -o $@
 
-build/panel-reveal-live-test: tests/panel-reveal-live.m
+build/panel-reveal-live-test: tests/panel-reveal-live.m build/space-reveal.o src/panel/space-reveal.h
 	@mkdir -p build
-	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -fobjc-arc $< -framework AppKit -o $@
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -fobjc-arc $< build/space-reveal.o -framework AppKit -o $@
 .PHONY: test-panel-reveal test-panel-fullscreen
 test-panel-reveal: build/panel-reveal-live-test
 	pgrep -fl 'panel-items panel'
