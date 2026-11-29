@@ -267,7 +267,7 @@ probe-buttons-restore: build/buttons-restore-probe
 	@mkdir -p build/probe
 	./build/buttons-restore-probe "$(PREFIX)/libexec/mak4/build/window-buttons.dylib" "$(PREFIX)/libexec/mak4/assets/buttons" > build/probe/buttons-restore.txt
 
-SERVER_OBJECTS := build/companions.o build/companion-trace.o build/reveal-notice.o build/reveal-state.o build/kawase.o build/filter-chain.o build/calls.o build/window-drag.o build/server-channel.o
+SERVER_OBJECTS := build/menu-visibility.o build/companions.o build/companion-trace.o build/reveal-notice.o build/reveal-state.o build/kawase.o build/filter-chain.o build/calls.o build/window-drag.o build/server-channel.o
 
 build/filter-chain.o: src/menubar/filter-chain.c src/menubar/filter-chain.h
 
@@ -1204,9 +1204,9 @@ probe-menu-gate:
 	build/probe/menu-gate/probe
 
 .PHONY: probe-menu-companions
-probe-menu-companions: build/companion-policy.o build/companions.o build/companion-trace.o build/reveal-state.o build/reveal-notice.o
+probe-menu-companions: build/companion-policy.o build/companions.o build/companion-trace.o build/reveal-state.o build/reveal-notice.o build/menu-visibility.o
 	@mkdir -p build/probe/menu-companions
-	$(CXX) -arch arm64e $(CXXFLAGS) -fobjc-arc scripts/menu-companion-probe.mm build/companion-policy.o build/companions.o build/companion-trace.o build/reveal-state.o build/reveal-notice.o -framework AppKit -o build/probe/menu-companions/probe
+	$(CXX) -arch arm64e $(CXXFLAGS) -fobjc-arc scripts/menu-companion-probe.mm build/companion-policy.o build/companions.o build/companion-trace.o build/reveal-state.o build/reveal-notice.o build/menu-visibility.o -framework AppKit -o build/probe/menu-companions/probe
 	build/probe/menu-companions/probe
 
 .PHONY: probe-dock-menu
@@ -2249,6 +2249,18 @@ build/companions.o: src/menubar/companions.c src/menubar/companions.h src/menuba
 	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -fblocks -c $< -o $@
 build/menubar.dylib: src/menubar/companions.h
 
+build/menu-visibility.o: src/menubar/menu-visibility.c src/menubar/menu-visibility.h
+	@mkdir -p build
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -c $< -o $@
+build/menubar.dylib: src/menubar/menu-visibility.h
+
+build/menu-visibility-test: tests/menu-visibility.c build/menu-visibility.o
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement $< build/menu-visibility.o -o $@
+.PHONY: test-menu-visibility
+test-menu-visibility: build/menu-visibility-test
+	./build/menu-visibility-test
+test-suite: test-menu-visibility
+
 build/companions-test: tests/companions.c build/companions.o build/companion-trace.o build/reveal-state.o
 	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -fblocks $< build/companions.o build/companion-trace.o build/reveal-state.o -framework CoreGraphics -o $@
 .PHONY: test-companions
@@ -2304,7 +2316,7 @@ OBJC_FREE := build/command-reply.o build/popup-content.o build/popup-material.o 
     build/status-canvas.o build/status-transport.o build/status-offer.o \
     build/menu-sources.o build/control-client.o build/reveal-state.o \
     build/tray-metrics.o build/tray-grid.o build/popup-place.o \
-    build/companions.o build/companion-trace.o build/reveal-notice.o build/kawase.o \
+    build/menu-visibility.o build/companions.o build/companion-trace.o build/reveal-notice.o build/kawase.o \
     build/filter-chain.o build/calls.o build/window-drag.o \
     build/server-channel.o build/companion-policy.o build/import-page.o \
     build/dock-lifecycle.o build/frame-gate.o build/minimize-target.o \
