@@ -204,11 +204,6 @@ main(int argc, char **argv)
 		height = number(status, @"nativeMenuHeight=");
 		original = NSWorkspace.sharedWorkspace.frontmostApplication;
 		existing = fullscreenApp(&toolbarPoint, 0);
-		if (existing) {
-			fputs("SKIP: an application already has a fullscreen window; "
-			    "fullscreen testing is forbidden in this state.\n", stderr);
-			return 2;
-		}
 		[NSApplication sharedApplication];
 		[NSApp setActivationPolicy:existing ? NSApplicationActivationPolicyProhibited : NSApplicationActivationPolicyRegular];
 		[NSApp finishLaunching];

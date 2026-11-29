@@ -234,8 +234,10 @@ Discovery is paused
 on the validated watcher child when the PID record names its supervisor,
 and resumed only if the watcher birth identity still matches.
 .Pp
-Refuses to run when any existing fullscreen application is detected.
-Otherwise creates a disposable fullscreen app and loads the installed runtime.
+Uses the existing fullscreen window whenever one is present; no new fullscreen
+fixture is created in that state.
+Otherwise creates a disposable fullscreen
+app and loads the installed runtime.
 A single
 pass checks active title retirement, no native title windows, intercepted
 source-ID requests, reveal, hide, toolbar hold and unchanged native height.
