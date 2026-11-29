@@ -1193,9 +1193,9 @@ build/menubar-bar-test: tests/menubar-bar.m
 	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc $< -framework AppKit -o $@
 
 .PHONY: probe-menu-null
-probe-menu-null:
+probe-menu-null: build/image-uuid.o
 	@mkdir -p build/probe/menu-null
-	$(CXX) -arch arm64e $(CXXFLAGS) -fobjc-arc scripts/menu-null-probe.mm -framework AppKit -o build/probe/menu-null/probe
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement scripts/menu-null-probe.c build/image-uuid.o -framework AppKit -o build/probe/menu-null/probe
 	build/probe/menu-null/probe
 
 .PHONY: probe-menu-creation

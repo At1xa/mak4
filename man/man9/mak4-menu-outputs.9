@@ -91,7 +91,14 @@ at \f(CR0x185cff7ec\fR, calls the routine with type 0 and a block that returns 1
 The flush-region calculation asks for the canonical resolution of the output.
 A null output logs and returns zero.
 The batch flush skips null window entries.
+The C probe checks batches of
+1, 8 and 32 null windows with an inaccessible region array and guarded
+array boundaries.
+Null outputs cause no region-array read.
 .El
+.Pp
+The native loop requires a positive count; zero-count caller behavior remains
+outside this result.
 .Ss Teardown
 The gate uses neither routine.
 .Bl -tag -width Ds
