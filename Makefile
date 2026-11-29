@@ -1259,20 +1259,27 @@ test-suite: test-status-transport-app
 build/menubar-status: build/status-offer.o src/menubar/status-offer.h
 build/menubar-status.dylib build/menubar-status-test.dylib build/panel-items build/panel-host-test build/panel-fallback-model-test: build/status-transport.o src/menubar/status-transport.h
 
-build/status-launch.o: src/panel/status-launch.m src/panel/status-launch.h src/panel/status-record.h
+build/status-launch.o: src/panel/status-launch.m src/panel/status-launch.h src/panel/status-record.h src/panel/runloop-poll.h
 
-build/status-launch-fixture.o: src/panel/status-launch.m src/panel/status-launch.h src/panel/status-record.h
+build/status-launch-fixture.o: src/panel/status-launch.m src/panel/status-launch.h src/panel/status-record.h src/panel/runloop-poll.h
 	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc -Dproc_pidpath=fixture_proc_pidpath -c $< -o $@
 
 build/status-launch-child: tests/status-launch-child.c
 	@mkdir -p build
 	$(CC) -std=c99 -O2 -Wall -Wextra $< -o $@
 
-build/status-launch-test: tests/status-launch.m build/status-launch-fixture.o build/status-record.o build/status-launch-child
-	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc $< build/status-launch-fixture.o build/status-record.o -framework Foundation -o $@
+build/status-launch-test: tests/status-launch.m build/status-launch-fixture.o build/status-record.o build/runloop-poll.o build/status-launch-child
+	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc $< build/status-launch-fixture.o build/status-record.o build/runloop-poll.o -framework Foundation -o $@
+build/runloop-poll.o: src/panel/runloop-poll.c src/panel/runloop-poll.h
+	@mkdir -p build
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -c $< -o $@
+PANEL_TRAY += build/runloop-poll.o
+build/runloop-poll-test: tests/runloop-poll.c build/runloop-poll.o
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fblocks $< build/runloop-poll.o -framework CoreFoundation -o $@
 
 .PHONY: test-status-launch
-test-status-launch: build/status-launch-test
+test-status-launch: build/status-launch-test build/runloop-poll-test
+	./build/runloop-poll-test
 	luajit tests/time-budget.lua 0.10 test-status-launch -- ./build/status-launch-test
 
 build/panel-items build/panel-host-test build/panel-fallback-model-test: build/status-pixels.o src/menubar/status-pixels.h src/panel/remote-view.hpp $(PANEL_TRAY) src/panel/tray-applets.h src/panel/tray-expander.h
@@ -2416,7 +2423,7 @@ OBJC_FREE := build/image-uuid.o build/menu-output.o build/code-page.o build/comm
     build/tray-metrics.o build/tray-grid.o build/popup-place.o \
     build/menu-status.o build/menu-visibility.o build/companions.o build/companion-trace.o build/reveal-notice.o build/kawase.o \
     build/filter-chain.o build/calls.o build/window-drag.o \
-    build/server-channel.o build/companion-policy.o build/companion-code.o build/import-page.o \
+    build/server-channel.o build/companion-policy.o build/companion-code.o build/import-page.o build/runloop-poll.o \
     build/dock-lifecycle.o build/frame-gate.o build/minimize-target.o \
     build/minimize-targets.o build/mask-image.o $(OBJC_C) build/objc-try.o build/status.o build/status-test.o
 .PHONY: test-objc-free
