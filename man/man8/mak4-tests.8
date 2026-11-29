@@ -166,6 +166,11 @@ items remain without windows.
 This covers the fixture views only.
 .It Cm make test-status-drawing
 Windowless tray pixels, forwarded clicks and restoration.
+Custom views
+also check right presses, pointer entry and exit and fractional scroll deltas,
+with scoped current-event delivery and restoration.
+Right presses preserve
+cell-to-view coordinates.
 No synthetic
 popup or popover is displayed.
 Popup placement and body-centering use

@@ -52,12 +52,19 @@ static void require(bool condition,const char *message){if(!condition)throw std:
 @end
 @interface CustomStatusView : NSView
 @property unsigned clicks;
+@property unsigned rightPresses, enters, exits, scrolls;
+@property CGFloat lastDelta;
+@property BOOL inputWasCurrent;
 @property NSPoint pressedAt;
 @property BOOL trackRelease, releaseInside, currentEventMatches;
 @property BOOL ownedTray;
 @property BOOL windowlessTray,alternate,failUpdate,failDraw;
 @end
 @implementation CustomStatusView
+- (void)rightMouseDown:(NSEvent *)event{++self.rightPresses;self.inputWasCurrent=NSApp.currentEvent==event;self.pressedAt=[self convertPoint:event.locationInWindow fromView:nil];}
+- (void)mouseEntered:(NSEvent *)event{++self.enters;self.inputWasCurrent=NSApp.currentEvent==event;}
+- (void)mouseExited:(NSEvent *)event{++self.exits;self.inputWasCurrent=NSApp.currentEvent==event;}
+- (void)scrollWheel:(NSEvent *)event{++self.scrolls;self.lastDelta=event.scrollingDeltaY;self.inputWasCurrent=NSApp.currentEvent==event;}
 - (BOOL)mak4OwnTrayView{return self.ownedTray;}
 - (BOOL)mak4WindowlessTrayView{return self.windowlessTray;}
 - (BOOL)wantsUpdateLayer{return self.windowlessTray;}
@@ -294,6 +301,16 @@ int main(int argc,char **argv){@autoreleasepool{
             require(!strncmp(call("remote-input",customPress.UTF8String),"PASS:",5),"custom remote-input failed");
             require(view.clicks==clicked+1,"forwarded press did not reach the custom view");
             require(view.pressedAt.x==10-round(5*customScale)/customScale && view.pressedAt.y==NSMidY(view.bounds),"a press in the cell missed where the custom view is drawn");
+            NSEvent *previousEvent=NSApp.currentEvent;
+            for(unsigned type:{3u,8u,9u,22u}){
+                NSString *input=[NSString stringWithFormat:@"%llu %u 10 24 1.25 -2.5",customIdentity,type];
+                require(!strncmp(call("remote-input",input.UTF8String),"PASS:",5),"custom event delivery failed");
+                require(view.inputWasCurrent,"custom event did not become currentEvent");
+                require(NSApp.currentEvent==previousEvent,"custom event replaced the prior currentEvent");
+            }
+            require(view.rightPresses==1 && view.enters==1 && view.exits==1 && view.scrolls==1,"custom event type was not routed exactly once");
+            require(fabs(view.lastDelta+2.5)<0.001,"custom scroll delta changed");
+            require(view.pressedAt.x==10-round(5*customScale)/customScale && view.pressedAt.y==NSMidY(view.bounds),"right press lost cell coordinates");
             [view removeObserver:sink forKeyPath:@"alternate"];
             sink=nil;
             [NSNotificationCenter.defaultCenter postNotificationName:NSWindowWillCloseNotification object:native];
