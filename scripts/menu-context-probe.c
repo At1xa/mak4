@@ -86,6 +86,38 @@ clearcase(void (*clear)(void *), int output)
 	CHECK(destroyed == before + 14);
 }
 
+static void
+selective(void (*destroy)(void *))
+{
+	unsigned char space[0x200], expected[sizeof(space)];
+	void **model, *saved;
+	unsigned before = destroyed, i;
+	double reveal = .25, target = .75, value;
+
+	memset(space, 0x5a, sizeof(space));
+	memset(space + 0x60, 0, sizeof(void *));
+	memcpy(space + 0x80, &reveal, sizeof(reveal));
+	memcpy(space + 0x88, &target, sizeof(target));
+	memcpy(expected, space, sizeof(space));
+	memset(expected + 0xc8, 0, sizeof(void *));
+	for (i = 0; i < 3; i++) {
+		model = context();
+		memcpy(space + 0xc8, &model, sizeof(model));
+		memcpy(&saved, space + 0xc8, sizeof(saved));
+		destroy(saved);
+		free(saved);
+		memset(space + 0xc8, 0, sizeof(saved));
+		CHECK(destroyed == before + (i + 1) * 14);
+		CHECK(!memcmp(space, expected, sizeof(space)));
+		memcpy(&value, space + 0x80, sizeof(value));
+		CHECK(value == reveal);
+		memcpy(&value, space + 0x88, sizeof(value));
+		CHECK(value == target);
+	}
+	puts("PASS: isolated context release preserves every other Space byte "
+	    "through three synthetic context replacements");
+}
+
 int
 main(void)
 {
@@ -130,6 +162,8 @@ main(void)
 	clearcase(clear, 1);
 	clearcase(clear, 0);
 	CHECK(destroyed == 42);
+	selective(destroy);
+	CHECK(destroyed == 84);
 	MSG(void, pool, "drain");
 	objc_disposeClassPair(fixture);
 	puts("PASS: admitted context teardown with and without an output; "

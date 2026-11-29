@@ -260,7 +260,14 @@ output or no output.
 Repeated clearing releases no object twice.
 Both cases reset reveal from 0.25 to 1, so this full clear is not
 established as selective context retirement.
-The probe does not test a server context or a real server window release.
+.El
+.Pp
+Isolated destruction and clearing of context \f(CR+0xc8\fR preserves every other
+synthetic Space byte through three context replacements, including both reveal
+amounts.
+The probe does not test a server context, context reconstruction or
+a real server window release.
+.Bl -tag -width 17n -compact
 .It Sy probe-menu-gate
 Does not rebuild a Space.
 A rebuild needs the WindowServer session.
