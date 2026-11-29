@@ -157,6 +157,13 @@ changes per cycle.
 Checks native key and mouse dispatch, forwarding and hook restoration
 in-process.
 The test opens no synthetic tracking menu.
+.It Cm make test-status-lifecycle
+Includes 128 custom-item creations with unique identities and no native
+backing or registration.
+Removing half preserves the remaining items;
+restoration keeps their original views and hidden visibility while removed
+items remain without windows.
+This covers the fixture views only.
 .It Cm make test-status-drawing
 Windowless tray pixels, forwarded clicks and restoration.
 No synthetic
