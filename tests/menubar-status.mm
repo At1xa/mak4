@@ -395,6 +395,16 @@ int main(int argc,char **argv){@autoreleasepool{
             unsigned acted=actions;
             NSString *down=[NSString stringWithFormat:@"%ld 1 10 24 1 0",(long)plainIdentity];
             NSString *up=[NSString stringWithFormat:@"%ld 2 10 24 1.1 0",(long)plainIdentity];
+            plain.visible=NO;settle();
+            require(!strncmp(call("remote-input",down.UTF8String),"ERROR:",6) &&
+                !strncmp(call("remote-input",up.UTF8String),"ERROR:",6),"hidden item accepted queued pointer input");
+            require(actions==acted,"hidden pointer input activated an item");
+            plain.visible=YES;settle();
+            call("remote-layout",remoteSurface::encode(@[@{@"window":@(plainIdentity),@"frame":NSStringFromRect(NSZeroRect),@"visible":@NO,@"scale":@(scale)}]).UTF8String);
+            require(!strncmp(call("remote-input",down.UTF8String),"ERROR:",6) &&
+                !strncmp(call("remote-input",up.UTF8String),"ERROR:",6),"withdrawn slot accepted queued pointer input");
+            require(actions==acted,"withdrawn slot activated an item");
+            call("remote-layout",plainSlot(NSWidth(wrapper.frame)).UTF8String);
             require(!strncmp(call("remote-input",down.UTF8String),"PASS:",5),"plain button press failed");
             require(actions==acted,"plain button acted on the press with a release mask");
             frame=plainFrame();require(ink(frame,&top)>plainInk,"a held plain button is not drawn with Icon.active");CFRelease(frame);

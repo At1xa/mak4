@@ -171,6 +171,9 @@ also check right presses, pointer entry and exit and fractional scroll deltas,
 with scoped current-event delivery and restoration.
 Right presses preserve
 cell-to-view coordinates.
+.Pp
+Hidden items and withdrawn slots reject queued
+pointer presses and releases without invoking actions.
 No synthetic
 popup or popover is displayed.
 Popup placement and body-centering use
