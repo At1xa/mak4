@@ -995,11 +995,6 @@ void runtime::handle(const std::vector<std::string> &args, std::ostringstream &o
   } else
     throw std::runtime_error("Unknown command: " + cmd);
 }
-// The image stays while an icon is on again; otherwise it unloads once queued
-// Wi-Fi reads drain (unload.h).
-static int unloadReady() {
-  for (int k = 0; k < KindCount; k++) if (items[k].on) return 0;
-  mak4_icon_owner_clear();
-  return 1;
-}
-void runtime::release() { releaseAll(); unload(mak4_calls(), unloadReady); }
+// The image stays loaded: overlay views of its own class can outlive the
+// release in the owner's view hierarchy and autorelease pools.
+void runtime::release() { releaseAll(); mak4_icon_owner_clear(); }
