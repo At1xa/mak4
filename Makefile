@@ -1611,6 +1611,7 @@ test-manuals:
 .PHONY: test-panel-process
 test-panel-process: build/panel-session build/panel-process-fixture
 	luajit tests/panel-process.lua
+	luajit tests/panel-guard.lua
 
 .PHONY: test-status-owners
 test-status-owners: build/top-windows
