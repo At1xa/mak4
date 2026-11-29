@@ -1523,6 +1523,7 @@ build/menubar-status-test: build/status-pixels.o build/status-view.o build/statu
 
 .PHONY: test-status-drawing
 test-status-drawing: build/menubar-status-test build/menubar-status-test.dylib
+	./build/menubar-status-test "$(CURDIR)/build/menubar-status-test.dylib" --hidden-item-only
 	MAK4_PANEL_CHANNEL=test ./build/menubar-status-test "$(CURDIR)/build/menubar-status-test.dylib" --windowless-tray-only
 
 
