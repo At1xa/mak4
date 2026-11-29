@@ -230,6 +230,10 @@ and lifecycle without standalone menu preview windows.
 .It Cm make test-panel-source-reveal
 Checks zero retired title-source IDs, native policy and restoration in-process,
 then runs fullscreen reveal with the installed runtime.
+Discovery is paused
+on the validated watcher child when the PID record names its supervisor,
+and resumed only if the watcher birth identity still matches.
+.Pp
 Reuses an existing fullscreen app when one exists and reads its installed
 runtime status without modifying that runtime.
 Otherwise the test creates a
