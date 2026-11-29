@@ -857,6 +857,7 @@ TRAY_APPLET_LIBS := -framework Carbon -framework CoreAudio -framework CoreText -
 PANEL_TRAY := $(TRAY_APPLETS) build/tray-expander.o build/status-record.o build/status-launch.o build/tray-grid.o build/tray-metrics.o build/status-order.o build/tray-layout.o build/tray-accessibility.o build/fade-sources.o build/window-query.o build/source-layout.o build/composition-cache.o build/menu-notice.o build/update-schedule.o build/owner-watch.o build/window-events.o build/status-notice.o
 
 PANEL_TRAY += build/input-region.o build/launch-environment.o build/minimize-targets.o build/docking.o build/space-state.o build/space-fronts.o build/space-reveal.o build/dock-session.o build/menu-query.o
+PANEL_TRAY += build/status-startup.o
 
 build/input-region.o: src/panel/input-region.c src/panel/input-region.h
 	@mkdir -p build
@@ -1649,6 +1650,11 @@ test-panel-owner-watch: build/panel-host-test
 	./build/panel-host-test "$(CURDIR)" --owner-watch-only
 test-suite: test-panel-owner-watch
 
+.PHONY: test-panel-status-startup
+test-panel-status-startup: build/panel-host-test
+	./build/panel-host-test "$(CURDIR)" --status-startup-only
+test-suite: test-panel-status-startup
+
 test-suite: test-panel-state
 
 # Generated manuals must match their sources when the research directory and
@@ -1691,6 +1697,19 @@ build/panel-ready-test: tests/panel-ready.c build/panel-ready.o
 test-panel-ready: build/panel-ready-test
 	./build/panel-ready-test
 test-suite: test-panel-ready
+
+build/status-startup.o: src/panel/status-startup.c src/panel/status-startup.h src/panel/status-record.h
+	@mkdir -p build
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -c $< -o $@
+build/status-startup-test: tests/status-startup.c build/status-startup.o build/status-record.o
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement $< build/status-startup.o build/status-record.o -o $@
+.PHONY: test-status-startup
+test-status-startup: build/status-startup-test
+	./build/status-startup-test
+test-suite: test-status-startup
+build/panel-items build/panel-host-test build/panel-fallback-model-test: src/panel/status-startup.h build/status-startup.o
+
+build/mak4 build/mak4-cli-test build/mak4-lifecycle-test build/mak4-elevation-test build/theme-test build/mak4-icons-test: src/process.h
 
 
 .PHONY: test-panel-fallback
