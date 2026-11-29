@@ -267,7 +267,7 @@ probe-buttons-restore: build/buttons-restore-probe
 	@mkdir -p build/probe
 	./build/buttons-restore-probe "$(PREFIX)/libexec/mak4/build/window-buttons.dylib" "$(PREFIX)/libexec/mak4/assets/buttons" > build/probe/buttons-restore.txt
 
-SERVER_OBJECTS := build/code-page.o build/menu-status.o build/menu-visibility.o build/companions.o build/companion-trace.o build/reveal-notice.o build/reveal-state.o build/kawase.o build/filter-chain.o build/calls.o build/window-drag.o build/server-channel.o
+SERVER_OBJECTS := build/menu-output.o build/code-page.o build/menu-status.o build/menu-visibility.o build/companions.o build/companion-trace.o build/reveal-notice.o build/reveal-state.o build/kawase.o build/filter-chain.o build/calls.o build/window-drag.o build/server-channel.o
 
 build/filter-chain.o: src/menubar/filter-chain.c src/menubar/filter-chain.h
 
@@ -1210,7 +1210,7 @@ probe-menu-context:
 	$(CXX) -arch arm64e $(CXXFLAGS) -fobjc-arc scripts/menu-context-probe.mm -framework AppKit -o build/probe/menu-context-test/probe
 	build/probe/menu-context-test/probe
 
-MENU_PATCH_OBJECTS = build/code-page.o build/companion-policy.o build/companions.o build/companion-trace.o build/reveal-state.o build/reveal-notice.o build/menu-visibility.o build/menu-status.o
+MENU_PATCH_OBJECTS = build/menu-output.o build/code-page.o build/companion-policy.o build/companions.o build/companion-trace.o build/reveal-state.o build/reveal-notice.o build/menu-visibility.o build/menu-status.o
 
 .PHONY: probe-menu-gate
 probe-menu-gate: $(MENU_PATCH_OBJECTS)
@@ -2313,6 +2313,17 @@ test-code-page: build/code-page-test
 	./build/code-page-test
 test-suite: test-code-page
 
+build/menu-output.o: src/menubar/menu-output.c src/menubar/menu-output.h
+	@mkdir -p build
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -fblocks -c $< -o $@
+build/menubar.dylib: src/menubar/menu-output.h
+build/menu-output-test: tests/menu-output.c build/menu-output.o
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -fblocks $< build/menu-output.o -o $@
+.PHONY: test-menu-output
+test-menu-output: build/menu-output-test
+	./build/menu-output-test
+test-suite: test-menu-output
+
 build/menu-status-test: tests/menu-status.c build/menu-status.o
 	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement $< build/menu-status.o -o $@
 .PHONY: test-menu-status
@@ -2376,7 +2387,7 @@ probe-surface-inuse: build/probe-surface-inuse
 
 # Runtime objects converted to C. dyld never unloads an image with Objective-C
 # metadata, so these must stay free of it (optimization: per-app stale images).
-OBJC_FREE := build/code-page.o build/command-reply.o build/popup-content.o build/popup-material.o \
+OBJC_FREE := build/menu-output.o build/code-page.o build/command-reply.o build/popup-content.o build/popup-material.o \
     build/status-order-key.o build/status-model.o build/status-contract.o \
     build/status-order.o build/status-ax-target.o build/status-pixels.o \
     build/status-canvas.o build/status-transport.o build/status-offer.o \

@@ -25,6 +25,7 @@
 #include "server-menu-status.hpp"
 #include "server-visibility.hpp"
 #include "code-page.h"
+#include "menu-output.h"
 #include <ostream>
 #include <string>
 
@@ -35,7 +36,7 @@ constexpr uint32_t decisionWords[]={0xf9419ea8,0xf9401108,0xf9404908,0x39454108,
 constexpr uint32_t sessionByte=0x39454108,retired=0x52800028; // ldrb w8,[x8,#0x150] / mov w8,#1
 constexpr Routine rebuildPassing{0x185cf6614,{0xd503237f,0xa9bc6ffc,0xa90157f6,0xa9024ff4}};
 constexpr Routine forEachMenuSpace{0x185df9bf4,{0xd503237f,0xd10303ff,0x6d0823e9,0xa90957f6}};
-constexpr size_t outputOffset=0x60,recreateOffset=0xb2;
+constexpr size_t outputOffset=0x60;
 
 inline uint32_t *site(){
  auto s=skylight::slide();if(!s)throw std::runtime_error("SkyLight is not the reverse-engineered build; menu-bar outputs left to WindowServer");
@@ -59,14 +60,12 @@ inline void forEach(void (^body)(uint8_t *)){
  ((void (*)(void (^)(void *)))skylight::resolve(forEachMenuSpace))(^(void *space){if(space)body(static_cast<uint8_t *>(space));});
 }
 inline unsigned outputs(){
- __block unsigned count=0;
- forEach(^(uint8_t *space){void *output;memcpy(&output,space+outputOffset,sizeof output);if(output)++count;});
- return count;
+ return mak4_menu_output_count((void (*)(void (^)(void *)))skylight::resolve(forEachMenuSpace));
 }
 // Every menu Space recreates its output: with the gate, that is no output.
 inline void rebuild(){
  auto passing=(void (*)(int,bool (^)(void *)))skylight::resolve(rebuildPassing);
- forEach(^(uint8_t *space){space[recreateOffset]=1;});
+ mak4_menu_output_recreate((void (*)(void (^)(void *)))skylight::resolve(forEachMenuSpace));
  passing(0,^bool(void *){return true;});
 }
 inline void report(std::ostream &out){
