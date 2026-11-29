@@ -12,6 +12,7 @@
 #include <sys/mman.h>
 
 #include "../src/menubar/image-uuid.h"
+#include "../src/menubar/menu-context.h"
 #include "../src/objc.h"
 
 #define CHECK(x) do { if (!(x)) { \
@@ -90,11 +91,12 @@ static void
 selective(void (*destroy)(void *), void *(*region)(void *))
 {
 	unsigned char space[0x200], expected[sizeof(space)];
-	void **model, *saved;
+	void **model;
 	unsigned before = destroyed, i;
 	double reveal = .25, target = .75, value;
 
 	memset(space, 0x5a, sizeof(space));
+	space[0xb3] = 0;
 	memset(space + 0x60, 0, sizeof(void *));
 	memcpy(space + 0x80, &reveal, sizeof(reveal));
 	memcpy(space + 0x88, &target, sizeof(target));
@@ -103,10 +105,8 @@ selective(void (*destroy)(void *), void *(*region)(void *))
 	for (i = 0; i < 3; i++) {
 		model = context();
 		memcpy(space + 0xc8, &model, sizeof(model));
-		memcpy(&saved, space + 0xc8, sizeof(saved));
-		destroy(saved);
-		free(saved);
-		memset(space + 0xc8, 0, sizeof(saved));
+		CHECK(mak4_menu_context_clear(space, destroy));
+		CHECK(!mak4_menu_context_clear(space, destroy));
 		CHECK(destroyed == before + (i + 1) * 14);
 		CHECK(!memcmp(space, expected, sizeof(space)));
 		memcpy(&value, space + 0x80, sizeof(value));

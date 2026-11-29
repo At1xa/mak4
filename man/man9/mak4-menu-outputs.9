@@ -103,7 +103,9 @@ Null outputs cause no region-array read.
 The native loop requires a positive count; zero-count caller behavior remains
 outside this result.
 .Ss Teardown
-The gate uses neither routine.
+The gate does not call the full clear routine.
+After status assignment, C \f(CRmenu-context\fR destroys and frees each outputless,
+non-busy Space's context and clears only \f(CR+0xc8\fR, preserving reveal and companions.
 .Bl -tag -width Ds
 .It Li managed_menu_space_clear_menu_data , Li 0x185e03e80
 Releases the output and destroys the context at Space \f(CR+0xc8\fR.
@@ -138,6 +140,7 @@ With an output left, the request restores production and reports an error.
 Removes the gate and rebuilds every menu Space.
 .It Sy outputs-status
 Reports the gate and the number of outputs.
+Reports remaining contexts and the number released since installation.
 With placement installed, the report adds stub entries, placements and moved companion windows.
 The report counts the visibility answers for Spaces without an output.
 .It Sy outputs-trace
@@ -298,6 +301,10 @@ Does not rebuild a Space.
 A rebuild needs the WindowServer session.
 .El
 .Pp
-Selective teardown and restoration of a menu context in WindowServer are not verified.
-The synthetic probes do not establish hosted status assignment or
-wake and recreation after context release.
+An installed panel cycle restored three outputs and contexts, then retired all
+again, across two desktops and one fullscreen Space.
+WindowServer kept running.
+A server trace during a new fixture fullscreen Space also showed no contexts
+or outputs on any of the four Spaces.
+Display transitions, other flush consumers
+and hosted-source wake after context release remain unverified.
