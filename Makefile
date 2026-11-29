@@ -285,7 +285,18 @@ build/kawase.o: src/menubar/kawase.c src/menubar/kawase.h src/menubar/filter-cha
 
 build/companion-policy.o: src/menubar/companion-policy.c src/menubar/companion-policy.h
 build/companion-code.o: src/menubar/companion-code.c src/menubar/companion-code.h
-SERVER_OBJECTS += build/companion-code.o build/menu-context.o
+SERVER_OBJECTS += build/companion-code.o build/menu-context.o build/menu-status-code.o
+
+build/menu-status-code.o: src/menubar/menu-status-code.c src/menubar/menu-status-code.h src/menubar/menu-status.h
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -c $< -o $@
+build/menubar.dylib: src/menubar/menu-status-code.h
+
+build/menu-status-code-test: tests/menu-status-code.c build/menu-status-code.o build/menu-status.o build/menu-context.o build/code-page.o
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra $< build/menu-status-code.o build/menu-status.o build/menu-context.o build/code-page.o -o $@
+.PHONY: test-menu-status-code
+test-menu-status-code: build/menu-status-code-test
+	./build/menu-status-code-test
+test-suite: test-menu-status-code
 
 build/menubar.dylib: src/menubar/runtime.cpp build/companion-policy.o $(SERVER_OBJECTS) src/menubar/kawase.h src/menubar/window-drag.h src/menubar/server-channel.h src/menubar/server-skylight.hpp src/menubar/server-outputs.hpp src/menubar/server-menu-status.hpp src/menubar/server-companions.hpp src/menubar/server-visibility.hpp src/menubar/server-tracking.hpp src/menubar/reveal-state.h src/iconcache.hpp
 	@mkdir -p build
@@ -1219,6 +1230,7 @@ probe-menu-context: build/image-uuid.o build/menu-context.o
 
 MENU_PATCH_OBJECTS = build/image-uuid.o build/menu-output.o build/code-page.o build/companion-code.o build/companion-policy.o build/companions.o build/companion-trace.o build/reveal-state.o build/reveal-notice.o build/menu-visibility.o build/menu-status.o
 MENU_PATCH_OBJECTS += build/menu-context.o
+MENU_PATCH_OBJECTS += build/menu-status-code.o
 
 .PHONY: probe-menu-gate
 probe-menu-gate: $(MENU_PATCH_OBJECTS)
@@ -2443,7 +2455,7 @@ OBJC_FREE := build/image-uuid.o build/menu-output.o build/code-page.o build/comm
     build/status-canvas.o build/status-transport.o build/status-offer.o \
     build/menu-sources.o build/control-client.o build/reveal-state.o \
     build/tray-metrics.o build/tray-grid.o build/popup-place.o \
-    build/menu-status.o build/menu-context.o build/menu-visibility.o build/companions.o build/companion-trace.o build/reveal-notice.o build/kawase.o \
+    build/menu-status.o build/menu-status-code.o build/menu-context.o build/menu-visibility.o build/companions.o build/companion-trace.o build/reveal-notice.o build/kawase.o \
     build/filter-chain.o build/calls.o build/window-drag.o \
     build/server-channel.o build/companion-policy.o build/companion-code.o build/import-page.o build/runloop-poll.o \
     build/dock-lifecycle.o build/frame-gate.o build/minimize-target.o \
