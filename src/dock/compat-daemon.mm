@@ -18,7 +18,7 @@
 #include <map>
 #include <string>
 #include <utility>
-#include "label-protocol.hpp"
+#include "label-protocol.h"
 #include "preference-protocol.hpp"
 #include "registration-protocol.hpp"
 #include "native-geometry.h"
@@ -34,7 +34,7 @@ static bool readDockGeometry(dockCompatibility::ClientGeometry &out) {
 }
 #include "native-spaces.h"
 #include "spring-preferences.hpp"
-using dockCompatibility::LabelRequest;
+using LabelRequest = mak4_label_request;
 // bootstrap_register is deprecated but is the unprivileged way to publish our own name.
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
 
@@ -276,7 +276,7 @@ void handle(mach_msg_header_t *header,size_t capacity){
   }else if(!booleanPreference(request->key,reply.value,reply.status)){fail(header,KERN_NOT_SUPPORTED);return;}
   sendReply(header,&reply.header,sizeof reply);return;
  }
- if(header->msgh_id!=dockCompatibility::processLabelMessage){
+ if(header->msgh_id!=MAK4_PROCESS_LABEL_MESSAGE){
   fprintf(stderr,"mak4-dockd: unimplemented message 0x%x from pid %d\n",header->msgh_id,owner.first);
   fail(header,MIG_BAD_ID);return;
  }
@@ -287,7 +287,8 @@ void handle(mach_msg_header_t *header,size_t capacity){
  }
  // The request's process serial is client supplied; ownership is the audited sender.
  CFStringRef text=nullptr;std::string error;
- if(!dockCompatibility::decodeLabel(*(const LabelRequest *)header,text,error)){
+ if(const char *failure=mak4_dock_label_decode((const LabelRequest *)header,&text)){
+  error=failure;
   fprintf(stderr,"mak4-dockd: label from pid %d rejected: %s\n",owner.first,error.c_str());return;
  }
  store(owner,text,trailer->msgh_audit);
