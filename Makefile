@@ -197,18 +197,18 @@ test-dock-label-contract: build/dock-client-probe build/dock-label-redirect.dyli
 	./build/dock-label-contract "$(CURDIR)/build/dock-client-probe" "$(CURDIR)/build/dock-label-redirect.dylib" ""
 	./build/dock-label-contract "$(CURDIR)/build/dock-client-probe" "$(CURDIR)/build/dock-label-redirect.dylib" "7 • Küçük 🐧"
 
-build/finder-preview.dylib: src/finder/preview.cpp src/finder/watch.hpp src/preview.hpp src/dock/port.hpp src/inject/unload.h src/iconcache.hpp
+build/finder-preview.dylib: src/finder/preview.cpp src/finder/watch.hpp src/finder/watch.h build/folder-watch.o src/preview.hpp src/dock/port.hpp src/inject/unload.h src/iconcache.hpp
 	@mkdir -p build
-	$(CXX) $(DYLIB) $< $(CACHE_LIBS) -framework QuickLook -framework CoreServices -o $@
+	$(CXX) $(DYLIB) $< build/folder-watch.o $(CACHE_LIBS) -framework QuickLook -framework CoreServices -o $@
 
-build/folder-watch-test: tests/folder-watch.cpp tests/check.hpp src/finder/watch.hpp
-	$(CXX) -arch $(ARCH) $(CXXFLAGS) $< -framework CoreServices -o $@
+build/folder-watch-test: tests/folder-watch.cpp tests/check.hpp src/finder/watch.hpp src/finder/watch.h build/folder-watch.o
+	$(CXX) -arch $(ARCH) $(CXXFLAGS) $< build/folder-watch.o -framework CoreServices -o $@
 .PHONY: test-folder-watch
 test-folder-watch: build/folder-watch-test
 	./build/folder-watch-test
 
-build/folder-workers-test: tests/folder-workers.cpp tests/check.hpp src/finder/preview.cpp src/finder/watch.hpp src/preview.hpp src/dock/port.hpp src/inject/unload.h src/iconcache.hpp
-	$(CXX) -arch $(ARCH) $(CXXFLAGS) -Wno-auto-var-id $< $(CACHE_LIBS) -framework Foundation -framework QuickLook -framework CoreServices -o $@
+build/folder-workers-test: tests/folder-workers.cpp tests/check.hpp src/finder/preview.cpp src/finder/watch.hpp src/finder/watch.h build/folder-watch.o src/preview.hpp src/dock/port.hpp src/inject/unload.h src/iconcache.hpp
+	$(CXX) -arch $(ARCH) $(CXXFLAGS) -Wno-auto-var-id $< build/folder-watch.o $(CACHE_LIBS) -framework Foundation -framework QuickLook -framework CoreServices -o $@
 .PHONY: test-folder-workers
 test-folder-workers: build/folder-workers-test
 	./build/folder-workers-test
@@ -2721,6 +2721,9 @@ build/app-menu.o: src/dock/app-menu.c src/dock/app-menu.h
 	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -c $< -o $@
 
 build/menubar-fade.o: src/dock/menubar-fade.c src/dock/menubar-fade.h src/dock/import-page.h src/inject/calls.h
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -c $< -o $@
+
+build/folder-watch.o: src/finder/watch.c src/finder/watch.h
 	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -c $< -o $@
 
 build/registration-protocol-test: tests/registration-protocol.c build/registration-protocol.o src/dock/registration-protocol.h
