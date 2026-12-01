@@ -82,6 +82,18 @@ main(void)
 		CHECK(root.first == 4);
 		replacement.enabled = NO;
 		CHECK(!key(root, 49, 0) && root.first == 4);
+		CHECK(key(root, 48, 0) && key(root, 49, 0));
+		CHECK(root.second == 2);
+		CHECK(key(root, 48, 0) && key(root, 49, 0));
+		CHECK(root.second == 3 && root.first == 4);
+		CHECK(key(root, 48, 1UL << 17) && key(root, 49, 0));
+		CHECK(root.second == 4);
+		second.enabled = NO;
+		CHECK(!key(root, 48, 0) && !key(root, 49, 0));
+		second.enabled = YES;
+		CHECK(!key(root, 49, 0));
+		CHECK(key(root, 48, 0) && key(root, 49, 0));
+		CHECK(root.second == 5);
 		CHECK(!key(root, 0, 0));
 	}
 	puts("PASS: keyboard identity, reorder, replacement and disabled controls");

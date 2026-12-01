@@ -23,7 +23,7 @@ mak4_status_navigate(id root, unsigned long type, unsigned keycode,
     unsigned long flags, long window, void (^set_event)(ARG(NSEvent)))
 {
 	const void *key = sel_registerName("mak4StatusFocusedControlIdentity");
-	id metadata, list, focused, selected;
+	id metadata, list, focused, selected, enabled;
 	unsigned long count, i, index;
 	int back, found = 0;
 
@@ -49,8 +49,18 @@ mak4_status_navigate(id root, unsigned long type, unsigned keycode,
 	back = keycode == 123 || (keycode == 48 && (flags & (1UL << 17)));
 	index = found ? (index + (back ? count - 1 : 1)) % count :
 	    back ? count - 1 : 0;
-	selected = identity(list, index);
-	objc_setAssociatedObject(root, key, selected,
+	for (i = 0; i < count; i++) {
+		enabled = MSG1(id, at(list, index), "objectForKey:", id,
+		    STR("enabled"));
+		if (MSG(BOOL, enabled, "boolValue")) {
+			selected = identity(list, index);
+			objc_setAssociatedObject(root, key, selected,
+			    OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+			return 1;
+		}
+		index = (index + (back ? count - 1 : 1)) % count;
+	}
+	objc_setAssociatedObject(root, key, 0,
 	    OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-	return 1;
+	return 0;
 }
