@@ -59,24 +59,17 @@ mak4_menu_status_hook(uint32_t *site, const uint32_t original[4],
     struct mak4_menu_status *state,
     void (*patch)(uint32_t *, const uint32_t *, size_t))
 {
-	uint32_t *words, replacement[4];
+	uint32_t replacement[4];
 	uintptr_t target = entry(), next = (uintptr_t)(site + 4);
 	void *page;
 
 	if (!mak4_menu_status_resume) {
-		page = mmap(NULL, vm_page_size, PROT_READ | PROT_WRITE,
-		    MAP_PRIVATE | MAP_ANON, -1, 0);
-		if (page == MAP_FAILED)
+		switch (mak4_code_page_continuation(original, next, &page)) {
+		case MAK4_CONTINUATION_ALLOC:
 			return "Cannot allocate a SkyLight continuation";
-		words = page;
-		memcpy(words, original, 16);
-		memcpy(words + 4, mak4_code_jump, sizeof(mak4_code_jump));
-		memcpy(words + 6, &next, sizeof(next));
-		if (mprotect(page, vm_page_size, PROT_READ | PROT_EXEC)) {
-			munmap(page, vm_page_size);
+		case MAK4_CONTINUATION_EXEC:
 			return "SkyLight continuation cannot be executable";
 		}
-		sys_icache_invalidate(page, vm_page_size);
 		/* An original rebuild may return here after hook removal.
 		 * Retain the continuation until image unload. */
 		mak4_menu_status_resume = (uintptr_t)page;
