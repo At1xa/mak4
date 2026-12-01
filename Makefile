@@ -167,13 +167,13 @@ build/mak4-wallpaper: src/panel/wallpaper.m
 	@mkdir -p build
 	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -fobjc-arc $< -framework AppKit -framework QuartzCore -framework ImageIO -o $@
 
-build/mak4-dockd: src/dock/compat-daemon.mm src/dock/label-protocol.hpp src/dock/preference-protocol.hpp src/dock/registration-protocol.hpp src/dock/native-geometry.hpp src/dock/native-spaces.hpp src/dock/spring-preferences.hpp build/native-dock-spaces.o src/dock/native-spaces.h build/native-dock-geometry.o src/dock/native-geometry.h src/menubar/skylight-build.h build/spring-preferences.o src/dock/spring-preferences.h build/label-protocol.o src/dock/label-protocol.h
+build/mak4-dockd: src/dock/compat-daemon.mm src/dock/label-protocol.hpp src/dock/preference-protocol.hpp src/dock/preference-protocol.h build/preference-protocol.o src/dock/registration-protocol.hpp src/dock/native-geometry.hpp src/dock/native-spaces.hpp src/dock/spring-preferences.hpp build/native-dock-spaces.o src/dock/native-spaces.h build/native-dock-geometry.o src/dock/native-geometry.h src/menubar/skylight-build.h build/spring-preferences.o src/dock/spring-preferences.h build/label-protocol.o src/dock/label-protocol.h
 	@mkdir -p build
-	$(CXX) -arch $(ARCH) $(CXXFLAGS) $< build/label-protocol.o build/spring-preferences.o build/native-dock-spaces.o build/native-dock-geometry.o -framework Foundation -framework Security -framework ApplicationServices -lbsm -o $@
+	$(CXX) -arch $(ARCH) $(CXXFLAGS) $< build/preference-protocol.o build/label-protocol.o build/spring-preferences.o build/native-dock-spaces.o build/native-dock-geometry.o -framework Foundation -framework Security -framework ApplicationServices -lbsm -o $@
 
-build/dock-daemon-contract: tests/dock-daemon.mm src/dock/preference-protocol.hpp src/dock/registration-protocol.hpp src/dock/native-geometry.hpp src/dock/native-spaces.hpp src/dock/spring-preferences.hpp build/native-dock-spaces.o src/dock/native-spaces.h build/native-dock-geometry.o src/dock/native-geometry.h src/menubar/skylight-build.h build/spring-preferences.o src/dock/spring-preferences.h build/label-protocol.o src/dock/label-protocol.h
+build/dock-daemon-contract: tests/dock-daemon.mm src/dock/preference-protocol.hpp src/dock/preference-protocol.h build/preference-protocol.o src/dock/registration-protocol.hpp src/dock/native-geometry.hpp src/dock/native-spaces.hpp src/dock/spring-preferences.hpp build/native-dock-spaces.o src/dock/native-spaces.h build/native-dock-geometry.o src/dock/native-geometry.h src/menubar/skylight-build.h build/spring-preferences.o src/dock/spring-preferences.h build/label-protocol.o src/dock/label-protocol.h
 	@mkdir -p build
-	$(CXX) -arch $(ARCH) $(CXXFLAGS) -Wno-deprecated-declarations -fobjc-arc $< build/label-protocol.o build/spring-preferences.o build/native-dock-spaces.o build/native-dock-geometry.o -framework Foundation -framework ApplicationServices -o $@
+	$(CXX) -arch $(ARCH) $(CXXFLAGS) -Wno-deprecated-declarations -fobjc-arc $< build/preference-protocol.o build/label-protocol.o build/spring-preferences.o build/native-dock-spaces.o build/native-dock-geometry.o -framework Foundation -framework ApplicationServices -o $@
 
 .PHONY: test-dock-daemon
 test-dock-daemon: build/mak4-dockd build/dock-daemon-contract build/dock-client-probe build/dock-label-redirect.dylib
@@ -2703,3 +2703,13 @@ build/label-protocol-test: tests/label-protocol.c build/label-protocol.o src/doc
 test-label-protocol: build/label-protocol-test
 	./build/label-protocol-test
 test-suite: test-label-protocol
+
+build/preference-protocol.o: src/dock/preference-protocol.c src/dock/preference-protocol.h
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -c $< -o $@
+
+build/preference-protocol-test: tests/preference-protocol.c build/preference-protocol.o src/dock/preference-protocol.h
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra $< build/preference-protocol.o -o $@
+.PHONY: test-preference-protocol
+test-preference-protocol: build/preference-protocol-test
+	./build/preference-protocol-test
+test-suite: test-preference-protocol
