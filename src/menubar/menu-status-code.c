@@ -7,9 +7,9 @@
 #include <sys/mman.h>
 
 #include "menu-status.h"
+#include "code-page.h"
 #include "menu-status-code.h"
 
-static const uint32_t jump[] = {0x58000050, 0xd61f0200};
 static struct mak4_menu_status *status;
 
 __attribute__((visibility("hidden"))) uintptr_t mak4_menu_status_resume;
@@ -42,7 +42,7 @@ entry(void)
 int
 mak4_menu_status_hooked(const uint32_t *site)
 {
-	return !memcmp(site, jump, sizeof(jump));
+	return !memcmp(site, mak4_code_jump, sizeof(mak4_code_jump));
 }
 
 int
@@ -70,7 +70,7 @@ mak4_menu_status_hook(uint32_t *site, const uint32_t original[4],
 			return "Cannot allocate a SkyLight continuation";
 		words = page;
 		memcpy(words, original, 16);
-		memcpy(words + 4, jump, sizeof(jump));
+		memcpy(words + 4, mak4_code_jump, sizeof(mak4_code_jump));
 		memcpy(words + 6, &next, sizeof(next));
 		if (mprotect(page, vm_page_size, PROT_READ | PROT_EXEC)) {
 			munmap(page, vm_page_size);
@@ -82,7 +82,7 @@ mak4_menu_status_hook(uint32_t *site, const uint32_t original[4],
 		mak4_menu_status_resume = (uintptr_t)page;
 	}
 	status = state;
-	memcpy(replacement, jump, sizeof(jump));
+	memcpy(replacement, mak4_code_jump, sizeof(mak4_code_jump));
 	memcpy(replacement + 2, &target, sizeof(target));
 	patch(site, replacement, 4);
 	return NULL;

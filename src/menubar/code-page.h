@@ -2,6 +2,9 @@
 #define MAK4_CODE_PAGE_H
 
 /* Requires stddef.h and stdint.h. */
+/* ldr x16, #8; br x16: jump to the 64-bit address that follows. */
+static const uint32_t mak4_code_jump[] = {0x58000050, 0xd61f0200};
+
 #ifdef __cplusplus
 extern "C" {
 #endif
