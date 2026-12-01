@@ -87,10 +87,13 @@ draw(void *context)
 			    "cacheDisplayInRect:toBitmapImageRep:",
 			    CGRect, bounds, id, bitmap);
 			image = MSG(CGImageRef, bitmap, "CGImage");
-			if (image)
+			if (image) {
+				CGContextTranslateCTM(cg, 0, size.height);
+				CGContextScaleCTM(cg, 1, -1);
 				CGContextDrawImage(cg,
 				    CGRectMake(0, 0, size.width,
 				    size.height), image);
+			}
 		}
 	} else if (MSG(BOOL, d->view, "wantsUpdateLayer")) {
 		if (MSG(BOOL, d->view, "isFlipped")) {

@@ -2651,3 +2651,10 @@ build/status-activation-test: tests/status-activation.c build/status-activation.
 test-status-activation: build/status-activation-test
 	./build/status-activation-test
 test-suite: test-status-activation
+
+build/status-bitmap-test: tests/status-bitmap.m build/status-view.o build/status-canvas.o build/status-pixels.o
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc $< build/status-view.o build/status-canvas.o build/status-pixels.o -framework AppKit -framework IOSurface -lbsm -o $@
+.PHONY: test-status-bitmap
+test-status-bitmap: build/status-bitmap-test
+	./build/status-bitmap-test
+test-suite: test-status-bitmap

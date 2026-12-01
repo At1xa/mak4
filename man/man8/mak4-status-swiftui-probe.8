@@ -186,6 +186,11 @@ subviews that are absent from the layer tree.
 Leaf layer views keep direct
 layer capture.
 The diagnostic changes no displays.
+.Pp
+.Cm make test-status-bitmap
+checks bitmap-capture orientation for flipped
+and unflipped views, transparent margins, unchanged pixels and exception
+recovery using a deferred window with no server backing.
 .El
 .Pp
 \f(CRinputToPopupMs\fR measures event forwarding through the return of popup presentation.
