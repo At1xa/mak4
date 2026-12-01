@@ -143,7 +143,7 @@ build/dock-services.dylib: src/dock/services.cpp src/dock/port.hpp src/inject/un
 	@mkdir -p build
 	$(CXX) $(DYLIB) $< $(CACHE_LIBS) -o $@
 
-build/dock-client-probe: scripts/dock-client-probe.mm src/dock/registration-protocol.hpp src/dock/registration-protocol.h build/registration-protocol.o src/dock/native-geometry.hpp src/dock/native-spaces.hpp build/native-dock-spaces.o src/dock/native-spaces.h build/native-dock-geometry.o src/dock/native-geometry.h src/menubar/skylight-build.h
+build/dock-client-probe: scripts/dock-client-probe.mm src/dock/registration-protocol.hpp src/dock/registration-protocol.h build/registration-protocol.o src/dock/native-geometry.hpp build/native-dock-spaces.o src/dock/native-spaces.h build/native-dock-geometry.o src/dock/native-geometry.h src/menubar/skylight-build.h
 	@mkdir -p build
 	$(CXX) -arch $(ARCH) $(CXXFLAGS) -Wno-deprecated-declarations -fobjc-arc $< build/registration-protocol.o build/native-dock-spaces.o build/native-dock-geometry.o -framework AppKit -o $@
 
@@ -167,11 +167,11 @@ build/mak4-wallpaper: src/panel/wallpaper.m
 	@mkdir -p build
 	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -fobjc-arc $< -framework AppKit -framework QuartzCore -framework ImageIO -o $@
 
-build/mak4-dockd: src/dock/compat-daemon.mm src/dock/label-protocol.hpp src/dock/preference-protocol.hpp src/dock/preference-protocol.h build/preference-protocol.o src/dock/registration-protocol.hpp src/dock/registration-protocol.h build/registration-protocol.o src/dock/native-geometry.hpp src/dock/native-spaces.hpp src/dock/spring-preferences.hpp build/native-dock-spaces.o src/dock/native-spaces.h build/native-dock-geometry.o src/dock/native-geometry.h src/menubar/skylight-build.h build/spring-preferences.o src/dock/spring-preferences.h build/label-protocol.o src/dock/label-protocol.h
+build/mak4-dockd: src/dock/compat-daemon.mm src/dock/label-protocol.hpp src/dock/preference-protocol.hpp src/dock/preference-protocol.h build/preference-protocol.o src/dock/registration-protocol.hpp src/dock/registration-protocol.h build/registration-protocol.o src/dock/native-geometry.hpp src/dock/spring-preferences.hpp build/native-dock-spaces.o src/dock/native-spaces.h build/native-dock-geometry.o src/dock/native-geometry.h src/menubar/skylight-build.h build/spring-preferences.o src/dock/spring-preferences.h build/label-protocol.o src/dock/label-protocol.h
 	@mkdir -p build
 	$(CXX) -arch $(ARCH) $(CXXFLAGS) $< build/registration-protocol.o build/preference-protocol.o build/label-protocol.o build/spring-preferences.o build/native-dock-spaces.o build/native-dock-geometry.o -framework Foundation -framework Security -framework ApplicationServices -lbsm -o $@
 
-build/dock-daemon-contract: tests/dock-daemon.mm src/dock/preference-protocol.hpp src/dock/preference-protocol.h build/preference-protocol.o src/dock/registration-protocol.hpp src/dock/registration-protocol.h build/registration-protocol.o src/dock/native-geometry.hpp src/dock/native-spaces.hpp src/dock/spring-preferences.hpp build/native-dock-spaces.o src/dock/native-spaces.h build/native-dock-geometry.o src/dock/native-geometry.h src/menubar/skylight-build.h build/spring-preferences.o src/dock/spring-preferences.h build/label-protocol.o src/dock/label-protocol.h
+build/dock-daemon-contract: tests/dock-daemon.mm src/dock/preference-protocol.hpp src/dock/preference-protocol.h build/preference-protocol.o src/dock/registration-protocol.hpp src/dock/registration-protocol.h build/registration-protocol.o src/dock/native-geometry.hpp src/dock/spring-preferences.hpp build/native-dock-spaces.o src/dock/native-spaces.h build/native-dock-geometry.o src/dock/native-geometry.h src/menubar/skylight-build.h build/spring-preferences.o src/dock/spring-preferences.h build/label-protocol.o src/dock/label-protocol.h
 	@mkdir -p build
 	$(CXX) -arch $(ARCH) $(CXXFLAGS) -Wno-deprecated-declarations -fobjc-arc $< build/registration-protocol.o build/preference-protocol.o build/label-protocol.o build/spring-preferences.o build/native-dock-spaces.o build/native-dock-geometry.o -framework Foundation -framework ApplicationServices -o $@
 

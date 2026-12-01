@@ -21,7 +21,7 @@
 #include "label-protocol.hpp"
 #include "preference-protocol.hpp"
 #include "native-geometry.hpp"
-#include "native-spaces.hpp"
+#include "native-spaces.h"
 #include "spring-preferences.hpp"
 using dockCompatibility::LabelRequest;
 // bootstrap_register is deprecated but is the unprivileged way to publish our own name.
@@ -203,7 +203,7 @@ void handle(mach_msg_header_t *header,size_t capacity){
   using namespace dockCompatibility;
   if(header->msgh_size!=sizeof(mach_msg_header_t) || (header->msgh_bits&MACH_MSGH_BITS_COMPLEX)){fail(header,MIG_BAD_ARGUMENTS);return;}
   WorkspaceCountReply reply{};reply.ndr=NDR_record;
-  if(!readWorkspaceCount(reply.count)){fail(header,KERN_NOT_SUPPORTED);return;}
+  if(!mak4_dock_workspace_read(&reply.count)){fail(header,KERN_NOT_SUPPORTED);return;}
   reply.enabled=1;
   sendReply(header,&reply.header,sizeof reply);return;
  }
