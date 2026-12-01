@@ -46,7 +46,9 @@ static void milestone(const char *name){
 #include "window-events.h"
 #include "../menubar/reveal-state.h"
 #include "window-moves.h"
-#include "remote-view.hpp"
+#include "../menubar/remote-surface.hpp"
+#include "tray-applets.h"
+#import "remote-view.h"
 #include "../dock/frame.hpp"
 #include "../dock/app-menu.hpp"
 #include <map>
