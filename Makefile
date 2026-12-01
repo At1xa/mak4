@@ -1258,7 +1258,7 @@ STATUS_OBJECTS := build/status-navigation.o build/command-reply.o build/menu-pan
     build/hosted-panel.o build/weak-ivar.o build/status-registration.o \
     $(STATUS_MODELS) build/popup-place.o build/popup-material.o \
     build/menu-control.o build/control-name.o build/calls.o
-STATUS_SOURCES := src/menubar/status-navigation.h src/menubar/status.c src/menubar/status-input.h src/objc.h src/inject/calls.h \
+STATUS_SOURCES := src/menubar/status-canvas.h src/menubar/status-navigation.h src/menubar/status.c src/menubar/status-input.h src/objc.h src/inject/calls.h \
     src/inject/unload.h src/menubar/status-entry.h \
     src/menubar/status-lifecycle.h src/menubar/status-views.h \
     src/menubar/status-view.h src/menubar/status-transport.h \
