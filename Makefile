@@ -1533,7 +1533,7 @@ build/status-ax-request: scripts/status-ax-request.c
 	@mkdir -p build
 	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement $< -framework ApplicationServices -o $@
 
-build/status-transition-state.o: scripts/status-transition-state.c
+build/status-transition-state.o: scripts/status-transition-state.c src/menubar/status-pixels.h
 	@mkdir -p build
 	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -c $< -o $@
 
@@ -1551,6 +1551,15 @@ probe-status-swiftui-fullscreen: probe-status-swiftui-extended
 probe-status-swiftui-display: probe-status-swiftui-extended build/display-mode-probe
 	pgrep -fl 'panel-items panel'
 	MAK4_PANEL_CHANNEL=swiftui-display ./build/probe/swiftui-extended/probe "$(PREFIX)/libexec/mak4/build/menubar-status.dylib" "$(CURDIR)/build/status-ax-request" --display
+
+.PHONY: probe-status-swiftui-scale
+probe-status-swiftui-scale: probe-status-swiftui-extended build/display-mode-probe
+	pgrep -fl 'panel-items panel'
+	MAK4_PANEL_CHANNEL=swiftui-scale ./build/probe/swiftui-extended/probe "$(PREFIX)/libexec/mak4/build/menubar-status.dylib" "$(CURDIR)/build/status-ax-request" --scale
+
+.PHONY: probe-status-swiftui-repaint
+probe-status-swiftui-repaint: probe-status-swiftui-extended
+	MAK4_PANEL_CHANNEL=swiftui-repaint ./build/probe/swiftui-extended/probe "$(CURDIR)/build/menubar-status-test.dylib" "$(CURDIR)/build/status-ax-request" --repaint
 
 build/popup-content-test: tests/popup-content.m build/popup-content.o build/popup-place.o
 	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc $< build/popup-content.o build/popup-place.o -framework AppKit -o $@

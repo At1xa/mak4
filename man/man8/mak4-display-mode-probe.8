@@ -6,10 +6,13 @@
 .Nd run a command under a temporary display mode
 .Sh SYNOPSIS
 .Cm build/display-mode-probe
+.Op Fl -scale
 .Ar seconds command
 .Op Ar argument ...
 .Pp
 .Cm build/display-mode-probe Fl -check
+.Pp
+.Cm build/display-mode-probe Fl -modes
 .Sh DESCRIPTION
 The probe switches the main display to the nearest usable mode with a different
 point width and the same refresh rate.
@@ -41,6 +44,15 @@ three seconds.
 The probe restores display and window state before exiting.
 .Sh OPTIONS
 .Bl -tag -width 9n
+.It Fl -scale
+Select a mode with a different pixel-to-point ratio.
+The nearest point width
+wins among usable modes with the original refresh rate.
+No suitable mode
+means failure before any display or window changes.
+.It Fl -modes
+List usable main-display modes with point size, pixel size, backing scale
+and refresh rate, without changing state.
 .It Fl -check
 Capture and release the window-frame snapshot without switching modes,
 moving windows or running a command.

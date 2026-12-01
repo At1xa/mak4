@@ -53,28 +53,68 @@ settle(double seconds, int cancellable)
 			break;
 }
 
-/* Nearest usable mode with a different point width. */
-static CGDisplayModeRef
-other(void)
+static CFArrayRef
+modes(void)
 {
 	CFDictionaryRef options;
-	CFArrayRef modes;
-	CGDisplayModeRef best = NULL, mode;
+	CFArrayRef result;
 	const void *keys[] = {kCGDisplayShowDuplicateLowResolutionModes};
 	const void *values[] = {kCFBooleanTrue};
-	size_t width = CGDisplayModeGetWidth(original), d, bestd = 0;
-	CFIndex i;
 
 	options = CFDictionaryCreate(NULL, keys, values, 1,
 	    &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
-	modes = CGDisplayCopyAllDisplayModes(display, options);
+	result = CGDisplayCopyAllDisplayModes(display, options);
 	CFRelease(options);
-	if (!modes)
+	return result;
+}
+
+static double
+scale(CGDisplayModeRef mode)
+{
+	return (double)CGDisplayModeGetPixelWidth(mode) /
+	    CGDisplayModeGetWidth(mode);
+}
+
+static int
+list(void)
+{
+	CFArrayRef available = modes();
+	CGDisplayModeRef mode;
+	CFIndex i;
+
+	if (!available)
+		return 1;
+	for (i = 0; i < CFArrayGetCount(available); i++) {
+		mode = (CGDisplayModeRef)CFArrayGetValueAtIndex(available, i);
+		if (!CGDisplayModeIsUsableForDesktopGUI(mode))
+			continue;
+		printf("mode=%u points=%zux%zu pixels=%zux%zu scale=%.2f "
+		    "refresh=%.2f\n", CGDisplayModeGetIODisplayModeID(mode),
+		    CGDisplayModeGetWidth(mode), CGDisplayModeGetHeight(mode),
+		    CGDisplayModeGetPixelWidth(mode),
+		    CGDisplayModeGetPixelHeight(mode), scale(mode),
+		    CGDisplayModeGetRefreshRate(mode));
+	}
+	CFRelease(available);
+	return 0;
+}
+
+/* Nearest usable mode, optionally requiring a different backing scale. */
+static CGDisplayModeRef
+other(int different_scale)
+{
+	CFArrayRef available = modes();
+	CGDisplayModeRef best = NULL, mode;
+	size_t width = CGDisplayModeGetWidth(original), d, bestd = 0;
+	CFIndex i;
+
+	if (!available)
 		return NULL;
-	for (i = 0; i < CFArrayGetCount(modes); i++) {
-		mode = (CGDisplayModeRef)CFArrayGetValueAtIndex(modes, i);
+	for (i = 0; i < CFArrayGetCount(available); i++) {
+		mode = (CGDisplayModeRef)CFArrayGetValueAtIndex(available, i);
 		if (!CGDisplayModeIsUsableForDesktopGUI(mode) ||
-		    CGDisplayModeGetWidth(mode) == width ||
+		    (different_scale ? scale(mode) == scale(original) :
+		    CGDisplayModeGetWidth(mode) == width) ||
 		    CGDisplayModeGetRefreshRate(mode) !=
 		    CGDisplayModeGetRefreshRate(original))
 			continue;
@@ -88,7 +128,7 @@ other(void)
 	}
 	if (best)
 		CGDisplayModeRetain(best);
-	CFRelease(modes);
+	CFRelease(available);
 	return best;
 }
 
@@ -103,7 +143,16 @@ main(int argc, char **argv)
 	char *end;
 	unsigned long delay;
 	pid_t pid, waited;
-	int status = 1, code, attempt;
+	int status = 1, code, attempt, different_scale = 0;
+
+	display = CGMainDisplayID();
+	if (argc == 2 && !strcmp(argv[1], "--modes"))
+		return list();
+	if (argc > 1 && !strcmp(argv[1], "--scale")) {
+		different_scale = 1;
+		argc--;
+		argv++;
+	}
 
 	if (argc == 2 && !strcmp(argv[1], "--check")) {
 		windows = display_windows_save();
@@ -113,8 +162,9 @@ main(int argc, char **argv)
 		return 0;
 	}
 	if (argc < 3) {
-		fputs("usage: display-mode-probe SECONDS COMMAND [ARG...]\n"
-		    "       display-mode-probe --check\n", stderr);
+		fputs("usage: display-mode-probe [--scale] SECONDS "
+		    "COMMAND [ARG...]\n"
+		    "       display-mode-probe --check|--modes\n", stderr);
 		return 2;
 	}
 	errno = 0;
@@ -124,9 +174,8 @@ main(int argc, char **argv)
 		    stderr);
 		return 2;
 	}
-	display = CGMainDisplayID();
 	original = CGDisplayCopyDisplayMode(display);
-	if (!original || !(mode = other())) {
+	if (!original || !(mode = other(different_scale))) {
 		if (original)
 			CFRelease(original);
 		fputs("display-mode-probe: no other usable mode\n", stderr);
@@ -143,9 +192,10 @@ main(int argc, char **argv)
 		CFRelease(original);
 		return 1;
 	}
-	printf("mode %zux%zu -> %zux%zu\n", CGDisplayModeGetWidth(original),
+	printf("mode %zux%zu -> %zux%zu scale %.2f -> %.2f\n",
+	    CGDisplayModeGetWidth(original),
 	    CGDisplayModeGetHeight(original), CGDisplayModeGetWidth(mode),
-	    CGDisplayModeGetHeight(mode));
+	    CGDisplayModeGetHeight(mode), scale(original), scale(mode));
 	fflush(stdout);
 	if (interrupted)
 		goto cleanup;

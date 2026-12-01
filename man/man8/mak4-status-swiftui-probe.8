@@ -26,6 +26,10 @@
 .Cm make probe-status-swiftui-fullscreen
 .Pp
 .Cm make probe-status-swiftui-display
+.Pp
+.Cm make probe-status-swiftui-scale
+.Pp
+.Cm make probe-status-swiftui-repaint
 .Sh DESCRIPTION
 The original backing probes run
 .Pa scripts/custom-status-probe.swift
@@ -160,6 +164,26 @@ The fixture also checks
 the original display frame and foreground application before native model
 restoration.
 Accessibility access must already be available.
+.It Cm probe-status-swiftui-scale
+Runs the live display fixture with a required backing-scale change.
+Slot publication uses the actual screen scale.
+The C receiver records the
+newest frame's dimensions.
+Required sizes are 110 by 48 pixels at 1x and
+220 by 96 at 2x.
+.Pp
+Native registration and source
+backing must stay retired at both scales.
+Transparent frames are rejected.
+.Pp
+An unchanged-scale transition may reuse an existing frame.
+.It Cm probe-status-swiftui-repaint
+Requires a new pixel publication after a SwiftUI accessibility action, both
+before and after keyboard navigation.
+The diagnostic currently fails after
+navigation: observed state and accessibility labels change, but pixels stay
+unchanged.
+The diagnostic uses the isolated fixture and changes no displays.
 .El
 .Pp
 \f(CRinputToPopupMs\fR measures event forwarding through the return of popup presentation.
@@ -222,7 +246,10 @@ The original runtime probe covers moved slots and scale publications.
 The live fullscreen fixture covers creation of a fullscreen Space and its
 desktop return.
 The live display fixture covers a main-display resolution
-round trip; tiled Spaces, display connection and disconnection and live scale changes remain
-unproved.
+round trip.
+The live scale fixture covers a 2x-to-1x round trip.
+Tiled Spaces
+and display connection and disconnection remain unproved.
+.Pp
 The state probe restores native backing before popup checks; popup and input
 probes restore backing before movement checks.
