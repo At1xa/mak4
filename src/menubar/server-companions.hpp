@@ -52,17 +52,12 @@ inline auto &native=state.native;
 struct Resume {const CGRect *rect;uintptr_t epilogue;};
 inline Resume resume{};
 inline void (*place)(void *space,unsigned conn,double reveal);
-inline auto &barHeight=state.bar_height;
 // Every reveal step of every Space passes through placement, so WindowServer wakes
 // the panel host itself (a Darwin notification, which its sandbox's system profile
 // allows); the host reads the reveal amount. Only a changed reveal posts.
 inline struct mak4_reveal_notices reveals{};
 inline int postReveal(){return notify_post("org.mak4.panel.reveal");}
 inline unsigned entries=0,nullSpaces=0;
-inline auto &placements=state.placements;
-inline auto &moves=state.moves;
-// Bounded trace for outputs-trace: one line per placement and per moved window.
-inline auto &trace=state.trace;
 
 inline void walkCompanions(void *space,unsigned conn,double reveal){
  mak4_companions_place(&state,space,conn,reveal);
@@ -70,14 +65,10 @@ inline void walkCompanions(void *space,unsigned conn,double reveal){
 
 inline uint32_t *at(uint64_t address){return reinterpret_cast<uint32_t *>(address+skylight::slide());}
 inline bool installed(){return mak4_companion_installed(skylight::slide());}
-// Admits the image and every recovered instruction; returns the null block.
-inline uint32_t *site(){
+// Admits the image; mak4_companion_patch checks the recovered instructions.
+inline void admit(){
  if(!skylight::slide())throw std::runtime_error("SkyLight is not the reverse-engineered build; companions left to WindowServer");
- auto block=mak4_companion_site(skylight::slide());
- if(!block)
-  throw std::runtime_error("SkyLight companion placement does not match its recovered instructions");
  skylight::resolve(reposition);
- return block;
 }
 }
 
@@ -105,8 +96,8 @@ extern "C" void mak4_companion_stub();
 namespace serverCompanions {
 // The stub branches to this image; a replacement image re-points it to itself.
 inline void install(void (*patch)(uint32_t *,const uint32_t *,size_t),double height){
- site();
- barHeight=height;
+ admit();
+ state.bar_height=height;
  state.session=reinterpret_cast<void **>(sessionControlRef+skylight::slide());
  auto &n=native;using skylight::resolve;
  n.height=(double (*)(void *))resolve(companionHeight);n.bounds=(CGRect (*)(void *))resolve(barBounds);
@@ -118,13 +109,13 @@ inline void install(void (*patch)(uint32_t *,const uint32_t *,size_t),double hei
  if(!mak4_companion_policy(skylight::slide(),1,patch))throw std::runtime_error("SkyLight companion visibility policy does not match its recovered instructions");
  resume={*reinterpret_cast<const CGRect **>(nullRect+skylight::slide()),uintptr_t(epilogue+skylight::slide())};
  if(!place)place=walkCompanions;
- if(!installed()){entries=nullSpaces=placements=moves=0;mak4_companion_trace_clear(&trace);mak4_reveal_notices_clear(&reveals);reveals.posts=reveals.failures=0;}
+ if(!installed()){entries=nullSpaces=state.placements=state.moves=0;mak4_companion_trace_clear(&state.trace);mak4_reveal_notices_clear(&reveals);reveals.posts=reveals.failures=0;}
  auto stub=uint64_t(ptrauth_strip((void *)&mak4_companion_stub,ptrauth_key_function_pointer));
- if(!mak4_companion_patch(skylight::slide(),stub,patch))throw std::runtime_error("SkyLight companion placement changed during installation");
+ if(!mak4_companion_patch(skylight::slide(),stub,patch))throw std::runtime_error("SkyLight companion placement does not match its recovered instructions");
 }
 inline void remove(void (*patch)(uint32_t *,const uint32_t *,size_t)){
  if(!mak4_companion_policy(skylight::slide(),0,patch))throw std::runtime_error("SkyLight companion visibility policy does not match its recovered instructions");
- if(installed()){site();if(!mak4_companion_patch(skylight::slide(),0,patch))throw std::runtime_error("SkyLight companion placement changed during removal");}
- barHeight=0;mak4_reveal_notices_clear(&reveals);mak4_companion_trace_clear(&trace);
+ if(installed()){admit();if(!mak4_companion_patch(skylight::slide(),0,patch))throw std::runtime_error("SkyLight companion placement does not match its recovered instructions");}
+ state.bar_height=0;mak4_reveal_notices_clear(&reveals);mak4_companion_trace_clear(&state.trace);
 }
 }

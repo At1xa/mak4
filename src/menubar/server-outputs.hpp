@@ -73,8 +73,8 @@ inline void rebuild(){
 }
 inline void report(std::ostream &out){
  out<<"Native menu contexts: "<<contexts()<<" remaining, "<<serverMenuStatus::state.contexts<<" released.\n";
- out<<"PASS: native menu-bar outputs "<<(gated()?"retired":"produced")<<"; "<<outputs()<<" output(s) on menu Spaces; companions placed by "<<(serverCompanions::installed()?"mak4 ("+std::to_string(serverCompanions::entries)+" entries, "+std::to_string(serverCompanions::nullSpaces)+" without a Space, "+std::to_string(serverCompanions::placements)+" placements, "+std::to_string(serverCompanions::moves)+" windows, bar "+std::to_string(int(serverCompanions::barHeight))+" pt, "+std::to_string(serverCompanions::reveals.posts)+" reveal wake-ups, "+std::to_string(serverCompanions::reveals.failures)+" refused)":"Apple")
-  <<"; status state of "<<serverMenuStatus::updates<<" retired Space rebuild(s) updated ("<<(serverMenuStatus::appearance?"dark":"light")<<")"<<"; visibility answered by "<<(serverVisibility::installed()?"mak4 ("+std::to_string(serverVisibility::answers)+" answers, "+std::to_string(serverVisibility::visible)+" visible)":"Apple")<<".\n";
+ out<<"PASS: native menu-bar outputs "<<(gated()?"retired":"produced")<<"; "<<outputs()<<" output(s) on menu Spaces; companions placed by "<<(serverCompanions::installed()?"mak4 ("+std::to_string(serverCompanions::entries)+" entries, "+std::to_string(serverCompanions::nullSpaces)+" without a Space, "+std::to_string(serverCompanions::state.placements)+" placements, "+std::to_string(serverCompanions::state.moves)+" windows, bar "+std::to_string(int(serverCompanions::state.bar_height))+" pt, "+std::to_string(serverCompanions::reveals.posts)+" reveal wake-ups, "+std::to_string(serverCompanions::reveals.failures)+" refused)":"Apple")
+  <<"; status state of "<<serverMenuStatus::state.updates<<" retired Space rebuild(s) updated ("<<(serverMenuStatus::state.appearance?"dark":"light")<<")"<<"; visibility answered by "<<(serverVisibility::installed()?"mak4 ("+std::to_string(serverVisibility::answers)+" answers, "+std::to_string(serverVisibility::visible)+" visible)":"Apple")<<".\n";
 }
 // Companion placement, the visibility answer and the status state are installed before
 // any Space loses its output and removed after every output is back.
@@ -92,7 +92,7 @@ inline void trace(std::ostream &out){
  report(out);
  forEach(^(uint8_t *space){void *context,*output;memcpy(&context,space+0xc8,sizeof context);memcpy(&output,space+outputOffset,sizeof output);
   out<<"space "<<(void *)space<<" type "<<*reinterpret_cast<uint32_t *>(space+8)<<" appearance "<<*reinterpret_cast<uint32_t *>(space+0xa4)<<" context "<<(context?"yes":"no")<<" output "<<(output?"yes":"no")<<"\n";});
- auto &trace=serverCompanions::trace;
+ auto &trace=serverCompanions::state.trace;
  for(unsigned i=0;i<trace.count;++i)out<<trace.lines[i]<<"\n";
  out<<"("<<trace.count<<" trace lines; drained)\n";
  mak4_companion_trace_clear(&trace);

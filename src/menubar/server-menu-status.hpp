@@ -36,8 +36,6 @@ constexpr Routine colorIsDark{0x185c5cbd8,{0xd503237f,0xd10183ff,0x6d012beb,0x6d
 constexpr Routine contextDestructor{0x185cfdd70,{0xd503237f,0xa9be4ff4,0xa9017bfd,0x910043fd}};
 constexpr uint64_t sessionControlRef=0x1e7090338;
 inline struct mak4_menu_status state{};
-inline auto &appearance=state.appearance;
-inline auto &updates=state.updates;
 inline uint32_t (*frontConnectionCall)(void *,bool);
 inline uint32_t front(void *space){return frontConnectionCall(space,true);}
 
@@ -46,7 +44,7 @@ inline bool installed(){return mak4_menu_status_hooked(at(rebuild.address));}
 // background: the panel's sRGB colour.
 inline void install(void (*patch)(uint32_t *,const uint32_t *,size_t),const float background[3]){
  auto dark=(bool (*)(simd_float4))skylight::resolve(colorIsDark);
- appearance=dark(simd_make_float4(background[0],background[1],background[2],1))?1:0;
+ state.appearance=dark(simd_make_float4(background[0],background[1],background[2],1))?1:0;
  if(mak4_menu_status_hook_owns(at(rebuild.address)))return;
  if(!installed())skylight::resolve(rebuild);
  frontConnectionCall=(uint32_t (*)(void *,bool))skylight::resolve(frontConnection);
@@ -56,7 +54,7 @@ inline void install(void (*patch)(uint32_t *,const uint32_t *,size_t),const floa
  state.assign=(void (*)(void *))skylight::resolve(assignSpaces);
  state.destroy_context=(void (*)(void *))skylight::resolve(contextDestructor);
  state.session=reinterpret_cast<void **>(sessionControlRef+skylight::slide());
- updates=0;state.contexts=0;
+ state.updates=0;state.contexts=0;
  if(const char *error=mak4_menu_status_hook(at(rebuild.address),rebuild.words,&state,patch))
   throw std::runtime_error(error);
 }
