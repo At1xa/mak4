@@ -1241,14 +1241,14 @@ build/menubar-bar: src/menubar/title-controller.mm src/cache-publish.h build/cac
 
 # The status runtime: C only, so its image can unload from the owner. Each
 # build names its button proxies after its own content.
-STATUS_OBJECTS := build/command-reply.o build/menu-panel.o \
+STATUS_OBJECTS := build/command-reply.o build/menu-panel.o build/status-input.o \
     build/native-events.o build/status-pixels.o build/status-transport.o \
     build/tray-metrics.o build/status-view.o build/status-canvas.o \
     build/status-entry.o build/status-views.o build/status-slot.o \
     build/hosted-panel.o build/weak-ivar.o build/status-registration.o \
     $(STATUS_MODELS) build/popup-place.o build/popup-material.o \
     build/menu-control.o build/control-name.o build/calls.o
-STATUS_SOURCES := src/menubar/status.c src/objc.h src/inject/calls.h \
+STATUS_SOURCES := src/menubar/status.c src/menubar/status-input.h src/objc.h src/inject/calls.h \
     src/inject/unload.h src/menubar/status-entry.h \
     src/menubar/status-lifecycle.h src/menubar/status-views.h \
     src/menubar/status-view.h src/menubar/status-transport.h \
@@ -2603,3 +2603,13 @@ build/wifi-level-test: tests/wifi-level.c build/wifi-level.o
 test-wifi-level: build/wifi-level-test
 	./build/wifi-level-test
 test-suite: test-wifi-level
+
+build/status-input.o: src/menubar/status-input.c src/menubar/status-input.h
+	@mkdir -p build
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -c $< -o $@
+build/status-input-test: tests/status-input.c build/status-input.o
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra $< build/status-input.o -o $@
+.PHONY: test-status-input
+test-status-input: build/status-input-test
+	./build/status-input-test
+test-suite: test-status-input
