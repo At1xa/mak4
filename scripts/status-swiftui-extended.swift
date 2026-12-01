@@ -158,6 +158,62 @@ final class FullscreenTransition: NSObject, NSWindowDelegate {
     }
 }
 
+func displayRoundTrip(probe: String, validate: (String) -> Bool) -> Bool {
+    guard let screen = NSScreen.screens.first else { return false }
+    let original = screen.frame
+    let windowFrame = NSRect(x: 120, y: 120, width: 480, height: 300)
+    let window = NSWindow(contentRect: windowFrame,
+        styleMask: [.titled, .resizable, .closable], backing: .buffered, defer: true)
+    window.title = "mak4 display restoration fixture"
+    window.isReleasedWhenClosed = false
+    window.orderFrontRegardless()
+    let savedFrame = window.frame
+    var changedMode = false
+    let observer = NotificationCenter.default.addObserver(
+        forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { _ in
+        if NSScreen.screens.first?.frame != original {
+            changedMode = true
+        } else if changedMode {
+            window.setFrame(NSRect(x: 200, y: 160, width: 420, height: 280), display: true)
+        }
+    }
+    defer {
+        NotificationCenter.default.removeObserver(observer)
+        window.close()
+    }
+
+
+    let previous = NSWorkspace.shared.frontmostApplication?.processIdentifier
+    let process = Process()
+    process.executableURL = URL(fileURLWithPath: probe)
+    process.arguments = ["1", "/bin/sleep", "5"]
+    do { try process.run() } catch {
+        fputs("display probe launch failed: \(error)\n", stderr)
+        return false
+    }
+    defer {
+        if process.isRunning { process.terminate() }
+        while process.isRunning { pump(0.05) }
+    }
+    let deadline = Date().addingTimeInterval(8)
+    while process.isRunning && NSScreen.screens.first?.frame == original && Date() < deadline {
+        pump(0.05)
+    }
+    guard process.isRunning, let changed = NSScreen.screens.first?.frame,
+        changed != original else { return false }
+    print("live display frame \(original) -> \(changed)")
+    guard validate("display-mode") else { return false }
+    window.setFrame(NSRect(x: 200, y: 160, width: 420, height: 280), display: true)
+    guard window.frame != savedFrame else { return false }
+    let restoredDeadline = Date().addingTimeInterval(12)
+    while process.isRunning && Date() < restoredDeadline { pump(0.05) }
+    guard !process.isRunning, process.terminationStatus == 0 else { return false }
+    pump(0.2)
+    guard window.frame == savedFrame, NSScreen.screens.first?.frame == original,
+        NSWorkspace.shared.frontmostApplication?.processIdentifier == previous else { return false }
+    return validate("display-restored")
+}
+
 @_silgen_name("mak4_status_pixels_listen")
 func mak4_status_pixels_listen(_ service: UnsafePointer<CChar>, _ port: UnsafeMutablePointer<mach_port_t>) -> kern_return_t
 @_silgen_name("mak4_status_pixels_close")
@@ -172,8 +228,9 @@ typealias AxFn = @convention(c) (AnyObject, Int32) -> AnyObject?
 @main struct SwiftUIExtendedProbe {
     static func main() throws {
         let live = CommandLine.arguments.count == 4 && CommandLine.arguments[3] == "--fullscreen"
-        guard CommandLine.arguments.count == 3 || live else {
-            fputs("usage: status-swiftui-extended STATUS_TEST_DYLIB AX_REQUESTER [--fullscreen]\n", stderr)
+        let display = CommandLine.arguments.count == 4 && CommandLine.arguments[3] == "--display"
+        guard CommandLine.arguments.count == 3 || live || display else {
+            fputs("usage: status-swiftui-extended STATUS_TEST_DYLIB AX_REQUESTER [--fullscreen|--display]\n", stderr)
             exit(2)
         }
         let app = NSApplication.shared
@@ -302,7 +359,7 @@ typealias AxFn = @convention(c) (AnyObject, Int32) -> AnyObject?
               hosting.lastDeltaY > 2.0 && hosting.lastDeltaX < -1.0,
               "Other event types delivered to SwiftUI hosting view after transition")
 
-        if live {
+        if live || display {
             typealias SpaceFn = @convention(c) () -> UInt64
             guard let symbol = dlsym(handle, "mak4_native_space") else {
                 check(false, "native Space query available")
@@ -310,7 +367,7 @@ typealias AxFn = @convention(c) (AnyObject, Int32) -> AnyObject?
             }
             let space = unsafeBitCast(symbol, to: SpaceFn.self)
             let transition = FullscreenTransition()
-            let passed = transition.run(space: { space() }) { stage in
+            let validate: (String) -> Bool = { stage in
                 let deadline = Date().addingTimeInterval(2)
                 var placed = false
                 repeat {
@@ -343,8 +400,17 @@ typealias AxFn = @convention(c) (AnyObject, Int32) -> AnyObject?
                 print("PASS: SwiftUI unbacked model, geometry and action after live \(stage) transition")
                 return true
             }
-            check(passed, "live SwiftUI fullscreen Space round trip")
-            check(transition.restored, "original Space and foreground restored")
+            if live {
+                check(transition.run(space: { space() }, validate: validate),
+                    "live SwiftUI fullscreen Space round trip")
+                check(transition.restored, "original Space and foreground restored")
+            } else {
+                let probe = URL(fileURLWithPath: CommandLine.arguments[2])
+                    .deletingLastPathComponent().appendingPathComponent("display-mode-probe").path
+                check(displayRoundTrip(probe: probe, validate: validate),
+                    "live SwiftUI display mode round trip, window frames and foreground restored")
+            }
+
         }
 
         // 5. Restore to native NSStatusBarWindow with continuous NSWindow identity

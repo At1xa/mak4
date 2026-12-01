@@ -115,9 +115,9 @@ build/clock-detach-probe.dylib: scripts/clock-detach-probe.m
 	@mkdir -p build
 	clang -arch arm64e -O2 -Wall -Wextra -Wno-deprecated-declarations -Wno-arc-performSelector-leaks -fobjc-arc -dynamiclib $< -framework AppKit -o $@
 
-build/display-mode-probe: scripts/display-mode-probe.c
+build/display-mode-probe: scripts/display-mode-probe.c scripts/display-window-state.c scripts/display-window-state.h
 	@mkdir -p build
-	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra $< -framework ApplicationServices -o $@
+	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra $< scripts/display-window-state.c -framework ApplicationServices -o $@
 
 build/panel-transition-probe: scripts/panel-transition-probe.m
 	@mkdir -p build/probe/panel-transition
@@ -1546,6 +1546,11 @@ probe-status-swiftui-extended: build/menubar-status-test.dylib build/status-pixe
 probe-status-swiftui-fullscreen: probe-status-swiftui-extended
 	pgrep -fl 'panel-items panel'
 	MAK4_PANEL_CHANNEL=swiftui-fullscreen ./build/probe/swiftui-extended/probe "$(CURDIR)/build/menubar-status-test.dylib" "$(CURDIR)/build/status-ax-request" --fullscreen
+
+.PHONY: probe-status-swiftui-display
+probe-status-swiftui-display: probe-status-swiftui-extended build/display-mode-probe
+	pgrep -fl 'panel-items panel'
+	MAK4_PANEL_CHANNEL=swiftui-display ./build/probe/swiftui-extended/probe "$(PREFIX)/libexec/mak4/build/menubar-status.dylib" "$(CURDIR)/build/status-ax-request" --display
 
 build/popup-content-test: tests/popup-content.m build/popup-content.o build/popup-place.o
 	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc $< build/popup-content.o build/popup-place.o -framework AppKit -o $@
