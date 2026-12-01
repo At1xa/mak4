@@ -735,7 +735,7 @@ build/dock-import-page-test: tests/dock-import-page.cpp tests/check.hpp src/dock
 test-suite: build/dock-import-page-test build/reveal-state-test build/native-titles-test build/space-windows-test
 
 .PHONY: test-status-tracking
-build/popup-anchor-test: tests/popup-anchor.mm src/menubar/popup-anchor.hpp src/menubar/popup-anchor.h src/menubar/popup-place.h build/popup-anchor.o
+build/popup-anchor-test: tests/popup-anchor.mm src/menubar/popup-anchor.h src/menubar/popup-place.h build/popup-anchor.o
 	@mkdir -p build
 	$(CXX) -arch $(ARCH) $(CXXFLAGS) -fobjc-arc $< build/popup-anchor.o -framework AppKit -o $@
 .PHONY: test-popup-anchor
@@ -1154,7 +1154,7 @@ build/native-overview.o: src/menubar/native-overview.c src/menubar/native-overvi
 	@mkdir -p build
 	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -fblocks -c $< -o $@
 
-MENU_PANEL_DEPS := src/menubar/popup-place.h src/menubar/remote-surface.hpp src/menubar/remote.h src/panel/status-notice.h src/menubar/popup-anchor.hpp src/menubar/popup-anchor.h src/menubar/space-windows.hpp src/menubar/panel-geometry.h src/menubar/panel-background.hpp src/menubar/panel-appearance.h src/menubar/panel-image.hpp src/menubar/native-presentation.hpp src/menubar/spaces.h src/menubar/skylight-build.h src/menubar/native-overview.h src/dock/frame.hpp src/iconcache.hpp build/menu-panel.o build/reveal-state.o build/native-overview.o
+MENU_PANEL_DEPS := src/menubar/popup-place.h src/menubar/remote-surface.hpp src/menubar/remote.h src/panel/status-notice.h src/menubar/popup-anchor.h src/menubar/space-windows.hpp src/menubar/panel-geometry.h src/menubar/panel-background.hpp src/menubar/panel-appearance.h src/menubar/panel-image.hpp src/menubar/native-presentation.hpp src/menubar/spaces.h src/menubar/skylight-build.h src/menubar/native-overview.h src/dock/frame.hpp src/iconcache.hpp build/menu-panel.o build/reveal-state.o build/native-overview.o
 build/remote-view.o: src/panel/remote-view.m src/panel/remote-view.h src/menubar/remote.h src/panel/tray-applets.h src/panel/tray-expander.h src/panel/tray-accessibility.h
 	@mkdir -p build
 	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -fobjc-arc -c $< -o $@
@@ -1759,7 +1759,7 @@ build/menubar-wifi-native-test: tests/menubar-wifi-native.mm src/menubar/icons.c
 
 # Independent panel task model: public LaunchServices/Workspace, no native Dock host.
 TASK_APPLET_OBJECTS := build/badge-text.o build/task-geometry.o build/task-badge.o build/presentation-cache.o build/task-theme.o build/task-model.o build/preview-metrics.o build/dock-options.o
-TASK_APPLET_DEPS := src/menubar/popup-anchor.hpp src/menubar/popup-anchor.h src/menubar/popup-place.h src/dock/app-menu.hpp src/panel/dock-options.h src/panel/task-badge.h src/panel/clock-renderer.hpp src/panel/row-geometry.h build/task-applet.o src/panel/task-applet.hpp src/panel/task-image.hpp src/panel/icon-highlight.h src/panel/task-geometry.h src/dock/frame.hpp src/panel/badge-text.h $(TASK_APPLET_OBJECTS)
+TASK_APPLET_DEPS := src/menubar/popup-anchor.h src/menubar/popup-place.h src/dock/app-menu.hpp src/panel/dock-options.h src/panel/task-badge.h src/panel/clock-renderer.hpp src/panel/row-geometry.h build/task-applet.o src/panel/task-applet.hpp src/panel/task-image.hpp src/panel/icon-highlight.h src/panel/task-geometry.h src/dock/frame.hpp src/panel/badge-text.h $(TASK_APPLET_OBJECTS)
 
 build/dock-options.o: src/panel/dock-options.m src/panel/dock-options.h
 	@mkdir -p build
@@ -1771,7 +1771,7 @@ build/dock-items.o: src/panel/dock-items.mm src/panel/dock-items.hpp src/panel/t
 	@mkdir -p build
 	$(CXX) -arch $(ARCH) $(CXXFLAGS) -fobjc-arc -c $< -o $@
 
-build/task-applet.o: src/panel/task-applet.mm src/dock/frame-piece.h src/panel/task-applet.hpp src/panel/dock-items.hpp src/panel/task-model.h src/panel/task-image.hpp src/dock/frame.hpp src/iconcache.hpp src/panel/icon-highlight.h src/panel/task-theme.h src/panel/task-geometry.h src/panel/task-badge.h src/panel/badge-text.h src/panel/presentation-cache.h src/menubar/popup-anchor.hpp src/menubar/popup-anchor.h src/menubar/popup-place.h
+build/task-applet.o: src/panel/task-applet.mm src/dock/frame-piece.h src/panel/task-applet.hpp src/panel/dock-items.hpp src/panel/task-model.h src/panel/task-image.hpp src/dock/frame.hpp src/iconcache.hpp src/panel/icon-highlight.h src/panel/task-theme.h src/panel/task-geometry.h src/panel/task-badge.h src/panel/badge-text.h src/panel/presentation-cache.h src/menubar/popup-anchor.h src/menubar/popup-place.h
 	@mkdir -p build
 	$(CXX) -arch $(ARCH) $(CXXFLAGS) -fobjc-arc -c $< -o $@
 
