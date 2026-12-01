@@ -56,7 +56,7 @@ build/menubar-icons.dylib build/menubar-icon-host-test build/menubar-wifi-native
 build/menubar-status.dylib build/menubar-status-test.dylib build/menubar-status-test: src/panel/tray-grid.h build/tray-metrics.o
 build/panel-row-test: src/panel/tray-grid.h build/tray-metrics.o
 build/menubar-bar.dylib build/menubar-bar-test build/panel-items build/panel-host-test: src/panel/applet-hover.h src/panel/icon-highlight.h
-build/panel-items build/panel-host-test build/panel-fallback-model-test: src/panel/window-moves.h build/window-moves.o src/menubar/native-presentation.hpp src/menubar/spaces.h src/menubar/skylight-build.h src/panel/window-events.h
+build/panel-items build/panel-host-test build/panel-fallback-model-test: src/panel/window-moves.h build/window-moves.o src/menubar/spaces.h src/menubar/skylight-build.h src/panel/window-events.h
 build/panel-items build/panel-host-test build/panel-fallback-model-test: src/menubar/reveal-state.h
 
 build/window-events-live-test: tests/window-events.m src/panel/window-events.h build/window-events.o
@@ -718,7 +718,7 @@ build/reveal-state-test: tests/reveal-state.c src/menubar/reveal-state.h build/r
 test-native-reveal: build/mak4-hash build/reveal-state.o
 	bash tests/reveal-native.sh
 
-build/space-windows-test: tests/space-windows.mm tests/check.hpp src/menubar/space-windows.hpp src/menubar/native-presentation.hpp src/menubar/spaces.h build/spaces.o src/menubar/skylight-build.h
+build/space-windows-test: tests/space-windows.mm tests/check.hpp src/menubar/space-windows.hpp src/menubar/spaces.h build/spaces.o src/menubar/skylight-build.h
 	$(CXX) -arch $(ARCH) $(CXXFLAGS) -fobjc-arc $< build/spaces.o -framework AppKit -o $@
 .PHONY: test-space-windows
 test-space-windows: build/space-windows-test
@@ -1154,7 +1154,7 @@ build/native-overview.o: src/menubar/native-overview.c src/menubar/native-overvi
 	@mkdir -p build
 	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -fblocks -c $< -o $@
 
-MENU_PANEL_DEPS := src/menubar/popup-place.h src/menubar/remote.h src/panel/status-notice.h src/menubar/popup-anchor.h src/menubar/space-windows.hpp src/menubar/panel-geometry.h src/menubar/panel-background.hpp src/menubar/panel-appearance.h src/menubar/panel-image.hpp src/menubar/native-presentation.hpp src/menubar/spaces.h src/menubar/skylight-build.h src/menubar/native-overview.h src/dock/frame.hpp src/iconcache.hpp build/menu-panel.o build/reveal-state.o build/native-overview.o
+MENU_PANEL_DEPS := src/menubar/popup-place.h src/menubar/remote.h src/panel/status-notice.h src/menubar/popup-anchor.h src/menubar/space-windows.hpp src/menubar/panel-geometry.h src/menubar/panel-background.hpp src/menubar/panel-appearance.h src/menubar/panel-image.hpp src/menubar/spaces.h src/menubar/skylight-build.h src/menubar/native-overview.h src/dock/frame.hpp src/iconcache.hpp build/menu-panel.o build/reveal-state.o build/native-overview.o
 build/remote-view.o: src/panel/remote-view.m src/panel/remote-view.h src/menubar/remote.h src/panel/tray-applets.h src/panel/tray-expander.h src/panel/tray-accessibility.h
 	@mkdir -p build
 	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -fobjc-arc -c $< -o $@
@@ -1775,7 +1775,7 @@ build/task-applet.o: src/panel/task-applet.mm src/dock/frame-piece.h src/panel/t
 	@mkdir -p build
 	$(CXX) -arch $(ARCH) $(CXXFLAGS) -fobjc-arc -c $< -o $@
 
-build/panel-preview.o: src/panel/preview.mm src/panel/preview.hpp src/panel/task-applet.hpp src/panel/dock-items.hpp src/panel/task-model.h src/panel/clock-renderer.hpp src/panel/clock-line.h src/panel/clock-renderer.h src/panel/row-geometry.h src/panel/presentation-cache.h src/panel/preview-metrics.h src/menubar/panel-image.hpp src/menubar/panel-geometry.h src/menubar/surface-config.hpp src/menubar/surface.h src/menubar/panel-theme.h src/menubar/space-windows.hpp src/menubar/native-presentation.hpp src/menubar/spaces.h src/menubar/skylight-build.h src/dock/frame.hpp src/iconcache.hpp
+build/panel-preview.o: src/panel/preview.mm src/panel/preview.hpp src/panel/task-applet.hpp src/panel/dock-items.hpp src/panel/task-model.h src/panel/clock-renderer.hpp src/panel/clock-line.h src/panel/clock-renderer.h src/panel/row-geometry.h src/panel/presentation-cache.h src/panel/preview-metrics.h src/menubar/panel-image.hpp src/menubar/panel-geometry.h src/menubar/surface-config.hpp src/menubar/surface.h src/menubar/panel-theme.h src/menubar/space-windows.hpp src/menubar/spaces.h src/menubar/skylight-build.h src/dock/frame.hpp src/iconcache.hpp
 	@mkdir -p build
 	$(CXX) -arch $(ARCH) $(CXXFLAGS) -fobjc-arc -c $< -o $@
 
