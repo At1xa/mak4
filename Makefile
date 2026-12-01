@@ -2517,9 +2517,13 @@ test-panel-toolbar-hold: build/panel-reveal-live-test
 	env -u MAK4_PEAK -u MAK4_MENU_CONFIG -u MAK4_MENUBAR_RC -u MAK4_ICONS_RC -u MAK4_NO_RELAUNCH luajit tests/panel-reveal-live.lua 3
 
 .PHONY: test-panel-new-space
-test-panel-new-space: build/panel-reveal-live-test
+build/reveal-recipient-probe: scripts/reveal-recipient-probe.c
+	@mkdir -p build
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -fblocks $< -framework CoreGraphics -framework CoreFoundation -o $@
+
+test-panel-new-space: build/panel-reveal-live-test build/reveal-recipient-probe
 	pgrep -fl 'panel-items panel'
-	env -u MAK4_PEAK -u MAK4_MENU_CONFIG -u MAK4_MENUBAR_RC -u MAK4_ICONS_RC -u MAK4_NO_RELAUNCH luajit tests/panel-reveal-live.lua 3 --new-space
+	./build/reveal-recipient-probe env -u MAK4_PEAK -u MAK4_MENU_CONFIG -u MAK4_MENUBAR_RC -u MAK4_ICONS_RC -u MAK4_NO_RELAUNCH luajit tests/panel-reveal-live.lua 3 --new-space
 
 build/status-order-key.o: src/menubar/status-order-key.c src/menubar/status-order-key.h
 	@mkdir -p build
