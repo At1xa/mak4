@@ -1539,7 +1539,7 @@ build/status-transition-state.o: scripts/status-transition-state.c src/menubar/s
 
 probe-status-swiftui-extended: build/menubar-status-test.dylib build/status-pixels.o build/status-ax-request build/status-transition-state.o
 	@mkdir -p build/probe/swiftui-extended
-	scripts/rea-swiftc -target arm64e-apple-macos14.0 -parse-as-library scripts/status-swiftui-extended.swift build/status-pixels.o build/status-transition-state.o -framework IOSurface -lbsm -o build/probe/swiftui-extended/probe
+	scripts/rea-swiftc -target arm64e-apple-macos14.0 -parse-as-library scripts/status-swiftui-extended.swift build/status-pixels.o build/status-transition-state.o -framework ImageIO -framework IOSurface -lbsm -o build/probe/swiftui-extended/probe
 	MAK4_PANEL_CHANNEL=swiftui-extended ./build/probe/swiftui-extended/probe "$(CURDIR)/build/menubar-status-test.dylib" "$(CURDIR)/build/status-ax-request"
 
 .PHONY: probe-status-swiftui-fullscreen

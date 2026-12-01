@@ -181,8 +181,9 @@ An unchanged-scale transition may reuse an existing frame.
 Requires a new pixel publication after a SwiftUI accessibility action, both
 before and after keyboard navigation.
 The diagnostic currently fails after
-navigation: observed state and accessibility labels change, but pixels stay
-unchanged.
+navigation.
+The diagnostic also requires visible button text before navigation.
+Current capture omits that text while preserving the native checkbox.
 The diagnostic uses the isolated fixture and changes no displays.
 .El
 .Pp
@@ -220,6 +221,12 @@ target.
 The input check waits at most two seconds for enabled button metadata
 before invoking the action.
 Slot movement and restoration checks remain active.
+.It Ev MAK4_SWIFTUI_PIXEL_DUMP
+Optional existing directory for received fixture IOSurfaces, encoded as PNG
+files named by publication sequence.
+The C receiver saves pixels while holding
+the surface read lock.
+Captures contain only the fixture's own status content.
 .El
 .Sh FILES
 .Bl -tag -width Ds
