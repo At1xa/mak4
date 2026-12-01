@@ -92,10 +92,78 @@ func pump(_ seconds: TimeInterval = 0.05) {
     }
 }
 
+final class FullscreenTransition: NSObject, NSWindowDelegate {
+    private(set) var restored = false
+    private var entered = false
+    private var exited = false
+    private var failed = false
+
+    func windowDidEnterFullScreen(_ notification: Notification) { entered = true }
+    func windowDidExitFullScreen(_ notification: Notification) { exited = true }
+    func windowDidFailToEnterFullScreen(_ window: NSWindow) { failed = true }
+    func windowDidFailToExitFullScreen(_ window: NSWindow) { failed = true }
+
+    private func wait(_ condition: () -> Bool) -> Bool {
+        let deadline = Date().addingTimeInterval(8)
+        while !condition() && !failed && Date() < deadline { pump(0.01) }
+        return condition() && !failed
+    }
+
+    func run(space: () -> UInt64, validate: (String) -> Bool) -> Bool {
+        let previous = NSWorkspace.shared.frontmostApplication
+        let initialSpace = space()
+        let window = NSWindow(contentRect: NSRect(x: 200, y: 200, width: 480, height: 300),
+            styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: true)
+        window.title = "mak4 SwiftUI retirement fixture"
+        window.isReleasedWhenClosed = false
+        window.collectionBehavior = [.fullScreenPrimary]
+        window.delegate = self
+        defer {
+            if window.styleMask.contains(.fullScreen) {
+                failed = false
+                window.toggleFullScreen(nil)
+                _ = wait { self.exited }
+            }
+            window.close()
+            NSApp.setActivationPolicy(.prohibited)
+            previous?.activate(options: [])
+            restored = wait {
+                space() == initialSpace && (previous == nil || previous!.isTerminated ||
+                    NSWorkspace.shared.frontmostApplication?.processIdentifier == previous!.processIdentifier)
+            }
+        }
+        guard initialSpace != 0 else { return false }
+        NSApp.setActivationPolicy(.regular)
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+        guard wait({ NSApp.isActive && window.isKeyWindow && window.isOnActiveSpace }) else {
+            fputs("fullscreen fixture did not become active\n", stderr)
+            return false
+        }
+        window.toggleFullScreen(nil)
+        guard wait({ self.entered && space() != initialSpace && space() != 0 }) else {
+            fputs("fullscreen fixture did not enter a new Space\n", stderr)
+            return false
+        }
+        print("live fullscreen Space=\(space()) from=\(initialSpace)")
+        pump(0.1)
+        guard validate("fullscreen") else { return false }
+        window.toggleFullScreen(nil)
+        guard wait({ self.exited && space() == initialSpace }) else {
+            fputs("fullscreen fixture did not return to its original Space\n", stderr)
+            return false
+        }
+        pump(0.1)
+        return validate("desktop")
+    }
+}
+
 @_silgen_name("mak4_status_pixels_listen")
 func mak4_status_pixels_listen(_ service: UnsafePointer<CChar>, _ port: UnsafeMutablePointer<mach_port_t>) -> kern_return_t
 @_silgen_name("mak4_status_pixels_close")
 func mak4_status_pixels_close(_ port: mach_port_t)
+@_silgen_name("mak4_status_transition_state")
+func mak4_status_transition_state(_ fullscreen: Int32, _ space: UInt64) -> Int32
 
 typealias CallFn = @convention(c) (UnsafePointer<CChar>, UnsafePointer<CChar>) -> UnsafePointer<CChar>?
 typealias StateFn = @convention(c) (AnyObject) -> AnyObject?
@@ -103,8 +171,9 @@ typealias AxFn = @convention(c) (AnyObject, Int32) -> AnyObject?
 
 @main struct SwiftUIExtendedProbe {
     static func main() throws {
-        guard CommandLine.arguments.count == 3 else {
-            fputs("usage: status-swiftui-extended STATUS_TEST_DYLIB AX_REQUESTER\n", stderr)
+        let live = CommandLine.arguments.count == 4 && CommandLine.arguments[3] == "--fullscreen"
+        guard CommandLine.arguments.count == 3 || live else {
+            fputs("usage: status-swiftui-extended STATUS_TEST_DYLIB AX_REQUESTER [--fullscreen]\n", stderr)
             exit(2)
         }
         let app = NSApplication.shared
@@ -232,6 +301,51 @@ typealias AxFn = @convention(c) (AnyObject, Int32) -> AnyObject?
               hosting.dragged >= 1 && hosting.scrollCount >= 1 &&
               hosting.lastDeltaY > 2.0 && hosting.lastDeltaX < -1.0,
               "Other event types delivered to SwiftUI hosting view after transition")
+
+        if live {
+            typealias SpaceFn = @convention(c) () -> UInt64
+            guard let symbol = dlsym(handle, "mak4_native_space") else {
+                check(false, "native Space query available")
+                return
+            }
+            let space = unsafeBitCast(symbol, to: SpaceFn.self)
+            let transition = FullscreenTransition()
+            let passed = transition.run(space: { space() }) { stage in
+                let deadline = Date().addingTimeInterval(2)
+                var placed = false
+                repeat {
+                    placed = mak4_status_transition_state(stage == "fullscreen" ? 1 : 0, space()) != 0
+                    if !placed { pump(0.05) }
+                } while !placed && Date() < deadline
+                guard placed else { return false }
+                guard hosting.window === modelWindow && modelWindow.windowNumber == -1 &&
+                    object_getIvar(item, fWindowIvar) == nil && object_getIvar(item, cgsIvar) == nil else {
+                    fputs("native status resources returned during \(stage)\n", stderr)
+                    return false
+                }
+                guard run("remote-layout", layout3).hasPrefix("PASS:") else { return false }
+                pump(0.1)
+                guard modelWindow.frame == NSRect(x: 400, y: 820, width: 110, height: 48),
+                    let metadata = axFn(hosting, 0) as? [String: Any],
+                    let currentControls = metadata["axControls"] as? [[String: Any]] else { return false }
+                let before = state.beta
+                for control in currentControls {
+                    guard let label = control["label"] as? String, label.hasPrefix("B"),
+                        let identity = control["id"] as? String else { continue }
+                    guard run("remote-ax", "\(wid) \(identity)").hasPrefix("PASS:") else { return false }
+                    pump(0.05)
+                    break
+                }
+                guard state.beta == before + 1 else {
+                    fputs("SwiftUI control failed after \(stage) transition\n", stderr)
+                    return false
+                }
+                print("PASS: SwiftUI unbacked model, geometry and action after live \(stage) transition")
+                return true
+            }
+            check(passed, "live SwiftUI fullscreen Space round trip")
+            check(transition.restored, "original Space and foreground restored")
+        }
 
         // 5. Restore to native NSStatusBarWindow with continuous NSWindow identity
         check(run("restore", "").hasPrefix("PASS:"), "restore")

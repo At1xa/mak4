@@ -22,12 +22,15 @@
 .Cm make probe-status-swiftui-late-accessibility
 .Pp
 .Cm make probe-status-swiftui-extended
+.Pp
+.Cm make probe-status-swiftui-fullscreen
 .Sh DESCRIPTION
-The probes run
+The original backing probes run
 .Pa scripts/custom-status-probe.swift
 with the C backing probe
 injected into that fixture alone.
-Native placement must be active: stop the installed panel before running and
+For those backing probes, native placement must be active: stop the installed
+panel before running and
 restore its prior state afterward.
 The fixture's synchronous setup has an explicit autorelease-pool boundary
 so temporary backing references drain.
@@ -113,6 +116,27 @@ the same window model and restore the native layout implementation.
 The fixture uses an isolated pixel receiver and does not change the user's
 desktops, displays or saved accessibility settings.
 .El
+.Ss Live fullscreen fixture
+.Bl -tag -width Ds
+.It Cm probe-status-swiftui-fullscreen
+Requires the installed panel.
+Creates a new fullscreen Space using only
+the fixture's window, then returns to the original desktop.
+The C census
+requires the installed panel on the exact active Space, no native menu-bar
+outputs and no fixture status-source windows at either stage.
+.Pp
+The SwiftUI hosting view must retain its unbacked model, clear native
+registration fields, assigned geometry and a working forwarded button
+action after both transitions.
+Native model restoration and a second
+retirement cycle then run as in the extended fixture.
+.Pp
+The probe closes its window and restores the original Space and foreground
+application on success or a failed live assertion.
+The probe changes no display
+modes or saved settings and leaves the user's other windows alone.
+.El
 .Pp
 \f(CRinputToPopupMs\fR measures event forwarding through the return of popup presentation.
 The measurement excludes completion of the native popup animation.
@@ -168,7 +192,9 @@ The original accessibility probe covers one button.
 The extended fixture
 covers multiple controls and extended input callbacks, but does not run
 VoiceOver or prove a complete forwarded accessibility hierarchy.
-The runtime probe covers moved slots and scale publications, not physical
-Space or display transitions.
+.Pp
+The original runtime probe covers moved slots and scale publications.
+The live fullscreen fixture covers creation of a fullscreen Space and its
+desktop return; tiled Spaces and physical display transitions remain unproved.
 The state probe restores native backing before popup checks; popup and input
 probes restore backing before movement checks.

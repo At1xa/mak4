@@ -1508,10 +1508,19 @@ build/status-ax-request: scripts/status-ax-request.c
 	@mkdir -p build
 	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement $< -framework ApplicationServices -o $@
 
-probe-status-swiftui-extended: build/menubar-status-test.dylib build/status-pixels.o build/status-ax-request
+build/status-transition-state.o: scripts/status-transition-state.c
+	@mkdir -p build
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -c $< -o $@
+
+probe-status-swiftui-extended: build/menubar-status-test.dylib build/status-pixels.o build/status-ax-request build/status-transition-state.o
 	@mkdir -p build/probe/swiftui-extended
-	scripts/rea-swiftc -target arm64e-apple-macos14.0 -parse-as-library scripts/status-swiftui-extended.swift build/status-pixels.o -framework IOSurface -lbsm -o build/probe/swiftui-extended/probe
+	scripts/rea-swiftc -target arm64e-apple-macos14.0 -parse-as-library scripts/status-swiftui-extended.swift build/status-pixels.o build/status-transition-state.o -framework IOSurface -lbsm -o build/probe/swiftui-extended/probe
 	MAK4_PANEL_CHANNEL=swiftui-extended ./build/probe/swiftui-extended/probe "$(CURDIR)/build/menubar-status-test.dylib" "$(CURDIR)/build/status-ax-request"
+
+.PHONY: probe-status-swiftui-fullscreen
+probe-status-swiftui-fullscreen: probe-status-swiftui-extended
+	pgrep -fl 'panel-items panel'
+	MAK4_PANEL_CHANNEL=swiftui-fullscreen ./build/probe/swiftui-extended/probe "$(CURDIR)/build/menubar-status-test.dylib" "$(CURDIR)/build/status-ax-request" --fullscreen
 
 build/popup-content-test: tests/popup-content.m build/popup-content.o build/popup-place.o
 	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc $< build/popup-content.o build/popup-place.o -framework AppKit -o $@
