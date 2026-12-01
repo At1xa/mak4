@@ -131,11 +131,14 @@ int main() {
   }
   {
     wifi::Channel c;
+    c.follow("en0");
+    CHECK(!c.post(0, "en0", 50), "unstarted session posted");
     uint32_t a = c.start(), b = c.start(); // restart without stop
     CHECK(a && b && a != b, "sessions %u %u", a, b);
     c.follow("en0");
     CHECK(!c.post(a, "en0", 50), "superseded session posted");
     c.stop();
+    CHECK(!c.post(c.session(), "en0", 50), "stopped session token posted");
     CHECK(!c.post(b, "en0", 50) && !c.take(), "stopped session posted");
   }
 
