@@ -50,7 +50,7 @@ build/%-core: src/%.cpp src/iconcache.hpp src/fit.hpp src/preview.hpp
 	$(CXX) $(CXXFLAGS) $< $(CACHE_LIBS) $(LDLIBS) -o $@
 
 # --- injected dylibs (native loads; LLDB for Finder launch-time loading) ---
-build/menubar-bar.dylib build/menubar-status.dylib build/menubar-status-test.dylib build/menubar-bar build/menubar-status: src/menubar/control-port.hpp
+build/menubar-bar build/menubar-status: src/menubar/control-client.h
 build/menubar-icons.dylib build/menubar-icon-host-test: src/panel/applet-hover.hpp src/panel/applet-hover.h src/panel/icon-highlight.h
 build/menubar-icons.dylib build/menubar-icon-host-test build/menubar-wifi-native-test: src/menubar/status-activation.h build/status-activation.o
 build/menubar-status.dylib build/menubar-status-test.dylib build/menubar-status-test: src/panel/tray-grid.h build/tray-metrics.o
@@ -1633,7 +1633,7 @@ $(CC_PROBE)/probe.dylib: scripts/controlcenter-probe.mm src/menubar/status-activ
 	@mkdir -p $(@D)
 	$(CXX) -arch arm64e -std=c++17 -O2 -fobjc-arc -dynamiclib $< build/status-activation.o build/menu-control.o build/control-name.o -framework AppKit -framework QuartzCore -o $@
 	codesign --force --sign - $@
-$(CC_PROBE)/client: scripts/controlcenter-probe-client.mm src/inject/api.hpp src/menubar/control-port.hpp src/inject/main.cpp src/inject/bootstrap.S src/inject/entitlements.plist build/control-client.o build/control-name.o src/menubar/control-client.h build/inject-reclaim.o build/mak4-reclaim src/inject/request.h src/inject/reclaim.h
+$(CC_PROBE)/client: scripts/controlcenter-probe-client.mm src/inject/api.hpp src/inject/main.cpp src/inject/bootstrap.S src/inject/entitlements.plist build/control-client.o build/control-name.o src/menubar/control-client.h build/inject-reclaim.o build/mak4-reclaim src/inject/request.h src/inject/reclaim.h
 	@mkdir -p $(@D)
 	$(CXX) -arch arm64e -std=c++17 -O2 -fobjc-arc -DMAK4_INJECT_LIBRARY $< src/inject/main.cpp src/inject/bootstrap.S build/inject-reclaim.o build/control-client.o build/control-name.o -framework AppKit -o $@
 	codesign --force --sign - --entitlements src/inject/entitlements.plist $@
