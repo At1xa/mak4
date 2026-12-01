@@ -1483,6 +1483,15 @@ test-status-window-input: build/status-window-input-test build/menubar-status-te
 	MAK4_PANEL_CHANNEL=window-input ./build/status-window-input-test "$(CURDIR)/build/menubar-status-test.dylib"
 test-suite: test-status-window-input
 
+build/status-extended-input-test: tests/status-extended-input.m build/status-pixels.o
+	@mkdir -p build
+	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc $< build/status-pixels.o -framework AppKit -framework IOSurface -lbsm -o $@
+
+.PHONY: test-status-extended-input
+test-status-extended-input: build/status-extended-input-test build/menubar-status-test.dylib
+	MAK4_PANEL_CHANNEL=extended-input ./build/status-extended-input-test "$(CURDIR)/build/menubar-status-test.dylib"
+test-suite: test-status-extended-input
+
 build/popup-content-test: tests/popup-content.m build/popup-content.o build/popup-place.o
 	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc $< build/popup-content.o build/popup-place.o -framework AppKit -o $@
 

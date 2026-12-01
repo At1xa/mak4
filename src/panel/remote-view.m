@@ -155,21 +155,88 @@
 	[super updateTrackingAreas];
 }
 
-/* "WINDOW TYPE X Y TIMESTAMP DELTA": view points; owner judges event time. */
+/*
+ * Extended input packet:
+ * "WINDOW TYPE X Y TIMESTAMP DELTAY DELTAX CLICKS BUTTON FLAGS KEYCODE CHARS"
+ */
+static NSString *
+hex_characters(NSEvent *event)
+{
+	NSString *text;
+	NSData *utf8;
+	const unsigned char *bytes;
+	char buffer[129];
+	NSUInteger i, n;
+
+	if (event.type != NSEventTypeKeyDown && event.type != NSEventTypeKeyUp)
+		return @"-";
+	text = event.characters;
+	if (!text.length)
+		return @"-";
+	utf8 = [text dataUsingEncoding:NSUTF8StringEncoding];
+	if (!utf8.length)
+		return @"-";
+	bytes = utf8.bytes;
+	n = utf8.length > 64 ? 64 : utf8.length;
+	for (i = 0; i < n; i++)
+		snprintf(buffer + i * 2, 3, "%02x", bytes[i]);
+	return @(buffer);
+}
+
+- (BOOL)acceptsFirstResponder
+{
+	return self.raster;
+}
+
 - (void)forward:(NSEvent *)event
 {
 	NSPoint point;
-	double delta;
+	double deltaY = 0, deltaX = 0;
+	long clicks = 1, button = 0;
+	unsigned long flags;
+	unsigned keycode = 0;
+	NSString *chars;
 
 	if (!self.raster)
 		return;
 	point = [self convertPoint:event.locationInWindow fromView:nil];
-	delta = event.type == NSEventTypeScrollWheel ? event.deltaY : 0;
+	flags = (unsigned long)event.modifierFlags;
+	switch (event.type) {
+	case NSEventTypeScrollWheel:
+		deltaY = event.hasPreciseScrollingDeltas ?
+		    event.scrollingDeltaY : event.deltaY;
+		deltaX = event.hasPreciseScrollingDeltas ?
+		    event.scrollingDeltaX : event.deltaX;
+		break;
+	case NSEventTypeLeftMouseDown:
+	case NSEventTypeLeftMouseUp:
+	case NSEventTypeRightMouseDown:
+	case NSEventTypeRightMouseUp:
+	case NSEventTypeOtherMouseDown:
+	case NSEventTypeOtherMouseUp:
+		clicks = (long)event.clickCount;
+		button = (long)event.buttonNumber;
+		break;
+	case NSEventTypeLeftMouseDragged:
+	case NSEventTypeRightMouseDragged:
+	case NSEventTypeOtherMouseDragged:
+		button = (long)event.buttonNumber;
+		break;
+	case NSEventTypeKeyDown:
+	case NSEventTypeKeyUp:
+	case NSEventTypeFlagsChanged:
+		keycode = (unsigned)event.keyCode;
+		break;
+	default:
+		break;
+	}
+	chars = hex_characters(event);
 	[self sendStatusCommand:"remote-input"
 	    argument:[NSString stringWithFormat:
-	    @"%ld %lu %.3f %.3f %.6f %.3f", (long)self.sourceWindow,
-	    (unsigned long)event.type, point.x, point.y, event.timestamp,
-	    delta]];
+	    @"%ld %lu %.3f %.3f %.6f %.3f %.3f %ld %ld %lu %u %@",
+	    (long)self.sourceWindow, (unsigned long)event.type, point.x,
+	    point.y, event.timestamp, deltaY, deltaX, clicks, button, flags,
+	    keycode, chars]];
 }
 
 - (BOOL)sendStatusCommand:(const char *)verb argument:(NSString *)argument
@@ -180,9 +247,18 @@
 
 - (void)mouseDown:(NSEvent *)event { [self forward:event]; }
 - (void)mouseUp:(NSEvent *)event { [self forward:event]; }
+- (void)mouseDragged:(NSEvent *)event { [self forward:event]; }
+- (void)mouseMoved:(NSEvent *)event { [self forward:event]; }
 - (void)rightMouseDown:(NSEvent *)event { [self forward:event]; }
 - (void)rightMouseUp:(NSEvent *)event { [self forward:event]; }
+- (void)rightMouseDragged:(NSEvent *)event { [self forward:event]; }
+- (void)otherMouseDown:(NSEvent *)event { [self forward:event]; }
+- (void)otherMouseUp:(NSEvent *)event { [self forward:event]; }
+- (void)otherMouseDragged:(NSEvent *)event { [self forward:event]; }
 - (void)scrollWheel:(NSEvent *)event { [self forward:event]; }
+- (void)keyDown:(NSEvent *)event { [self forward:event]; }
+- (void)keyUp:(NSEvent *)event { [self forward:event]; }
+- (void)flagsChanged:(NSEvent *)event { [self forward:event]; }
 
 - (void)mouseEntered:(NSEvent *)event
 {
