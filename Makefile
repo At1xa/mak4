@@ -2672,3 +2672,7 @@ test-suite: test-status-navigation
 build/wifi-channel.o: src/menubar/wifi-channel.c src/menubar/wifi-channel.h
 	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -c $< -o $@
 build/menubar-icons.dylib build/menubar-icon-host-test build/menubar-wifi-native-test: build/wifi-channel.o src/menubar/wifi-channel.h
+
+.PHONY: probe-status-swiftui-appearance
+probe-status-swiftui-appearance: probe-status-swiftui-extended
+	MAK4_PANEL_CHANNEL=swiftui-appearance ./build/probe/swiftui-extended/probe "$(CURDIR)/build/menubar-status-test.dylib" "$(CURDIR)/build/status-ax-request" --appearance
