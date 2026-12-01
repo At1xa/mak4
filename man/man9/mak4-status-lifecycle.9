@@ -8,6 +8,11 @@
 Drawn and hidden items leave native registration, placement and
 cloning without changing visibility.
 Discovery rejects stale models.
+.Pp
+The admitted native item inventory also supplies logical models that have no
+server window and therefore do not appear in the application window list.
+Those models retain their original item and registration until retirement
+clears both native fields.
 An item on the hosted path keeps its original status window, clipped to 0×0.
 The stages of status-item retirement are in
 .Xr mak4-status-items 7 .
@@ -27,9 +32,10 @@ so removing an owner's last server window does not end that owner.
 Restoration rebuilds backing on the same model, attaches the original custom
 view, then adjusts and wakes the item to restore registration and placement.
 .Pp
-Main-thread construction suppression restores state on exceptions.
-.Pp
 Custom views require no windowless opt-in method.
+A view declaring the
+existing \f(CRmak4WindowlessTrayView\fR contract remains windowless even when the
+view overrides window-change callbacks.
 Views containing an \f(CRNSHostingView\fR retain their original unbacked window
 model as a layout and event context.
 The C model adapter gives the view a container with public layout anchors,
@@ -72,7 +78,7 @@ taken out and the window closed;
 ends its
 WindowServer window with the admitted \f(CR_termWindowIfOwner\fR.
 .Pp
-The view comes out first, because a width change would resize the dead window.
+The view detaches because a width change would resize the dead window.
 Control Centre's frame-change handler then locks focus on the view, which
 raises.
 Automatic termination stays disabled while a window is detached.
@@ -81,6 +87,8 @@ Restoring a hosted item runs that handler before its subviews have a window,
 so
 .Pa status-views.c
 focuses windowless views on a scratch pixel.
+The same rule covers views attached to models with window number -1;
+those models have no native drawing surface.
 .Pp
 .Fn mak4_status_lifecycle_active
 restores the clock with a fresh status window
@@ -114,7 +122,7 @@ See
 .Bl -tag -width Ds
 .It Li PKGSystemStatusBarUpdateSpaceAssignmentAndPositioning , Li 0x185e9ce40
 Places, removes and clones the native status windows.
-The routine stays active.
+Stays active.
 .It Transactional system-status registration , Li 0x185ca983c and Li 0x185e9d894
 Registers a native status window and schedules a rebuild.
 The creation of a general client window is not an equal registration.
@@ -232,12 +240,6 @@ The attached constraint count must remain stable across cycles.
 .Pp
 SwiftUI backing, state and restoration probes are documented in
 .Xr mak4-status-swiftui-probe 8 .
-.Sh EXAMPLES
-Run the lifecycle probe and read the result:
-.Bd -literal -offset indent
-make probe-status-lifecycle
-cat build/probe/status-lifecycle/result.json
-.Ed
 .Sh SEE ALSO
 .Xr mak4-status-accessibility 3 ,
 .Xr mak4-menu-ownership 7 ,
@@ -251,12 +253,6 @@ cat build/probe/status-lifecycle/result.json
 uses no autosave name.
 The probe does not show that the saved order and the saved settings survive.
 .Pp
-.Sy probe-status-window
-does not show saved settings or custom-view behavior.
-The probe does not show a complete restoration.
-.Pp
-Complete compatibility and retirement across owners remain unproved.
-.Pp
 .Sy probe-status-window-dispose
 proves backing teardown and fresh-model
 restoration for an own-process base item.
@@ -266,8 +262,8 @@ a live SwiftUI clock or arbitrary custom views.
 .Sy probe-status-custom-model
 admits same-model restoration for the probe's
 plain custom view with KVO observation on this build.
-The probe does not exercise painting, actions, callbacks during retirement
-or repeated cycles.
+Painting, actions, retired callbacks and repeated cycles require
+.Sy probe-status-custom-cycles .
 .Pp
 .Sy probe-status-custom-cycles
 covers those operations for its own drawing view.

@@ -598,8 +598,13 @@ mak4_status_view_requires_window(void *value)
 	Class class;
 	CFArrayRef children;
 	CFIndex i;
+	SEL windowless = sel_registerName("mak4WindowlessTrayView");
 
 	if (!view)
+		return 0;
+	if (((signed char (*)(id, SEL, SEL))objc_msgSend)(view,
+	    sel_registerName("respondsToSelector:"), windowless) &&
+	    ((signed char (*)(id, SEL))objc_msgSend)(view, windowless))
 		return 0;
 	class = object_getClass(view);
 	if (view_overrides_window_hooks(class))
