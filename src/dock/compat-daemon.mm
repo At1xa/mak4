@@ -20,7 +20,18 @@
 #include <utility>
 #include "label-protocol.hpp"
 #include "preference-protocol.hpp"
-#include "native-geometry.hpp"
+#include "registration-protocol.hpp"
+#include "native-geometry.h"
+
+static bool readDockGeometry(dockCompatibility::ClientGeometry &out) {
+ mak4_dock_geometry geometry;
+ if(!mak4_dock_geometry_read(&geometry))return false;
+ out={};out.ndr=NDR_record;
+ out.x=geometry.frame.origin.x;out.y=geometry.frame.origin.y;
+ out.width=geometry.frame.size.width;out.height=geometry.frame.size.height;
+ out.reason=geometry.reason;out.orientation=geometry.orientation;
+ return true;
+}
 #include "native-spaces.h"
 #include "spring-preferences.hpp"
 using dockCompatibility::LabelRequest;
