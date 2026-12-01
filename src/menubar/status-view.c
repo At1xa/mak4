@@ -93,6 +93,7 @@ draw(void *context)
 	CGRect placement;
 	id rep, graphics;
 	CGImageRef image;
+	int layered, cached;
 
 	if (d->root) {
 		MSG1(void, d->root, "setWantsLayer:", BOOL, 1);
@@ -107,6 +108,13 @@ draw(void *context)
 	    ceil(d->width * d->scale) > UINT32_MAX / 4 ||
 	    ceil(d->height * d->scale) > UINT32_MAX)
 		return;
+	layered = MSG(BOOL, d->view, "wantsUpdateLayer");
+	cached = layered &&
+	    MSG(unsigned long, MSG(id, d->view, "subviews"), "count");
+	if (!cached && d->canvas->bitmap) {
+		CFRelease(d->canvas->bitmap);
+		d->canvas->bitmap = NULL;
+	}
 	cg = mak4_status_canvas_begin(d->canvas,
 	    (size_t)ceil(d->width * d->scale), (size_t)ceil(d->height * d->scale));
 	if (!cg)
@@ -117,8 +125,7 @@ draw(void *context)
 	CGContextScaleCTM(cg, d->scale, d->scale);
 	CGContextTranslateCTM(cg, placement.origin.x, placement.origin.y);
 	/* The bitmap cache includes subviews absent from the layer tree. */
-	if (MSG(BOOL, d->view, "wantsUpdateLayer") &&
-	    MSG(unsigned long, MSG(id, d->view, "subviews"), "count")) {
+	if (cached) {
 		rep = bitmap(d->canvas, size, d->scale);
 		if (rep) {
 			MSG2(void, d->view,
@@ -133,7 +140,7 @@ draw(void *context)
 				    size.height), image);
 			}
 		}
-	} else if (MSG(BOOL, d->view, "wantsUpdateLayer")) {
+	} else if (layered) {
 		if (MSG(BOOL, d->view, "isFlipped")) {
 			CGContextTranslateCTM(cg, 0, size.height);
 			CGContextScaleCTM(cg, 1, -1);

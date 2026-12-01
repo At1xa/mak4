@@ -124,6 +124,16 @@ check(int flipped, double scale)
 	CHECK(IOSurfaceUnlock(same, kIOSurfaceLockReadOnly, NULL) == KERN_SUCCESS);
 	CFRelease(same);
 	CFRelease(surface);
+	[child removeFromSuperview];
+	surface = mak4_status_render_cached(&canvas, root, root, 12, 12,
+	    scale, 0, NULL);
+	CHECK(surface && !canvas.bitmap);
+	CFRelease(surface);
+	[root addSubview:child];
+	surface = mak4_status_render_cached(&canvas, root, root, 12, 12,
+	    scale, 0, NULL);
+	CHECK(surface && canvas.bitmap);
+	CFRelease(surface);
 	mak4_status_canvas_clear(&canvas);
 
 }
