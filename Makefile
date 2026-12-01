@@ -895,7 +895,7 @@ TRAY_APPLET_LIBS := -framework Carbon -framework CoreAudio -framework CoreText -
 PANEL_TRAY := $(TRAY_APPLETS) build/tray-expander.o build/status-record.o build/status-launch.o build/tray-grid.o build/tray-metrics.o build/status-order.o build/tray-layout.o build/tray-accessibility.o build/fade-sources.o build/window-query.o build/source-layout.o build/composition-cache.o build/menu-notice.o build/update-schedule.o build/owner-watch.o build/window-events.o build/status-notice.o
 
 PANEL_TRAY += build/input-region.o build/launch-environment.o build/minimize-targets.o build/docking.o build/space-state.o build/space-fronts.o build/space-reveal.o build/dock-session.o build/menu-query.o build/native-overview.o build/remote-view.o
-PANEL_TRAY += build/status-startup.o
+PANEL_TRAY += build/status-startup.o build/menu-actions.o build/ax-menu-view.o
 
 build/input-region.o: src/panel/input-region.c src/panel/input-region.h
 	@mkdir -p build
@@ -939,6 +939,21 @@ test-suite: test-space-state
 build/panel-items build/panel-host-test build/panel-fallback-model-test: src/panel/space-state.h
 
 build/menu-query.o: src/panel/menu-query.c src/panel/menu-query.h
+
+build/menu-actions.o: src/panel/menu-actions.c src/panel/menu-actions.h
+	@mkdir -p build
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -fblocks -c $< -o $@
+build/menu-actions-test: tests/menu-actions.c src/panel/menu-actions.c src/panel/menu-actions.h
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fblocks $< -framework ApplicationServices -o $@
+.PHONY: test-menu-actions
+test-menu-actions: build/menu-actions-test
+	./build/menu-actions-test
+test-suite: test-menu-actions
+
+build/ax-menu-view.o: src/panel/ax-menu-view.m src/panel/ax-menu-view.h src/panel/menu-query.h src/panel/menu-actions.h src/menubar/remote.h
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -fobjc-arc -c $< -o $@
+
+build/panel-items build/panel-host-test build/panel-fallback-model-test: src/panel/ax-menu-view.h
 
 build/menu-query-test: tests/menu-query.c build/menu-query.o
 	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fblocks $< build/menu-query.o -framework ApplicationServices -o $@
