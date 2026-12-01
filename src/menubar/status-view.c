@@ -52,7 +52,8 @@ draw(void *context)
 	CGSize size;
 	CGContextRef cg;
 	CGRect placement;
-	id graphics;
+	id bitmap, graphics;
+	CGImageRef image;
 
 	if (d->root) {
 		MSG1(void, d->root, "setWantsLayer:", BOOL, 1);
@@ -76,8 +77,22 @@ draw(void *context)
 	    d->scale);
 	CGContextScaleCTM(cg, d->scale, d->scale);
 	CGContextTranslateCTM(cg, placement.origin.x, placement.origin.y);
-	/* Windowless views have no display cycle. */
-	if (MSG(BOOL, d->view, "wantsUpdateLayer")) {
+	/* The bitmap cache includes subviews absent from the layer tree. */
+	if (MSG(BOOL, d->view, "wantsUpdateLayer") &&
+	    MSG(unsigned long, MSG(id, d->view, "subviews"), "count")) {
+		bitmap = MSG1(id, d->view,
+		    "bitmapImageRepForCachingDisplayInRect:", CGRect, bounds);
+		if (bitmap) {
+			MSG2(void, d->view,
+			    "cacheDisplayInRect:toBitmapImageRep:",
+			    CGRect, bounds, id, bitmap);
+			image = MSG(CGImageRef, bitmap, "CGImage");
+			if (image)
+				CGContextDrawImage(cg,
+				    CGRectMake(0, 0, size.width,
+				    size.height), image);
+		}
+	} else if (MSG(BOOL, d->view, "wantsUpdateLayer")) {
 		if (MSG(BOOL, d->view, "isFlipped")) {
 			CGContextTranslateCTM(cg, 0, size.height);
 			CGContextScaleCTM(cg, 1, -1);
