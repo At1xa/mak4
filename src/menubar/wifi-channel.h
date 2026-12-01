@@ -20,6 +20,11 @@ int mak4_wifi_channel_post(struct mak4_wifi_channel *channel, uint32_t session,
 /* Rearm before taking, so a concurrent report schedules another drain. */
 void mak4_wifi_channel_rearm(struct mak4_wifi_channel *channel);
 int mak4_wifi_channel_take(struct mak4_wifi_channel *channel, int *level);
+/* Coalesce reads; begin clears only the named queued session. */
+int mak4_wifi_channel_request_read(struct mak4_wifi_channel *channel,
+    uint32_t session);
+int mak4_wifi_channel_begin_read(struct mak4_wifi_channel *channel,
+    uint32_t session);
 #ifdef __cplusplus
 }
 #endif

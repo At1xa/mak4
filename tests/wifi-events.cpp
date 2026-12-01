@@ -48,6 +48,23 @@ struct OldBar {
 };
 
 int main() {
+  {
+    wifi::Channel channel;
+    CHECK(!channel.requestRead(0), "unstarted read accepted");
+    auto old = channel.start();
+    CHECK(channel.requestRead(old), "first read not queued");
+    CHECK(!channel.requestRead(old), "duplicate read queued");
+    auto live = channel.start();
+    CHECK(channel.requestRead(live), "new session read not queued");
+    CHECK(!channel.requestRead(old), "stale read replaced live read");
+    CHECK(!channel.beginRead(old), "stale read remained current");
+    CHECK(!channel.requestRead(live), "stale drain cleared live read");
+    CHECK(channel.beginRead(live), "live read rejected");
+    CHECK(channel.requestRead(live), "read did not rearm before refresh");
+    channel.stop();
+    CHECK(!channel.beginRead(live), "stopped read remained current");
+    CHECK(!channel.requestRead(channel.session()), "stopped read queued");
+  }
   // 1. The calibrated mapping is unchanged (the formula as it stood before), at every RSSI.
   for (long rssi = -130; rssi <= 20; rssi++) {
     int old;

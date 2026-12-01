@@ -23,6 +23,8 @@ public:
   uint32_t session() const { return mak4_wifi_channel_session(channel); }
   void follow(const std::string &name) { mak4_wifi_channel_follow(channel,name.c_str()); }
   void clear() { mak4_wifi_channel_clear(channel); }
+  bool requestRead(uint32_t session) { return mak4_wifi_channel_request_read(channel,session); }
+  bool beginRead(uint32_t session) { return mak4_wifi_channel_begin_read(channel,session); }
   bool post(uint32_t session,const char *name,int value) {
     return mak4_wifi_channel_post(channel,session,name,value);
   }
