@@ -51,11 +51,11 @@ build/%-core: src/%.cpp src/iconcache.hpp src/fit.hpp src/preview.hpp
 
 # --- injected dylibs (native loads; LLDB for Finder launch-time loading) ---
 build/menubar-bar build/menubar-status: src/menubar/control-client.h
-build/menubar-icons.dylib build/menubar-icon-host-test: src/panel/applet-hover.hpp src/panel/applet-hover.h src/panel/icon-highlight.h
+build/menubar-icons.dylib build/menubar-icon-host-test: src/panel/applet-hover.h src/panel/icon-highlight.h
 build/menubar-icons.dylib build/menubar-icon-host-test build/menubar-wifi-native-test: src/menubar/status-activation.h build/status-activation.o
 build/menubar-status.dylib build/menubar-status-test.dylib build/menubar-status-test: src/panel/tray-grid.h build/tray-metrics.o
 build/panel-row-test: src/panel/tray-grid.h build/tray-metrics.o
-build/menubar-bar.dylib build/menubar-bar-test build/panel-items build/panel-host-test: src/panel/applet-hover.hpp src/panel/applet-hover.h src/panel/icon-highlight.h
+build/menubar-bar.dylib build/menubar-bar-test build/panel-items build/panel-host-test: src/panel/applet-hover.h src/panel/icon-highlight.h
 build/panel-items build/panel-host-test build/panel-fallback-model-test: src/panel/window-moves.h build/window-moves.o src/menubar/native-presentation.hpp src/menubar/spaces.h src/menubar/skylight-build.h src/panel/window-events.h
 build/panel-items build/panel-host-test build/panel-fallback-model-test: src/menubar/reveal-state.h
 

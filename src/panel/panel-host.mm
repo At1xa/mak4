@@ -41,7 +41,7 @@ static void milestone(const char *name){
 #include <libproc.h>
 #include <notify.h>
 #include <sys/sysctl.h>
-#include "applet-hover.hpp"
+#include "applet-hover.h"
 #include "window-events.h"
 #include "../menubar/reveal-state.h"
 #include "window-moves.h"
@@ -335,7 +335,7 @@ static NSString *drawnApplet(NSDictionary *item){
   fallback.font=[NSFont menuBarFontOfSize:std::clamp([_configuration[@"fontSize"] ?: @14 doubleValue],8.0,32.0)];
   fallback.foreground=menuSurface::color(_configuration[@"text"],NSColor.whiteColor);
   fallback.panelAssets=_configuration[@"panelAssets"];
-  fallback.highlightedText=appletHover::foreground(fallback.foreground);
+  fallback.highlightedText=mak4_applet_hover_foreground(fallback.foreground);
   fallback.contentLeft=surface.geometry.content.left-surface.geometry.frame.x;
   if(_fallbackPid>0)[fallback showItems:_fallbackItems ?: @[]];
   [composition addSubview:view];[composition addSubview:fallback];window.contentView=clip;[view start];
