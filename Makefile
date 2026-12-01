@@ -143,14 +143,14 @@ build/dock-services.dylib: src/dock/services.cpp src/dock/port.hpp src/inject/un
 	@mkdir -p build
 	$(CXX) $(DYLIB) $< $(CACHE_LIBS) -o $@
 
-build/dock-client-probe: scripts/dock-client-probe.mm src/dock/registration-protocol.hpp src/dock/native-geometry.hpp src/dock/native-spaces.hpp build/native-dock-spaces.o src/dock/native-spaces.h build/native-dock-geometry.o src/dock/native-geometry.h src/menubar/skylight-build.h
+build/dock-client-probe: scripts/dock-client-probe.mm src/dock/registration-protocol.hpp src/dock/registration-protocol.h build/registration-protocol.o src/dock/native-geometry.hpp src/dock/native-spaces.hpp build/native-dock-spaces.o src/dock/native-spaces.h build/native-dock-geometry.o src/dock/native-geometry.h src/menubar/skylight-build.h
 	@mkdir -p build
-	$(CXX) -arch $(ARCH) $(CXXFLAGS) -Wno-deprecated-declarations -fobjc-arc $< build/native-dock-spaces.o build/native-dock-geometry.o -framework AppKit -o $@
+	$(CXX) -arch $(ARCH) $(CXXFLAGS) -Wno-deprecated-declarations -fobjc-arc $< build/registration-protocol.o build/native-dock-spaces.o build/native-dock-geometry.o -framework AppKit -o $@
 
 # Read-only contract recovery against native Dock; never part of production.
-build/dock-registration-test: scripts/dock-registration-probe.mm src/dock/registration-protocol.hpp
+build/dock-registration-test: scripts/dock-registration-probe.mm src/dock/registration-protocol.hpp src/dock/registration-protocol.h build/registration-protocol.o
 	@mkdir -p build
-	$(CXX) -arch $(ARCH) $(CXXFLAGS) -Wno-deprecated-declarations $< -framework AppKit -framework Carbon -o $@
+	$(CXX) -arch $(ARCH) $(CXXFLAGS) -Wno-deprecated-declarations $< build/registration-protocol.o -framework AppKit -framework Carbon -o $@
 .PHONY: test-dock-registration
 test-dock-registration: build/dock-registration-test
 	./build/dock-registration-test
@@ -167,13 +167,13 @@ build/mak4-wallpaper: src/panel/wallpaper.m
 	@mkdir -p build
 	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -fobjc-arc $< -framework AppKit -framework QuartzCore -framework ImageIO -o $@
 
-build/mak4-dockd: src/dock/compat-daemon.mm src/dock/label-protocol.hpp src/dock/preference-protocol.hpp src/dock/preference-protocol.h build/preference-protocol.o src/dock/registration-protocol.hpp src/dock/native-geometry.hpp src/dock/native-spaces.hpp src/dock/spring-preferences.hpp build/native-dock-spaces.o src/dock/native-spaces.h build/native-dock-geometry.o src/dock/native-geometry.h src/menubar/skylight-build.h build/spring-preferences.o src/dock/spring-preferences.h build/label-protocol.o src/dock/label-protocol.h
+build/mak4-dockd: src/dock/compat-daemon.mm src/dock/label-protocol.hpp src/dock/preference-protocol.hpp src/dock/preference-protocol.h build/preference-protocol.o src/dock/registration-protocol.hpp src/dock/registration-protocol.h build/registration-protocol.o src/dock/native-geometry.hpp src/dock/native-spaces.hpp src/dock/spring-preferences.hpp build/native-dock-spaces.o src/dock/native-spaces.h build/native-dock-geometry.o src/dock/native-geometry.h src/menubar/skylight-build.h build/spring-preferences.o src/dock/spring-preferences.h build/label-protocol.o src/dock/label-protocol.h
 	@mkdir -p build
-	$(CXX) -arch $(ARCH) $(CXXFLAGS) $< build/preference-protocol.o build/label-protocol.o build/spring-preferences.o build/native-dock-spaces.o build/native-dock-geometry.o -framework Foundation -framework Security -framework ApplicationServices -lbsm -o $@
+	$(CXX) -arch $(ARCH) $(CXXFLAGS) $< build/registration-protocol.o build/preference-protocol.o build/label-protocol.o build/spring-preferences.o build/native-dock-spaces.o build/native-dock-geometry.o -framework Foundation -framework Security -framework ApplicationServices -lbsm -o $@
 
-build/dock-daemon-contract: tests/dock-daemon.mm src/dock/preference-protocol.hpp src/dock/preference-protocol.h build/preference-protocol.o src/dock/registration-protocol.hpp src/dock/native-geometry.hpp src/dock/native-spaces.hpp src/dock/spring-preferences.hpp build/native-dock-spaces.o src/dock/native-spaces.h build/native-dock-geometry.o src/dock/native-geometry.h src/menubar/skylight-build.h build/spring-preferences.o src/dock/spring-preferences.h build/label-protocol.o src/dock/label-protocol.h
+build/dock-daemon-contract: tests/dock-daemon.mm src/dock/preference-protocol.hpp src/dock/preference-protocol.h build/preference-protocol.o src/dock/registration-protocol.hpp src/dock/registration-protocol.h build/registration-protocol.o src/dock/native-geometry.hpp src/dock/native-spaces.hpp src/dock/spring-preferences.hpp build/native-dock-spaces.o src/dock/native-spaces.h build/native-dock-geometry.o src/dock/native-geometry.h src/menubar/skylight-build.h build/spring-preferences.o src/dock/spring-preferences.h build/label-protocol.o src/dock/label-protocol.h
 	@mkdir -p build
-	$(CXX) -arch $(ARCH) $(CXXFLAGS) -Wno-deprecated-declarations -fobjc-arc $< build/preference-protocol.o build/label-protocol.o build/spring-preferences.o build/native-dock-spaces.o build/native-dock-geometry.o -framework Foundation -framework ApplicationServices -o $@
+	$(CXX) -arch $(ARCH) $(CXXFLAGS) -Wno-deprecated-declarations -fobjc-arc $< build/registration-protocol.o build/preference-protocol.o build/label-protocol.o build/spring-preferences.o build/native-dock-spaces.o build/native-dock-geometry.o -framework Foundation -framework ApplicationServices -o $@
 
 .PHONY: test-dock-daemon
 test-dock-daemon: build/mak4-dockd build/dock-daemon-contract build/dock-client-probe build/dock-label-redirect.dylib
@@ -2713,3 +2713,13 @@ build/preference-protocol-test: tests/preference-protocol.c build/preference-pro
 test-preference-protocol: build/preference-protocol-test
 	./build/preference-protocol-test
 test-suite: test-preference-protocol
+
+build/registration-protocol.o: src/dock/registration-protocol.c src/dock/registration-protocol.h
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -c $< -o $@
+
+build/registration-protocol-test: tests/registration-protocol.c build/registration-protocol.o src/dock/registration-protocol.h
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra $< build/registration-protocol.o -o $@
+.PHONY: test-registration-protocol
+test-registration-protocol: build/registration-protocol-test
+	./build/registration-protocol-test
+test-suite: test-registration-protocol
