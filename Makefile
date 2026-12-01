@@ -1154,7 +1154,7 @@ build/native-overview.o: src/menubar/native-overview.c src/menubar/native-overvi
 	@mkdir -p build
 	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -fblocks -c $< -o $@
 
-MENU_PANEL_DEPS := src/menubar/popup-place.h src/menubar/remote-surface.hpp src/menubar/remote.h src/panel/status-notice.h src/menubar/popup-anchor.h src/menubar/space-windows.hpp src/menubar/panel-geometry.h src/menubar/panel-background.hpp src/menubar/panel-appearance.h src/menubar/panel-image.hpp src/menubar/native-presentation.hpp src/menubar/spaces.h src/menubar/skylight-build.h src/menubar/native-overview.h src/dock/frame.hpp src/iconcache.hpp build/menu-panel.o build/reveal-state.o build/native-overview.o
+MENU_PANEL_DEPS := src/menubar/popup-place.h src/menubar/remote.h src/panel/status-notice.h src/menubar/popup-anchor.h src/menubar/space-windows.hpp src/menubar/panel-geometry.h src/menubar/panel-background.hpp src/menubar/panel-appearance.h src/menubar/panel-image.hpp src/menubar/native-presentation.hpp src/menubar/spaces.h src/menubar/skylight-build.h src/menubar/native-overview.h src/dock/frame.hpp src/iconcache.hpp build/menu-panel.o build/reveal-state.o build/native-overview.o
 build/remote-view.o: src/panel/remote-view.m src/panel/remote-view.h src/menubar/remote.h src/panel/tray-applets.h src/panel/tray-expander.h src/panel/tray-accessibility.h
 	@mkdir -p build
 	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -fobjc-arc -c $< -o $@
