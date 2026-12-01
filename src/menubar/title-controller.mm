@@ -12,7 +12,7 @@
 #include <cstdio>
 #include <cerrno>
 #include <atomic>
-#include <map>
+#include <err.h>
 #include <stdexcept>
 #include <vector>
 #include "control-port.hpp"
@@ -20,6 +20,7 @@
 #include <cstdint>
 #include "owner-record.h"
 #include "owner-batch.h"
+#include "owner-set.h"
 #include "../panel/ready.h"
 #ifdef MAK4_STATUS_CAPABILITY
 #include <servers/bootstrap.h>
@@ -233,20 +234,23 @@ static bool apply(pid_t pid, const char *name, const std::string &command) {
 @implementation MAK4MenuOwnerWatcher
 - (void)observeValueForKeyPath:(NSString *)key ofObject:(id)object change:(NSDictionary *)change context:(void *)context {
     (void)key; (void)object; (void)change; (void)context;
-    static std::map<pid_t, bool> seen;
+    static struct mak4_owner_set seen;
     static bool first=true;
-    std::map<pid_t, bool> current;
+    mak4_owner_set_begin(&seen);
     for (NSRunningApplication *app in NSWorkspace.sharedWorkspace.runningApplications) {
         if (!eligible(app)) continue;
-        pid_t pid=app.processIdentifier; current[pid]=true;
+        pid_t pid=app.processIdentifier;
+        int added=mak4_owner_set_seen(&seen,pid);
+        if(added<0)err(1,"menu owner set");
         // After `on`, the first pass loads only owners that started since or that it missed.
-        if (!seen.count(pid) && !(first && getenv("MAK4_MENU_INITIALIZED") && loaded(pid))) {
+        if (added && !(first && getenv("MAK4_MENU_INITIALIZED") && loaded(pid))) {
             NSString *name=app.localizedName ?: @"App";
             dispatch_async(workQueue,^{ @autoreleasepool { apply(pid,name.UTF8String,"set"); } });
         }
     }
-    for(auto &[pid, ignored] : seen) { (void)ignored; if(!current.count(pid)) { pid_t exited=pid; dispatch_async(workQueue,^{ injection::forget(exited); fs::remove(stateDirectory+"/"+std::to_string(exited)+".loaded"); }); } }
-    seen=std::move(current);
+    mak4_owner_set_end(&seen,^(int pid) {
+        dispatch_async(workQueue,^{ injection::forget(pid); fs::remove(stateDirectory+"/"+std::to_string(pid)+".loaded"); });
+    });
     first=false;
 }
 @end
