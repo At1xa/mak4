@@ -9,6 +9,7 @@
 
 #include "status-contract.h"
 #include "status-model.h"
+#include "status-model-layout.h"
 
 static Method awake;
 static IMP original;
@@ -291,6 +292,8 @@ mak4_status_model_attach(void *window, void *view)
 	    sel_registerName("contentView"));
 	if (!content)
 		return 0;
+	if (!mak4_status_model_layout_hook())
+		return 0;
 	if (objc_getAssociatedObject(window, rootkey) == view)
 		return object(view, "window") == window;
 	mak4_status_model_detach(window);
@@ -535,6 +538,7 @@ mak4_status_model_forget(void *window)
 void
 mak4_status_model_unhook(void)
 {
+	mak4_status_model_layout_unhook();
 	if (visibility &&
 	    method_getImplementation(visibility) == (IMP)visible) {
 		method_setImplementation(visibility, originalvisibility);

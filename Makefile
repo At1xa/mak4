@@ -318,9 +318,20 @@ build/menubar.dylib: build/companion-policy.o $(SERVER_OBJECTS)
 
 # Oxygen status icons, loaded into ControlCenter and TextInputMenuAgent.
 ICON_OWNER := build/icon-owner.o build/status-contract.o build/module-icons.o
-STATUS_MODELS := build/status-order-key.o build/status-lifecycle.o build/status-model.o build/status-contract.o build/status-order.o build/status-accessibility.o build/status-ax-target.o build/popup-content.o
+STATUS_MODELS := build/status-order-key.o build/status-lifecycle.o build/status-model.o build/status-model-layout.o build/status-contract.o build/status-order.o build/status-accessibility.o build/status-ax-target.o build/popup-content.o
 
-build/status-model.o: src/menubar/status-model.c src/menubar/status-model.h src/menubar/status-contract.h
+build/status-model.o: src/menubar/status-model.c src/menubar/status-model.h src/menubar/status-contract.h src/menubar/status-model-layout.h
+
+build/status-model-layout.o: src/menubar/status-model-layout.c src/menubar/status-model-layout.h src/menubar/status-model.h
+	@mkdir -p build
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -c $< -o $@
+
+build/status-model-layout-test: tests/status-model-layout.m build/status-model-layout.o
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc $< build/status-model-layout.o -framework AppKit -o $@
+.PHONY: test-status-model-layout
+test-status-model-layout: build/status-model-layout-test
+	./build/status-model-layout-test
+test-suite: test-status-model-layout
 
 build/popup-material.o: src/menubar/popup-material.c src/menubar/popup-material.h src/objc.h
 
@@ -1492,6 +1503,16 @@ test-status-extended-input: build/status-extended-input-test build/menubar-statu
 	MAK4_PANEL_CHANNEL=extended-input ./build/status-extended-input-test "$(CURDIR)/build/menubar-status-test.dylib"
 test-suite: test-status-extended-input
 
+.PHONY: probe-status-swiftui-extended
+build/status-ax-request: scripts/status-ax-request.c
+	@mkdir -p build
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement $< -framework ApplicationServices -o $@
+
+probe-status-swiftui-extended: build/menubar-status-test.dylib build/status-pixels.o build/status-ax-request
+	@mkdir -p build/probe/swiftui-extended
+	scripts/rea-swiftc -target arm64e-apple-macos14.0 -parse-as-library scripts/status-swiftui-extended.swift build/status-pixels.o -framework IOSurface -lbsm -o build/probe/swiftui-extended/probe
+	MAK4_PANEL_CHANNEL=swiftui-extended ./build/probe/swiftui-extended/probe "$(CURDIR)/build/menubar-status-test.dylib" "$(CURDIR)/build/status-ax-request"
+
 build/popup-content-test: tests/popup-content.m build/popup-content.o build/popup-place.o
 	clang -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc $< build/popup-content.o build/popup-place.o -framework AppKit -o $@
 
@@ -1924,9 +1945,9 @@ build/status-owner-census.dylib: scripts/status-owner-census.c build/status-cont
 	@mkdir -p build/probe/status-owner-census
 	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fblocks -dynamiclib -DMAK4_STATUS_CENSUS_OUTPUT='"$(CURDIR)/build/probe/status-owner-census/live"' $< build/status-contract.o -framework AppKit -lobjc -o $@
 
-build/status-window-dispose-probe: scripts/status-window-dispose-probe.c build/status-contract.o build/status-model.o
+build/status-window-dispose-probe: scripts/status-window-dispose-probe.c build/status-contract.o build/status-model.o build/status-model-layout.o
 	@mkdir -p build/probe/status-owner-census
-	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wno-deprecated-declarations $< build/status-contract.o build/status-model.o -framework AppKit -lobjc -o $@
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wno-deprecated-declarations $< build/status-contract.o build/status-model.o build/status-model-layout.o -framework AppKit -lobjc -o $@
 
 build/status-swiftui-dispose-probe: scripts/status-swiftui-dispose-probe.c
 	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fblocks -DMAK4_SWIFT_STATUS_MAIN -DMAK4_SWIFT_STATUS_OUTPUT='"$(CURDIR)/build/probe/status-model-rebuild/swift.txt"' $< -framework AppKit -lobjc -o $@

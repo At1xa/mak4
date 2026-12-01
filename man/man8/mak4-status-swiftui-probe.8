@@ -20,6 +20,8 @@
 .Cm make probe-status-swiftui-accessibility
 .Pp
 .Cm make probe-status-swiftui-late-accessibility
+.Pp
+.Cm make probe-status-swiftui-extended
 .Sh DESCRIPTION
 The probes run
 .Pa scripts/custom-status-probe.swift
@@ -59,6 +61,9 @@ Restores native backing before the subsequent movement and restoration checks.
 Uses the production C lifecycle to retire and restore the fixture's item.
 Keeps live hosting-view constraints through state mutation and requires the
 updated fitting width to survive native restoration.
+.El
+.Ss Runtime probes
+.Bl -tag -width Ds
 .It Cm probe-status-swiftui-runtime
 Loads the status runtime and receives its actual IOSurface publications.
 Requires a changed frame after observed state changes, before manual drawing
@@ -86,6 +91,27 @@ Runs the accessibility probe with the first external AX request delayed
 until source retirement.
 Scale, movement, popup and native restoration checks
 remain active.
+.El
+.Ss Extended fixture
+.Bl -tag -width Ds
+.It Cm probe-status-swiftui-extended
+Creates two SwiftUI buttons and a toggle after loading the status runtime.
+A separate C AX requester enables SwiftUI accessibility without changing
+saved settings or starting VoiceOver.
+Each control must activate through
+its own forwarded identifier; Tab and Space must navigate the buttons.
+.Pp
+Moves the slot, changes its pixel scale and posts an own-process active-Space
+notification.
+The model must retain the assigned geometry through AppKit's
+deferred layout.
+Extended mouse, drag, motion and two-axis scroll callbacks
+must arrive afterward.
+Two retirement and restoration cycles preserve
+the same window model and restore the native layout implementation.
+.Pp
+The fixture uses an isolated pixel receiver and does not change the user's
+desktops, displays or saved accessibility settings.
 .El
 .Pp
 \f(CRinputToPopupMs\fR measures event forwarding through the return of popup presentation.
@@ -137,10 +163,11 @@ Nonzero means an assertion, fixture check, load or child process failed.
 .Xr mak4-status-items 7 ,
 .Xr mak4-status-lifecycle 9
 .Sh CAVEATS
-The probes cover one fixture.
-The accessibility probe covers one button, not a complete forwarded
-accessibility hierarchy or navigation among multiple controls.
-Other event types remain unproved.
+The probes cover their own fixtures.
+The original accessibility probe covers one button.
+The extended fixture
+covers multiple controls and extended input callbacks, but does not run
+VoiceOver or prove a complete forwarded accessibility hierarchy.
 The runtime probe covers moved slots and scale publications, not physical
 Space or display transitions.
 The state probe restores native backing before popup checks; popup and input
