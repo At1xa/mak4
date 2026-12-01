@@ -1251,14 +1251,14 @@ build/menubar-bar: src/menubar/title-controller.mm src/cache-publish.h build/cac
 
 # The status runtime: C only, so its image can unload from the owner. Each
 # build names its button proxies after its own content.
-STATUS_OBJECTS := build/command-reply.o build/menu-panel.o build/status-input.o \
+STATUS_OBJECTS := build/status-navigation.o build/command-reply.o build/menu-panel.o build/status-input.o \
     build/native-events.o build/status-pixels.o build/status-transport.o \
     build/tray-metrics.o build/status-view.o build/status-canvas.o \
     build/status-entry.o build/status-views.o build/status-slot.o \
     build/hosted-panel.o build/weak-ivar.o build/status-registration.o \
     $(STATUS_MODELS) build/popup-place.o build/popup-material.o \
     build/menu-control.o build/control-name.o build/calls.o
-STATUS_SOURCES := src/menubar/status.c src/menubar/status-input.h src/objc.h src/inject/calls.h \
+STATUS_SOURCES := src/menubar/status-navigation.h src/menubar/status.c src/menubar/status-input.h src/objc.h src/inject/calls.h \
     src/inject/unload.h src/menubar/status-entry.h \
     src/menubar/status-lifecycle.h src/menubar/status-views.h \
     src/menubar/status-view.h src/menubar/status-transport.h \
@@ -2658,3 +2658,13 @@ build/status-bitmap-test: tests/status-bitmap.m build/status-view.o build/status
 test-status-bitmap: build/status-bitmap-test
 	./build/status-bitmap-test
 test-suite: test-status-bitmap
+
+build/status-navigation.o: src/menubar/status-navigation.c src/menubar/status-navigation.h src/menubar/status-accessibility.h src/objc.h
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fblocks -c $< -o $@
+
+build/status-navigation-test: tests/status-navigation.m build/status-navigation.o build/status-accessibility.o build/status-ax-target.o
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc -fblocks $< build/status-navigation.o build/status-accessibility.o build/status-ax-target.o -framework AppKit -o $@
+.PHONY: test-status-navigation
+test-status-navigation: build/status-navigation-test
+	./build/status-navigation-test
+test-suite: test-status-navigation
