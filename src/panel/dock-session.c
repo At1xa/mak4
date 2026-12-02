@@ -29,6 +29,18 @@ struct mak4_dock_session {
 	void (^finished)(int);
 };
 
+static int overview_color_set;
+static double overview_r, overview_g, overview_b;
+
+void
+mak4_dock_session_set_overview_color(double r, double g, double b)
+{
+	overview_r = r;
+	overview_g = g;
+	overview_b = b;
+	overview_color_set = 1;
+}
+
 static void advance(struct mak4_dock_session *);
 
 static void
@@ -146,14 +158,19 @@ static void
 advance(struct mak4_dock_session *session)
 {
 	char executable[PATH_MAX], assets[PATH_MAX], pid[32];
-	char *argv[6];
+	char rbuf[32], gbuf[32], bbuf[32];
+	char *argv[7];
 	dispatch_source_t exit;
 	pid_t child;
 	int error;
 
 	if (session->stopped)
 		return;
-	if (session->stage == 4) {
+	if (session->stage == 4 && !overview_color_set) {
+		complete(session, 1);
+		return;
+	}
+	if (session->stage == 5) {
 		complete(session, 1);
 		return;
 	}
@@ -166,11 +183,22 @@ advance(struct mak4_dock_session *session)
 	argv[0] = executable;
 	argv[1] = !session->stage ? session->oldport :
 	    session->stage == 1 && !session->reuse ? pid : session->port;
-	argv[2] = !session->stage ? "release" : session->stage == 1 ?
-	    session->reuse ? "ping" : session->copy :
-	    session->stage == 2 ? "fade-on" : "frames-retire";
-	argv[3] = session->stage > 1 ? assets : NULL;
-	argv[4] = NULL;
+	if (session->stage == 4) {
+		snprintf(rbuf, sizeof(rbuf), "%.4f", overview_r);
+		snprintf(gbuf, sizeof(gbuf), "%.4f", overview_g);
+		snprintf(bbuf, sizeof(bbuf), "%.4f", overview_b);
+		argv[2] = "overview-blur";
+		argv[3] = rbuf;
+		argv[4] = gbuf;
+		argv[5] = bbuf;
+		argv[6] = NULL;
+	} else {
+		argv[2] = !session->stage ? "release" : session->stage == 1 ?
+		    session->reuse ? "ping" : session->copy :
+		    session->stage == 2 ? "fade-on" : "frames-retire";
+		argv[3] = session->stage > 1 ? assets : NULL;
+		argv[4] = NULL;
+	}
 	error = posix_spawn(&child, executable, NULL, NULL, argv, environ);
 	if (error) {
 		complete(session, 0);
