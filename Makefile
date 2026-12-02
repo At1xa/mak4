@@ -67,9 +67,9 @@ test-window-events: build/window-events-live-test build/window-events-test
 	./build/window-events-live-test
 test-native-menu-frames: test-window-events
 
-build/dock-tile.dylib: src/dock/tile.cpp src/dock/image.hpp src/dock/port.hpp src/inject/unload.h src/inject/calls.h src/iconcache.hpp build/calls.o
+build/dock-tile.dylib: src/dock/tile.c src/dock/image.h src/dock/port.h src/objc.h src/inject/unload.h src/inject/calls.h build/calls.o
 	@mkdir -p build
-	$(CXX) $(DYLIB) $< build/calls.o $(CACHE_LIBS) -o $@
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -dynamiclib -Wl,-S $< build/calls.o -framework CoreFoundation -framework CoreGraphics -framework ImageIO -lobjc -o $@
 
 build/import-page.o: src/dock/import-page.c src/dock/import-page.h
 
