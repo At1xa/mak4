@@ -11,6 +11,7 @@ extern "C" {
  * 0.7 opacity underlay in the active theme's background color (r, g, b). */
 int mak4_overview_blur_install(double r, double g, double b);
 void mak4_overview_blur_remove(void);
+void mak4_overview_blur_set_active(int active);
 int mak4_overview_blur_hooked(void);
 
 #ifdef __cplusplus
