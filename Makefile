@@ -254,9 +254,9 @@ test-lifetimes: $(LIFETIME_FIXTURES)
 test-preview: build/preview-test
 	./build/preview-test
 
-build/window-buttons.dylib: src/buttons/runtime.cpp src/dock/port.hpp src/iconcache.hpp src/inject/unload.h
+build/window-buttons.dylib: src/buttons/runtime.c src/dock/port.h src/dock/image.h src/objc.h src/inject/unload.h
 	@mkdir -p build
-	$(CXX) $(DYLIB) $< $(CACHE_LIBS) -o $@
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -dynamiclib -Wl,-S $< -framework CoreFoundation -framework CoreGraphics -framework ImageIO -lobjc -o $@
 
 build/buttons-restore-probe: scripts/buttons-restore-probe.m
 	@mkdir -p build
