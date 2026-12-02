@@ -510,6 +510,36 @@ static void handle_message(mach_msg_header_t *header, size_t capacity)
 		send_reply(header, &reply.header, sizeof reply);
 		return;
 	}
+	if (header->msgh_id == MAK4_DOCK_ENUM_PREF_MSG) {
+		const struct mak4_dock_bool_pref_req *request = (const struct mak4_dock_bool_pref_req *)header;
+		struct mak4_dock_bool_pref_reply reply;
+		CFPropertyListRef effect;
+		if (header->msgh_size != sizeof *request || (header->msgh_bits & MACH_MSGH_BITS_COMPLEX)) {
+			fail_request(header, MIG_BAD_ARGUMENTS);
+			return;
+		}
+		if (memcmp(&request->ndr, &NDR_record, sizeof NDR_record)) {
+			fail_request(header, MIG_BAD_ARGUMENTS);
+			return;
+		}
+		memset(&reply, 0, sizeof reply);
+		reply.ndr = NDR_record;
+		/* Native Dock 0x100065830: mineffect enum (1=genie, 2=scale, 3=suck). */
+		reply.value = 1;
+		CFPreferencesAppSynchronize(CFSTR("com.apple.dock"));
+		effect = CFPreferencesCopyAppValue(CFSTR("mineffect"), CFSTR("com.apple.dock"));
+		if (effect) {
+			if (CFGetTypeID(effect) == CFStringGetTypeID()) {
+				if (CFStringCompare((CFStringRef)effect, CFSTR("scale"), 0) == kCFCompareEqualTo)
+					reply.value = 2;
+				else if (CFStringCompare((CFStringRef)effect, CFSTR("suck"), 0) == kCFCompareEqualTo)
+					reply.value = 3;
+			}
+			CFRelease(effect);
+		}
+		send_reply(header, &reply.header, sizeof reply);
+		return;
+	}
 	if (header->msgh_id == MAK4_DOCK_BOOL_PREF_MSG) {
 		const struct mak4_dock_bool_pref_req *request = (const struct mak4_dock_bool_pref_req *)header;
 		struct mak4_dock_bool_pref_reply reply;
