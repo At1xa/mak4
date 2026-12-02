@@ -2726,6 +2726,13 @@ build/menubar-fade.o: src/dock/menubar-fade.c src/dock/menubar-fade.h src/dock/i
 build/folder-watch.o: src/finder/watch.c src/finder/watch.h
 	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -c $< -o $@
 
+build/probe/source-gate-probe: scripts/menu-source-gate-probe.c build/code-page.o src/menubar/code-page.h src/menubar/skylight-build.h
+	@mkdir -p build/probe
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra $< build/code-page.o -framework CoreFoundation -framework CoreGraphics -o $@
+.PHONY: probe-menu-source-gate
+probe-menu-source-gate: build/probe/source-gate-probe
+	./build/probe/source-gate-probe
+
 build/registration-protocol-test: tests/registration-protocol.c build/registration-protocol.o src/dock/registration-protocol.h
 	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra $< build/registration-protocol.o -o $@
 .PHONY: test-registration-protocol
