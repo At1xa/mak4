@@ -18,6 +18,7 @@ enum {
 	MAK4_DOCK_SET_FLOAT_PREF_MSG = 0x1790b,
 	MAK4_DOCK_ENUM_PREF_MSG = 0x1790c,
 	MAK4_DOCK_ORIENTATION_PREF_MSG = 0x1790e,
+	MAK4_DOCK_EXPOSE_CORNERS_MSG = 0x17910,
 	MAK4_DOCK_WORKSPACE_COUNT_MSG = 0x17915
 };
 
@@ -70,6 +71,13 @@ struct mak4_dock_orientation_pref_reply {
 	NDR_record_t ndr;
 	kern_return_t result;
 	int32_t orientation, pinning, status;
+};
+
+struct mak4_dock_expose_corners_reply {
+	mach_msg_header_t header;
+	NDR_record_t ndr;
+	kern_return_t result;
+	int32_t corners[4], status;
 };
 
 struct mak4_dock_workspace_count_reply {
