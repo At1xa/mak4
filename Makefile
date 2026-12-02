@@ -139,9 +139,9 @@ test-dock-retirement-live: build/dock-retirement-probe.dylib build/dock-retireme
 test-dock-minimize-live: build/dock-retirement-client
 	bash tests/dock-minimize.sh
 
-build/dock-services.dylib: src/dock/services.cpp src/dock/port.hpp src/inject/unload.h src/iconcache.hpp
+build/dock-services.dylib: src/dock/services.c src/dock/port.h src/inject/unload.h
 	@mkdir -p build
-	$(CXX) $(DYLIB) $< $(CACHE_LIBS) -o $@
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -dynamiclib -Wl,-S $< -framework CoreFoundation -lobjc -o $@
 
 build/dock-client-probe: scripts/dock-client-probe.mm src/dock/registration-protocol.hpp src/dock/registration-protocol.h build/registration-protocol.o build/native-dock-spaces.o src/dock/native-spaces.h build/native-dock-geometry.o src/dock/native-geometry.h src/menubar/skylight-build.h
 	@mkdir -p build
