@@ -157,9 +157,8 @@ complete(struct mak4_dock_session *session, int success)
 static void
 advance(struct mak4_dock_session *session)
 {
-	char executable[PATH_MAX], assets[PATH_MAX], pid[32];
-	char rbuf[32], gbuf[32], bbuf[32];
-	char *argv[7];
+	char executable[PATH_MAX], assets[PATH_MAX], pid[32], rbuf[64];
+	char *argv[6];
 	dispatch_source_t exit;
 	pid_t child;
 	int error;
@@ -184,14 +183,10 @@ advance(struct mak4_dock_session *session)
 	argv[1] = !session->stage ? session->oldport :
 	    session->stage == 1 && !session->reuse ? pid : session->port;
 	if (session->stage == 4) {
-		snprintf(rbuf, sizeof(rbuf), "%.4f", overview_r);
-		snprintf(gbuf, sizeof(gbuf), "%.4f", overview_g);
-		snprintf(bbuf, sizeof(bbuf), "%.4f", overview_b);
+		snprintf(rbuf, sizeof(rbuf), "%.4f,%.4f,%.4f", overview_r, overview_g, overview_b);
 		argv[2] = "overview-blur";
 		argv[3] = rbuf;
-		argv[4] = gbuf;
-		argv[5] = bbuf;
-		argv[6] = NULL;
+		argv[4] = NULL;
 	} else {
 		argv[2] = !session->stage ? "release" : session->stage == 1 ?
 		    session->reuse ? "ping" : session->copy :

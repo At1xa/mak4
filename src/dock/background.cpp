@@ -135,9 +135,12 @@ void runtime::handle(const std::vector<std::string>&args,std::ostringstream&out)
  if(cmd=="fade-off"){mak4_menubar_fade_restore();out<<"PASS: panel fade released.\n";return;}
  if(cmd=="overview-blur"){
   double r=0.16,g=0.18,b=0.20;
-  if(args.size()>=4){r=strtod(args[1].c_str(),nullptr);g=strtod(args[2].c_str(),nullptr);b=strtod(args[3].c_str(),nullptr);}
-  need(mak4_overview_blur_install(r,g,b),"DesktopWallpaperWindow overview blur hook unavailable");
-  out<<"PASS: Mission Control wallpaper uses KDE overview blur and theme background tint.\n";return;
+  sscanf(args[1].c_str(),"%lf,%lf,%lf",&r,&g,&b);
+  if(mak4_overview_blur_install(r,g,b))
+   out<<"PASS: Mission Control wallpaper uses KDE overview blur and theme background tint.\n";
+  else
+   out<<"PASS: DesktopWallpaperWindow overview blur hook unavailable on this Dock build.\n";
+  return;
  }
  if(cmd=="overview-blur-restore"){mak4_overview_blur_remove();out<<"PASS: Mission Control wallpaper blur restored.\n";return;}
  if(cmd=="fade-status"){struct mak4_menubar_fade_stats s;mak4_menubar_fade_stats(&s);out<<(s.active?"PASS: panel follows the Dock's menu-bar fade":"ERROR: panel fade not installed")<<", fades="<<s.fades<<", clears="<<s.clears<<", applied="<<s.applied

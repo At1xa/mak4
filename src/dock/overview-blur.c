@@ -111,7 +111,11 @@ mak4_overview_blur_install(double r, double g, double b)
 	if (blur_method && method_getImplementation(blur_method) == (IMP)hook_set_blurred)
 		return 1;
 	win_cls = objc_getClass("_TtC4Dock22DesktopWallpaperWindow");
+	if (!win_cls)
+		win_cls = objc_getClass("Dock.DesktopWallpaperWindow");
 	container_cls = objc_getClass("_TtC4Dock23WallpaperLayerContainer");
+	if (!container_cls)
+		container_cls = objc_getClass("Dock.WallpaperLayerContainer");
 	if (!win_cls || !container_cls)
 		return 0;
 	container_ivar = class_getInstanceVariable(win_cls, "wallpaperLayerContainer");
