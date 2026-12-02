@@ -1790,17 +1790,21 @@ build/server-settings-values.o: src/panel/server-settings.m src/panel/server-set
 	@mkdir -p build
 	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -Wdeclaration-after-statement -fobjc-arc -c $< -o $@
 
-build/panel-items: src/panel/items-cli.mm build/server-settings-values.o src/panel/server-settings.h build/server-settings.o src/panel/panel-host.mm src/menubar/surface-config.hpp src/menubar/surface.h build/panel-preview.o src/panel/preview.hpp src/menubar/panel-image.hpp src/menubar/panel-geometry.h src/panel/applet-render.hpp build/dock-items.o src/panel/dock-items.h $(TASK_APPLET_DEPS) $(MENU_PANEL_DEPS)
+build/overview-underlay.o: src/panel/overview-underlay.m src/panel/overview-underlay.h
 	@mkdir -p build
-	$(CXX) -arch $(ARCH) $(CXXFLAGS) -fobjc-arc src/panel/items-cli.mm build/server-settings-values.o build/server-settings.o src/panel/panel-host.mm build/panel-preview.o build/dock-items.o build/task-applet.o build/menu-panel.o build/reveal-state.o -framework AppKit -framework ApplicationServices -framework QuartzCore -framework UniformTypeIdentifiers $(filter-out -lobjc,$(CACHE_LIBS)) build/status-pixels.o build/status-transport.o $(PANEL_TRAY) build/panel-ready.o -framework IOSurface $(TRAY_APPLET_LIBS) -lbsm build/window-moves.o $(TASK_APPLET_OBJECTS) -o $@
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc -c $< -o $@
+
+build/panel-items: src/panel/items-cli.mm build/server-settings-values.o src/panel/server-settings.h build/server-settings.o src/panel/panel-host.mm build/overview-underlay.o src/panel/overview-underlay.h src/menubar/surface-config.hpp src/menubar/surface.h build/panel-preview.o src/panel/preview.hpp src/menubar/panel-image.hpp src/menubar/panel-geometry.h src/panel/applet-render.hpp build/dock-items.o src/panel/dock-items.h $(TASK_APPLET_DEPS) $(MENU_PANEL_DEPS)
+	@mkdir -p build
+	$(CXX) -arch $(ARCH) $(CXXFLAGS) -fobjc-arc src/panel/items-cli.mm build/server-settings-values.o build/server-settings.o src/panel/panel-host.mm build/overview-underlay.o build/panel-preview.o build/dock-items.o build/task-applet.o build/menu-panel.o build/reveal-state.o -framework AppKit -framework ApplicationServices -framework QuartzCore -framework UniformTypeIdentifiers $(filter-out -lobjc,$(CACHE_LIBS)) build/status-pixels.o build/status-transport.o $(PANEL_TRAY) build/panel-ready.o -framework IOSurface $(TRAY_APPLET_LIBS) -lbsm build/window-moves.o $(TASK_APPLET_OBJECTS) -o $@
 	codesign --force --sign - --entitlements src/inject/entitlements.plist $@
 
 build/panel-items-test: tests/panel-items.mm tests/check.hpp build/dock-items.o build/app-menu.o build/dock-options.o src/panel/dock-items.h build/task-model.o build/launch-environment.o
 	@mkdir -p build
 	$(CXX) -arch $(ARCH) $(CXXFLAGS) -fobjc-arc tests/panel-items.mm build/dock-items.o build/app-menu.o build/dock-options.o build/task-model.o build/launch-environment.o -framework AppKit -framework ApplicationServices -o $@
 
-build/panel-host-test: tests/panel-host.mm tests/check.hpp src/panel/panel-host.mm build/panel-preview.o src/panel/preview.hpp src/menubar/surface-config.hpp src/menubar/surface.h build/dock-items.o $(TASK_APPLET_DEPS) $(MENU_PANEL_DEPS)
-	$(CXX) -arch $(ARCH) $(CXXFLAGS) -fobjc-arc tests/panel-host.mm build/panel-preview.o build/dock-items.o build/task-applet.o build/menu-panel.o build/reveal-state.o -framework AppKit -framework ApplicationServices -framework QuartzCore -framework UniformTypeIdentifiers $(filter-out -lobjc,$(CACHE_LIBS)) build/status-pixels.o build/status-transport.o $(PANEL_TRAY) build/panel-ready.o -framework IOSurface $(TRAY_APPLET_LIBS) -lbsm build/window-moves.o $(TASK_APPLET_OBJECTS) -o $@
+build/panel-host-test: tests/panel-host.mm tests/check.hpp src/panel/panel-host.mm build/overview-underlay.o src/panel/overview-underlay.h build/panel-preview.o src/panel/preview.hpp src/menubar/surface-config.hpp src/menubar/surface.h build/dock-items.o $(TASK_APPLET_DEPS) $(MENU_PANEL_DEPS)
+	$(CXX) -arch $(ARCH) $(CXXFLAGS) -fobjc-arc tests/panel-host.mm build/overview-underlay.o build/panel-preview.o build/dock-items.o build/task-applet.o build/menu-panel.o build/reveal-state.o -framework AppKit -framework ApplicationServices -framework QuartzCore -framework UniformTypeIdentifiers $(filter-out -lobjc,$(CACHE_LIBS)) build/status-pixels.o build/status-transport.o $(PANEL_TRAY) build/panel-ready.o -framework IOSurface $(TRAY_APPLET_LIBS) -lbsm build/window-moves.o $(TASK_APPLET_OBJECTS) -o $@
 
 .PHONY: test-panel-host
 test-panel-host: test-panel-integrated test-panel-fade

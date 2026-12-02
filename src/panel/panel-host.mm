@@ -71,6 +71,7 @@ static NSString *drawnApplet(NSDictionary *item){
 }
 
 #import "ax-menu-view.h"
+#import "overview-underlay.h"
 
 @interface MAK4PanelHost : NSObject
 @property(nonatomic,readonly) BOOL overviewActive;
@@ -171,9 +172,11 @@ static NSString *drawnApplet(NSDictionary *item){
  NSMutableDictionary<NSNumber *,NSArray *> *_menuSurfaces;
  NSUInteger _fallbackToken;
  struct mak4_overview _overview;
+ MAK4OverviewUnderlay *_overviewUnderlay;
  dispatch_group_t _backgroundPrepare;
 }
 - (void)dealloc {
+ [_overviewUnderlay stop];
  mak4_overview_stop(&_overview);
  mak4_status_notice_stop(_statusRegistrations);
  mak4_window_events_stop(_windowEvents);
@@ -211,6 +214,7 @@ static NSString *drawnApplet(NSDictionary *item){
   _ownerExits=[NSMutableDictionary new];
   _sourceLayouts=[MAK4SourceLayouts new];
   _menuSurfaces=[NSMutableDictionary new];
+  _overviewUnderlay=[MAK4OverviewUnderlay new];
  }
  return self;
 }
@@ -1125,6 +1129,7 @@ static void appletsChanged(void *context){
  milestone("visibility");mak4_overview_start(&_overview,0,^(int active){
   MAK4PanelHost *owner=weak;if(!owner)return;
   if(active)for(NSPanel *window in owner->_windows)[[owner fallbackIn:window] cancelMenu];
+  [owner->_overviewUnderlay setActive:active!=0 color:menuSurface::background(owner->_configuration)];
   [NSDistributedNotificationCenter.defaultCenter postNotificationName:@"org.mak4.panel.overview" object:active?@"1":@"0" userInfo:nil deliverImmediately:YES];
   mak4_space_reveals_invalidate(&owner->_spaceState);
   mak4_update_invalidate(&owner->_updates);[owner measure];[owner postSourceLayouts];
