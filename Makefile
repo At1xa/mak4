@@ -2729,6 +2729,13 @@ build/folder-watch.o: src/finder/watch.c src/finder/watch.h
 build/panel-blur.o: src/menubar/panel-blur.c src/menubar/panel-blur.h
 	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -c $< -o $@
 
+build/space-topology-test: tests/space-topology.m build/spaces.o build/space-state.o build/space-reveal.o build/docking.o src/menubar/spaces.h src/panel/space-state.h
+	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra -fobjc-arc $< build/spaces.o build/space-state.o build/space-reveal.o build/docking.o -framework AppKit -framework ColorSync -o $@
+.PHONY: test-space-topology
+test-space-topology: build/space-topology-test
+	./build/space-topology-test
+test-suite: test-space-topology
+
 build/probe/source-gate-probe: scripts/menu-source-gate-probe.c build/code-page.o src/menubar/code-page.h src/menubar/skylight-build.h
 	@mkdir -p build/probe
 	$(CC) -arch $(ARCH) -std=c99 -O2 -Wall -Wextra $< build/code-page.o -framework CoreFoundation -framework CoreGraphics -o $@
