@@ -110,7 +110,7 @@ local function labelRunning(target, needles, pid)
 	assert(matching(target), 'Import this binary before applying live runtime labels')
 	local sources = {}
 	for _, name in ipairs({'scripts/runtime-labels.mm', 'scripts/runtime-labeler.mm',
-		'src/inject/main.cpp', 'src/inject/bootstrap.S', 'src/inject/api.hpp', 'src/inject/entitlements.plist'}) do sources[#sources + 1] = R.root .. '/' .. name end
+		'src/inject/main.c', 'src/inject/bootstrap.S', 'src/inject/api.h', 'src/inject/entitlements.plist'}) do sources[#sources + 1] = R.root .. '/' .. name end
 	local content = {}; for _, path in ipairs(sources) do content[#content + 1] = R.read(path) end
 	local version, directory = R.sha256(table.concat(content)):sub(1, 16), localdir .. '/tools'
 	R.mkdir(directory)
@@ -118,7 +118,8 @@ local function labelRunning(target, needles, pid)
 	local flags = {'clang++', '-arch', 'arm64e', '-std=c++17', '-O2', '-Wall', '-Wextra', '-fobjc-arc'}
 	if not R.exists(library) then R.run(R.args(flags, '-dynamiclib', sources[1], '-framework', 'Foundation', '-o', library)) end
 	if not R.exists(controller) then
-		R.run(R.args(flags, '-DMAK4_INJECT_LIBRARY', {sources[2], sources[3], sources[4]}, '-framework', 'Foundation', '-o', controller))
+		R.run(R.args({'clang', '-arch', 'arm64e', '-std=c99', '-O2', '-Wall', '-Wextra', '-DMAK4_INJECT_LIBRARY', '-c', sources[3], '-o', directory .. '/inject-main.o'}))
+		R.run(R.args(flags, {sources[2], directory .. '/inject-main.o', sources[4]}, '-framework', 'Foundation', '-o', controller))
 		R.run({'codesign', '--force', '--sign', '-', '--entitlements', sources[6], controller})
 	end
 	local records, seen = {}, {}
