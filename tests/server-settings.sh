@@ -40,6 +40,13 @@ check
 strip 36
 printf '%s\n' '{"thickness":36}' > "$MAK4_MENU_CONFIG"
 strip 36
+"$program" configure "$root" "$directory/resized.json" 64
+test "$(MAK4_MENU_CONFIG="$directory/resized.json" "$program" size "$root")" = 64
+test "$("$program" size "$root")" = 36
+test "$(MAK4_MENU_CONFIG="${directory#"$root"/}/config.json" "$program" size "$root")" = 36
+mkdir "$directory/config"
+cp "$MAK4_MENU_CONFIG" "$directory/config/panel.json"
+test "$(env -u MAK4_MENU_CONFIG "$program" size "$directory")" = 36
 for invalid in 'null' '{' '{"blurStrength":16}' '{"location":"left"}'; do
 	printf '%s\n' "$invalid" > "$MAK4_MENU_CONFIG"
 	if "$program" server-settings "$root" > "$directory/actual"; then
@@ -48,4 +55,4 @@ for invalid in 'null' '{' '{"blurStrength":16}' '{"location":"left"}'; do
 	fi
 	test ! -s "$directory/actual"
 done
-echo 'PASS: combined settings carry colour, the companion strip and blur; invalid snapshots emit no commands'
+echo 'PASS: shared configuration paths, size editing and combined settings; invalid snapshots emit no commands'
