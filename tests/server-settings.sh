@@ -14,10 +14,7 @@ check()
 	blur=$("$program" blur "$root")
 	{
 		printf 'outputs-retire %s %s\n' "$background" "$bar"
-		case $blur in
-		'0 '*) printf 'kawase-off\n' ;;
-		*) printf 'kawase-on %s\n' "$blur" ;;
-		esac
+		printf 'kawase-on %s\n' "$blur"
 	} > "$directory/expected"
 	"$program" server-settings "$root" > "$directory/actual"
 	cmp "$directory/expected" "$directory/actual"
@@ -32,7 +29,7 @@ strip()
 
 printf '{}\n' > "$MAK4_MENU_CONFIG"
 check
-printf '%s\n' '{"location":"bottom","floating":true,"thickness":48,"background":[0.3,0.2,0.1],"blurStrength":0}' > "$MAK4_MENU_CONFIG"
+printf '%s\n' '{"location":"bottom","floating":true,"thickness":48,"background":[0.3,0.2,0.1],"blurStrength":1}' > "$MAK4_MENU_CONFIG"
 check
 strip 0
 printf '%s\n' '{"floating":true,"thickness":36,"blurStrength":7,"saturation":200,"noiseStrength":3}' > "$MAK4_MENU_CONFIG"
@@ -47,7 +44,7 @@ test "$(MAK4_MENU_CONFIG="${directory#"$root"/}/config.json" "$program" size "$r
 mkdir "$directory/config"
 cp "$MAK4_MENU_CONFIG" "$directory/config/panel.json"
 test "$(env -u MAK4_MENU_CONFIG "$program" size "$directory")" = 36
-for invalid in 'null' '{' '{"blurStrength":16}' '{"location":"left"}'; do
+for invalid in 'null' '{' '{"blurStrength":0}' '{"blurStrength":16}' '{"location":"left"}'; do
 	printf '%s\n' "$invalid" > "$MAK4_MENU_CONFIG"
 	if "$program" server-settings "$root" > "$directory/actual"; then
 		echo 'FAIL: invalid server settings accepted' >&2
