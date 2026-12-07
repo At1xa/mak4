@@ -6,7 +6,7 @@ installed="$prefix/libexec/mak4"
 out=build/probe/dock-minimize
 mkdir -p "$out"
 pgrep -fl 'panel-items panel'
-luajit "$installed/src/runtime" "$installed" "${TMPDIR:-/tmp}/mak4" \
+"$installed/build/mak4-runtime" "$installed" "${TMPDIR:-/tmp}/mak4" \
     run dock-background 0 frames-status "$installed/assets/panel" \
     >"$out/before"
 rg -q 'PASS: Dock production retired' "$out/before"
