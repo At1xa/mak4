@@ -51,6 +51,9 @@ cd mak4
 make install
 ```
 
+`quire` is an optional build-time tool: `make install` and tests succeed without
+it, and build and install man pages from `docs/` when `quire` is installed.
+
 ### System setup
 
 The `panel`, `menu bar`, `dock`, `window buttons` and `folder previews` run
