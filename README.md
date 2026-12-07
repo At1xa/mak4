@@ -14,6 +14,7 @@ KWin userspace for macOS.
   <a href="#install"><b>Install</b></a> ·
   <a href="#usage"><b>Usage</b></a> ·
   <a href="#documentation"><b>Documentation</b></a> ·
+  <a href="ARCHITECTURE.md"><b>Architecture</b></a> ·
   <a href="#project-status"><b>Project status</b></a> ·
   <a href="#contributing"><b>Contributing</b></a> ·
   <a href="#uninstall"><b>Uninstall</b></a>
@@ -100,7 +101,7 @@ installs an exact or unique match (listing close matches when ambiguous).
 | Installed binaries | `$PREFIX/bin/mak4`, `$PREFIX/libexec/mak4` | CLI entry point, helper binaries and injected dylibs |
 | Installed data | `$PREFIX/share/mak4` | Installed themes, icons and runtime assets |
 | Configuration | `config/panel.json`, `config/menubar.json` | Panel layout, widgets and menu bar rules |
-| Themes | `themes/`, `vendor/` | Theme tables (`oxygen.tsv`) and upstream KDE sources |
+| Themes | `themes/`, `vendor/` | Icon mapping table (`icons.tsv`) and upstream KDE sources |
 | Build and research | `build/`, `build/rea/`, `~/ghidra_scripts/` | Local build outputs, exact-build REA artifacts and Ghidra scripts |
 
 Source layout:
@@ -126,6 +127,7 @@ hooks refuse to load instead of writing into unknown addresses.
 ## Documentation
 
 - [Getting Started](docs/Overviews/Getting-Started.md): first-time setup, architecture overview and daily workflow
+- [Architecture](ARCHITECTURE.md): process boundaries, IPC dataflows, invariants and source map
 - [Themes and Config](docs/Overviews/Themes.md): Plasma themes, icon theming, folder artwork and `panel.json`
 - [docs/Home.md](docs/Home.md): full documentation index
 - [docs/Commands/Mak4.md](docs/Commands/Mak4.md): every command (`man mak4`)
