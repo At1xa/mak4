@@ -1,0 +1,140 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 798" width="1200" height="798" role="img" aria-label="mak4 Layered Architecture">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 1 L 9 5 L 1 9 z" fill="#64748b"/>
+    </marker>
+    <marker id="arrow-rev" viewBox="0 0 10 10" refX="2" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 9 1 L 1 5 L 9 9 z" fill="#64748b"/>
+    </marker>
+  </defs>
+  <rect x="1" y="1" width="1198" height="796" rx="12" fill="#ffffff" stroke="#d0d7de" stroke-width="1.5"/>
+  <text x="24" y="46" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="20" font-weight="700" fill="#1f2328">mak4 Layered Architecture</text>
+  <text x="24" y="66" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#57606a">Native menu-bar &amp; Dock strip retirement on macOS (Apple silicon) with fail-closed runtime boundaries</text>
+  <rect x="24" y="88" width="840" height="122" rx="10" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.5"/>
+  <text x="38" y="108" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#1d4ed8">1. Control Plane &amp; Asset Tooling</text>
+  <rect x="24" y="232" width="840" height="122" rx="10" fill="#f5f3ff" stroke="#8b5cf6" stroke-width="1.5"/>
+  <text x="38" y="252" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#6d28d9">2. Replacement Host &amp; Compat Daemon</text>
+  <rect x="24" y="376" width="840" height="122" rx="10" fill="#fffbeb" stroke="#d97706" stroke-width="1.5"/>
+  <text x="38" y="396" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#b45309">3. IPC &amp; Fail-Closed Contract Layer</text>
+  <rect x="24" y="520" width="840" height="136" rx="10" fill="#fff1f2" stroke="#e11d48" stroke-width="1.5"/>
+  <text x="38" y="540" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#be123c">4. Injected macOS System Runtimes (UUID + Instruction Gated)</text>
+  <rect x="884" y="88" width="292" height="568" rx="10" fill="#ecfdf5" stroke="#059669" stroke-width="1.5"/>
+  <text x="898" y="108" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#047857">Offline / No-SIP Core &amp; Test Zone</text>
+  <rect x="24" y="676" width="1152" height="98" rx="10" fill="#f8fafc" stroke="#64748b" stroke-width="1.5"/>
+  <text x="38" y="696" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#334155">Platform Frameworks &amp; External Dependencies</text>
+  <rect x="38" y="120" width="195" height="76" rx="7" fill="#ffffff" stroke="#3b82f6" stroke-width="1"/>
+  <text x="48" y="138" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#1f2328">mak4 CLI</text>
+  <text x="48" y="154" font-family="'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace" font-size="9.5" fill="#334155">src/mak4.c</text>
+  <text x="48" y="168" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.0" fill="#57606a">Dispatch, toggles &amp;</text>
+  <text x="48" y="182" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.0" fill="#57606a">process supervision</text>
+  <rect x="243" y="120" width="195" height="76" rx="7" fill="#ffffff" stroke="#3b82f6" stroke-width="1"/>
+  <text x="253" y="138" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#1f2328">Theme &amp; SVG Pipeline</text>
+  <text x="253" y="154" font-family="'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace" font-size="9.5" fill="#334155">theme.c theme-switch.c</text>
+  <text x="253" y="168" font-family="'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace" font-size="9.5" fill="#334155">kde-svg.c icon-*.c</text>
+  <text x="253" y="182" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.0" fill="#57606a">Atomic asset publish</text>
+  <rect x="448" y="120" width="195" height="76" rx="7" fill="#ffffff" stroke="#3b82f6" stroke-width="1"/>
+  <text x="458" y="138" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#1f2328">Mach Injector</text>
+  <text x="458" y="154" font-family="'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace" font-size="9.5" fill="#334155">src/inject/</text>
+  <text x="458" y="168" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.0" fill="#57606a">arm64e task inject &amp;</text>
+  <text x="458" y="182" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.0" fill="#57606a">PAC bootstrap</text>
+  <rect x="653" y="120" width="195" height="76" rx="7" fill="#ffffff" stroke="#3b82f6" stroke-width="1"/>
+  <text x="663" y="138" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#1f2328">WindowServer Control</text>
+  <text x="663" y="154" font-family="'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace" font-size="9.5" fill="#334155">src/windowserver.c</text>
+  <text x="663" y="168" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.0" fill="#57606a">Hashed dylib staging</text>
+  <text x="663" y="182" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.0" fill="#57606a">&amp; request-file IPC</text>
+  <rect x="38" y="264" width="500" height="76" rx="7" fill="#ffffff" stroke="#8b5cf6" stroke-width="1"/>
+  <text x="48" y="282" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#1f2328">panel Host (panel-items, panel-session)</text>
+  <text x="48" y="298" font-family="'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace" font-size="9.5" fill="#334155">panel-host.c  task-applet.c  dock-items.c  tray-grid.c</text>
+  <text x="48" y="312" font-family="'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace" font-size="9.5" fill="#334155">preview.c  ax-menu-view.c  menu-actions.c  space-reveal.c</text>
+  <text x="48" y="326" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.0" fill="#57606a">Plasma panel per Space &amp; fullscreen: Global Menu, Tray, Tasks, Clock</text>
+  <rect x="550" y="264" width="300" height="76" rx="7" fill="#ffffff" stroke="#8b5cf6" stroke-width="1"/>
+  <text x="560" y="282" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#1f2328">mak4-dockd MIG Daemon</text>
+  <text x="560" y="298" font-family="'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace" font-size="9.5" fill="#334155">src/dock/compat-daemon.c</text>
+  <text x="560" y="312" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.0" fill="#57606a">Holds com.apple.dock.server</text>
+  <text x="560" y="326" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.0" fill="#57606a">Serves badges, forwards MIG</text>
+  <rect x="38" y="408" width="156" height="76" rx="7" fill="#ffffff" stroke="#d97706" stroke-width="1"/>
+  <text x="48" y="426" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#1f2328">Mach Transport</text>
+  <text x="48" y="442" font-family="'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace" font-size="9.5" fill="#334155">status-transport.c</text>
+  <text x="48" y="456" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.0" fill="#57606a">Authenticated pixel</text>
+  <text x="48" y="470" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.0" fill="#57606a">&amp; control stream</text>
+  <rect x="202" y="408" width="156" height="76" rx="7" fill="#ffffff" stroke="#d97706" stroke-width="1"/>
+  <text x="212" y="426" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#1f2328">Dock MIG Handoff</text>
+  <text x="212" y="442" font-family="'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace" font-size="9.5" fill="#334155">handoff-protocol.c</text>
+  <text x="212" y="456" font-family="'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace" font-size="9.0" fill="#334155">com.apple.dock.server</text>
+  <text x="212" y="470" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.0" fill="#57606a">receive-right transfer</text>
+  <rect x="366" y="408" width="156" height="76" rx="7" fill="#ffffff" stroke="#d97706" stroke-width="1"/>
+  <text x="376" y="426" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#1f2328">Darwin Notify</text>
+  <text x="376" y="442" font-family="'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace" font-size="9.0" fill="#334155">org.mak4.panel.reveal</text>
+  <text x="376" y="456" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.0" fill="#57606a">Fullscreen reveal &amp;</text>
+  <text x="376" y="470" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.0" fill="#57606a">fade sync (msg 3)</text>
+  <rect x="530" y="408" width="156" height="76" rx="7" fill="#ffffff" stroke="#d97706" stroke-width="1"/>
+  <text x="540" y="426" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#1f2328">Hashed Staging</text>
+  <text x="540" y="442" font-family="'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace" font-size="9.5" fill="#334155">src/hash.c</text>
+  <text x="540" y="456" font-family="'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace" font-size="9.5" fill="#334155">src/cache-publish.c</text>
+  <text x="540" y="470" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.0" fill="#57606a">Content-addressed load</text>
+  <rect x="694" y="408" width="156" height="76" rx="7" fill="#ffffff" stroke="#d97706" stroke-width="1"/>
+  <text x="704" y="426" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#1f2328">UUID &amp; ARM64 Gate</text>
+  <text x="704" y="442" font-family="'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace" font-size="9.5" fill="#334155">image-uuid.c</text>
+  <text x="704" y="456" font-family="'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace" font-size="9.5" fill="#334155">arm64-match.h</text>
+  <text x="704" y="470" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.0" fill="#57606a">Fail-closed patching</text>
+  <rect x="38" y="552" width="195" height="90" rx="7" fill="#ffffff" stroke="#e11d48" stroke-width="1"/>
+  <text x="48" y="570" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#1f2328">WindowServer</text>
+  <text x="48" y="586" font-family="'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace" font-size="9.5" fill="#334155">server-outputs.c</text>
+  <text x="48" y="600" font-family="'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace" font-size="9.5" fill="#334155">server-companions.c</text>
+  <text x="48" y="614" font-family="'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace" font-size="9.5" fill="#334155">kawase.c window-drag.c</text>
+  <text x="48" y="628" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.0" fill="#57606a">Menu retirement &amp; blur</text>
+  <rect x="243" y="552" width="195" height="90" rx="7" fill="#ffffff" stroke="#e11d48" stroke-width="1"/>
+  <text x="253" y="570" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#1f2328">Dock</text>
+  <text x="253" y="586" font-family="'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace" font-size="9.5" fill="#334155">server-handoff.c</text>
+  <text x="253" y="600" font-family="'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace" font-size="9.5" fill="#334155">frame-gate.c lifecycle.c</text>
+  <text x="253" y="614" font-family="'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace" font-size="9.5" fill="#334155">minimize-target.c</text>
+  <text x="253" y="628" font-family="'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace" font-size="9.5" fill="#334155">menubar-fade.c</text>
+  <rect x="448" y="552" width="195" height="90" rx="7" fill="#ffffff" stroke="#e11d48" stroke-width="1"/>
+  <text x="458" y="570" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#1f2328">Finder</text>
+  <text x="458" y="586" font-family="'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace" font-size="9.5" fill="#334155">src/finder/preview.c</text>
+  <text x="458" y="600" font-family="'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace" font-size="9.5" fill="#334155">artwork.c watch.c</text>
+  <text x="458" y="614" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.0" fill="#57606a">Folder picture previews</text>
+  <text x="458" y="628" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.0" fill="#57606a">&amp; KDE defaults</text>
+  <rect x="653" y="552" width="195" height="90" rx="7" fill="#ffffff" stroke="#e11d48" stroke-width="1"/>
+  <text x="663" y="570" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#1f2328">AppKit &amp; Status Owners</text>
+  <text x="663" y="586" font-family="'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace" font-size="9.5" fill="#334155">menubar/bar.c status.c</text>
+  <text x="663" y="600" font-family="'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace" font-size="9.5" fill="#334155">src/buttons/runtime.c</text>
+  <text x="663" y="614" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.0" fill="#57606a">Menu/tray forwarding &amp;</text>
+  <text x="663" y="628" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.0" fill="#57606a">KDE window buttons</text>
+  <line x1="234" y1="212" x2="234" y2="230" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <line x1="654" y1="212" x2="654" y2="230" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <line x1="234" y1="356" x2="234" y2="374" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)" marker-start="url(#arrow-rev)"/>
+  <line x1="444" y1="356" x2="444" y2="374" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)" marker-start="url(#arrow-rev)"/>
+  <line x1="654" y1="356" x2="654" y2="374" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)" marker-start="url(#arrow-rev)"/>
+  <line x1="234" y1="500" x2="234" y2="518" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)" marker-start="url(#arrow-rev)"/>
+  <line x1="444" y1="500" x2="444" y2="518" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)" marker-start="url(#arrow-rev)"/>
+  <line x1="654" y1="500" x2="654" y2="518" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)" marker-start="url(#arrow-rev)"/>
+  <rect x="898" y="122" width="264" height="208" rx="7" fill="#ffffff" stroke="#059669" stroke-width="1"/>
+  <text x="908" y="140" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#1f2328">Shared C99 Foundations</text>
+  <text x="908" y="156" font-family="'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace" font-size="9.5" fill="#334155">src/util.c  src/util.h</text>
+  <text x="908" y="172" font-family="'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace" font-size="9.5" fill="#334155">src/digest.h  src/asset-path.h</text>
+  <text x="908" y="188" font-family="'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace" font-size="9.5" fill="#334155">src/objc.h  src/image.h</text>
+  <text x="908" y="204" font-family="'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace" font-size="9.5" fill="#334155">src/dock/frame-piece.c</text>
+  <text x="908" y="220" font-family="'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace" font-size="9.5" fill="#334155">src/menubar/menu-model.c</text>
+  <text x="908" y="236" font-family="'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace" font-size="9.5" fill="#334155">src/menubar/wifi-level.c</text>
+  <text x="908" y="252" font-family="'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace" font-size="9.5" fill="#334155">src/menubar/window-coverage.c</text>
+  <text x="908" y="268" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.0" fill="#57606a">Pure-C layout, hashing &amp; models</text>
+  <rect x="898" y="342" width="264" height="148" rx="7" fill="#ffffff" stroke="#059669" stroke-width="1"/>
+  <text x="908" y="360" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#1f2328">Offline Exporters &amp; Artwork</text>
+  <text x="908" y="376" font-family="'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace" font-size="9.5" fill="#334155">panel-export  tasks-export</text>
+  <text x="908" y="392" font-family="'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace" font-size="9.5" fill="#334155">buttons-export  aurorae-export</text>
+  <text x="908" y="408" font-family="'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace" font-size="9.5" fill="#334155">icon-export  icon-lookup</text>
+  <text x="908" y="424" font-family="'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace" font-size="9.5" fill="#334155">svg-filter  mak4-thumbnail</text>
+  <text x="908" y="440" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.0" fill="#57606a">Deterministic SVG/PNG generation</text>
+  <rect x="898" y="502" width="264" height="140" rx="7" fill="#ffffff" stroke="#059669" stroke-width="1"/>
+  <text x="908" y="520" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#1f2328">Isolated Unit &amp; Contract Tests</text>
+  <text x="908" y="536" font-family="'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace" font-size="9.5" fill="#334155">tests/</text>
+  <text x="908" y="552" font-family="'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace" font-size="9.5" fill="#334155">make test AUTO_INSTALL=0</text>
+  <text x="908" y="568" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.0" fill="#57606a">Runs on stock macOS with SIP</text>
+  <text x="908" y="584" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.0" fill="#57606a">enabled; zero live state changes</text>
+  <line x1="882" y1="372" x2="866" y2="372" stroke="#059669" stroke-width="1.5" stroke-dasharray="5,4" marker-end="url(#arrow)"/>
+  <rect x="38" y="708" width="1124" height="24" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+  <text x="48" y="724" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" fill="#1f2328">System Frameworks:  AppKit  •  CoreGraphics  •  QuartzCore  •  IOSurface  •  ImageIO  •  ApplicationServices  •  SkyLight / Private SPIs</text>
+  <rect x="38" y="738" width="1124" height="24" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+  <text x="48" y="754" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" fill="#1f2328">Libraries &amp; Tooling:  libbsm  •  zlib  •  librsvg / cairo  •  FFmpeg (optional thumbnails)  •  LuaJIT  •  quire (optional build-time manuals)</text>
+</svg>
