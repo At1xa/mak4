@@ -48,14 +48,23 @@ for (( i=0; i<50; i++ )); do
 	sleep .1
 done
 inspect remember >"$out/window-before"
-[[ $(cat "$out/window-before") != *'window=0x0'* ]]
-[[ $(cat "$out/window-before") == *'previous_visible=1'* ]]
+[[ $(cat "$out/window-before") != *'window=0x0 '* ]]
+[[ $(cat "$out/window-before") != *'floor=0x0 '* ]]
+[[ $(cat "$out/window-before") == *'current_visible=1 '* ]]
+[[ $(cat "$out/window-before") == *'previous_visible=1 '* ]]
 dock frames-retire
 inspect status >"$out/retired"
-[[ $(cat "$out/retired") != *'window=0x0'* ]]
-[[ $(cat "$out/retired") == *'copy=0x0'* ]]
-[[ $(cat "$out/retired") == *'previous_visible=0'* ]]
-[[ $(cat "$out/retired") == *'cached_zero=1'* ]]
+[[ $(cat "$out/retired") == *'window=0x0 '* ]]
+[[ $(cat "$out/retired") == *'floor=0x0 '* ]]
+[[ $(cat "$out/retired") == *'copy=0x0 '* ]]
+[[ $(cat "$out/retired") == *'tiles=0 '* ]]
+[[ $(cat "$out/retired") == *'current_visible=0 '* ]]
+[[ $(cat "$out/retired") == *'previous_visible=0 '* ]]
+[[ $(cat "$out/retired") == *'cached_zero=1 '* ]]
+mask=$(sed -n 's/.*mask=\(0x[0-9a-fA-F]*\).*/\1/p' "$out/retired")
+[[ -n $mask ]]
+(( (mask & 0x098003fe) == 0 ))
+(( (mask & 0x60004400) != 0 ))
 inspect copy >"$out/copy"
 [[ $(cat "$out/copy") == *'found=0'* ]]
 "$root/build/dock-reservation-probe" >"$out/geometry.json"
@@ -98,16 +107,27 @@ rg -q '^fullscreen=1$' "$out/client.log"
 rg -q '^windowed=1$' "$out/client.log"
 [[ $(pgrep -x Dock) == "$dock_pid" ]]
 inspect status >"$out/transitioned"
-[[ $(cat "$out/transitioned") == *'previous_visible=0'* ]]
+[[ $(cat "$out/transitioned") == *'window=0x0 '* ]]
+[[ $(cat "$out/transitioned") == *'floor=0x0 '* ]]
+[[ $(cat "$out/transitioned") == *'tiles=0 '* ]]
+[[ $(cat "$out/transitioned") == *'previous_visible=0 '* ]]
 inspect "tile:$fixture_pid" >"$out/tile-retired"
-[[ $(cat "$out/tile-retired") == *'found=0'* ]]
+[[ $(cat "$out/tile-retired") == *'found=0 '* ]]
 dock frames-status >"$out/counters"
+[[ $(cat "$out/counters") =~ held=[1-9] ]]
 dock frames-restore
 inspect "tile:$fixture_pid" >"$out/tile-restored"
 [[ $(cat "$out/tile-restored") == *'found=1 '* ]]
 inspect "tile:$(pgrep -x Finder)" >"$out/finder-restored"
 [[ $(cat "$out/finder-restored") == *'found=1 '* ]]
 inspect status >"$out/restored"
-[[ $(cat "$out/restored") == *'previous_visible=1'* ]]
+[[ $(cat "$out/restored") != *'window=0x0 '* ]]
+[[ $(cat "$out/restored") != *'floor=0x0 '* ]]
+[[ $(cat "$out/restored") == *'current_visible=1 '* ]]
+[[ $(cat "$out/restored") == *'previous_visible=0 '* ]]
+[[ $(cat "$out/restored") != *'tiles=0 '* ]]
+rmask=$(sed -n 's/.*mask=\(0x[0-9a-fA-F]*\).*/\1/p' "$out/restored")
+[[ -n $rmask ]]
+(( (rmask & 0x098003fe) != 0 ))
 dock frames-retire
-printf 'PASS: Dock strip emptied and kept out, geometry cleared, app tile refused, minimize restored, fullscreen survived and running apps reconciled once.\n'
+printf 'PASS: Dock strip window, floor and tiles disposed, mouse mask cleared with swipe masks intact, frames held, minimize/fullscreen survived and native Dock reconstructed cleanly.\n'
