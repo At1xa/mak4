@@ -5,6 +5,7 @@ root=$(pwd)
 prefix=${MAK4_PREFIX:-$(cd -- "$(dirname -- "$(command -v mak4)")/.." && pwd)}
 installed="$prefix/libexec/mak4"
 state="${TMPDIR:-/tmp}/mak4"
+mkdir -p "$root/build/probe/dock-retirement"
 out=$(mktemp -d "$root/build/probe/dock-retirement/live.XXXXXX")
 stem="dock-retirement-$(basename "$out")"
 port="org.mak4.$stem"
@@ -52,6 +53,9 @@ inspect remember >"$out/window-before"
 [[ $(cat "$out/window-before") != *'floor=0x0 '* ]]
 [[ $(cat "$out/window-before") == *'current_visible=1 '* ]]
 [[ $(cat "$out/window-before") == *'previous_visible=1 '* ]]
+bmask=$(sed -n 's/.*mask=\(0x[0-9a-fA-F]*\).*/\1/p' "$out/window-before")
+[[ -n $bmask ]]
+(( (bmask & 0x098003fe) != 0 ))
 dock frames-retire
 inspect status >"$out/retired"
 [[ $(cat "$out/retired") == *'window=0x0 '* ]]
@@ -64,7 +68,7 @@ inspect status >"$out/retired"
 mask=$(sed -n 's/.*mask=\(0x[0-9a-fA-F]*\).*/\1/p' "$out/retired")
 [[ -n $mask ]]
 (( (mask & 0x098003fe) == 0 ))
-(( (mask & 0x60004400) != 0 ))
+(( (mask & ~0x098003fe) == (bmask & ~0x098003fe) ))
 inspect copy >"$out/copy"
 [[ $(cat "$out/copy") == *'found=0'* ]]
 "$root/build/dock-reservation-probe" >"$out/geometry.json"
@@ -128,6 +132,6 @@ inspect status >"$out/restored"
 [[ $(cat "$out/restored") != *'tiles=0 '* ]]
 rmask=$(sed -n 's/.*mask=\(0x[0-9a-fA-F]*\).*/\1/p' "$out/restored")
 [[ -n $rmask ]]
-(( (rmask & 0x098003fe) != 0 ))
+(( rmask == bmask ))
 dock frames-retire
 printf 'PASS: Dock strip window, floor and tiles disposed, mouse mask cleared with swipe masks intact, frames held, minimize/fullscreen survived and native Dock reconstructed cleanly.\n'
