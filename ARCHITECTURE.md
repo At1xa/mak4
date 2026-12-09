@@ -4,7 +4,7 @@
 
 ![mak4 architecture](assets/architecture.svg)
 
-Regenerate the diagram with `luajit scripts/gen-architecture-svg.lua` ([`scripts/gen-architecture-svg.lua`](scripts/gen-architecture-svg.lua)).
+Regenerate the diagram with `quire diagram` (from [`.quire/architecture.lua`](.quire/architecture.lua)).
 
 ## Core Modules
 
