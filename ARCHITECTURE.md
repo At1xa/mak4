@@ -1,20 +1,43 @@
 # mak4 Architecture
 
-`mak4` replaces Apple's native menu bar and Dock task strip with a KDE Plasma panel on macOS (targeting macOS 27.2.1 build `26B131` on Apple silicon) while preserving native WindowServer, Dock, and system services. The codebase is organized into four runtime layers backed by a shared pure-C foundation and an offline test zone that runs on stock macOS with SIP enabled.
+![mak4 architecture](assets/architecture.png)
 
-![mak4 architecture](assets/architecture.svg)
+Regenerate this diagram with `quire diagram` from [`.quire/architecture.lua`](.quire/architecture.lua).
 
-Regenerate the diagram with `quire diagram` (from [`.quire/architecture.lua`](.quire/architecture.lua)).
+`mak4` is a modular KWin/Plasma userspace for macOS (targeting macOS 27.2.1 build `26B131` on Apple silicon). Instead of embedding heavy UI or theme logic inside Apple system processes, every subsystem is isolated into a small, self-contained module organized by privilege boundary and lifetime:
+
+- **1. Control Plane & Tooling** (`src/mak4.c`, `src/theme.c`, `src/inject/`, `src/windowserver.c`): CLI dispatch, per-surface toggles, theme/asset publishing, arm64e injection, and WindowServer lifecycle control.
+- **2. Replacement Host & Compat Daemon** (`panel-items`, `panel-session`, `mak4-dockd`): Unprivileged user-space processes that render one Plasma panel per Space and handle `com.apple.dock.server` MIG compatibility while the native Dock strip is retired.
+- **3. IPC & Fail-Closed Contract Layer** (`status-transport.c`, `handoff-protocol.c`, `space-reveal.c`, `image-uuid.c`): Authenticated Mach/IOSurface pixel transport, Dock receive-right handoff, Darwin reveal/fade notifications, and Mach-O `Image UUID` + ARM64 instruction gates.
+- **4. Injected macOS System Runtimes** (`menubar.dylib`, `dock-*.dylib`, `finder-preview.dylib`, `menubar-*`, `window-buttons.dylib`): Thin hooks inside `WindowServer`, `Dock`, `Finder`, and AppKit owners that stop native frame production and forward state out-of-process.
+- **Offline / No-SIP Core** (`src/util.c`, `src/dock/frame-piece.c`, `src/menubar/menu-model.c`, standalone exporters, `tests/`): Pure-C geometry/hashing/models, deterministic SVG/PNG asset exporters, and own-process unit tests that build and run on stock macOS with SIP enabled.
+
+## How the Boundary Works
+
+Heavy drawing, Plasma theme composition, task lists, hover previews, and configuration state live outside Apple system processes in `panel-items` and `mak4-dockd`. Injected runtimes stay small and app-agnostic: they verify the loaded Apple binary's `Image UUID`, Objective-C selector encodings, and ARM64 instruction bytes before patching, retire native menu-bar/Dock output at production rather than hiding windows behind overlays, and stream menu titles, IOSurface status frames, and fade alpha over typed Mach/Darwin contracts.
+
+Because all desktop modules read published generations from `assets/` and `panel.json`, switching themes (`mak4 -t NAME`) re-renders artwork offline in parallel and atomically swaps asset directories without recompiling or restarting system services.
+
+## Use Cases & Independent Operation
+
+Modules are decoupled so `mak4` supports three distinct operating scopes without forcing all hooks on at once:
+
+1. **Full Plasma Desktop (`mak4 1` / `mak4 0`)**: Starts the Plasma panel host, retires the native menu bar and Dock strip, enables KDE window buttons, and applies Dolphin-style Finder folder previews. Running `mak4 0` cleanly returns receive rights, restores preferences/caches, and resumes native macOS surfaces.
+2. **Modular / Per-Surface Desktop**: Every surface toggles independently (`-p` panel, `-m` menu bar, `-d` Dock, `-b` window buttons, `-f` Finder previews & defaults, `-t --icons` app/folder icon theming). For example:
+   - Use KDE window buttons only (`mak4 -b 1`) while keeping the native menu bar and Dock.
+   - Use Dolphin-style Finder folder previews and KDE icons (`mak4 -f 1`, `mak4 -t --icons 1`) without injecting into `WindowServer` or `Dock`.
+   - Switch Plasma themes, colour schemes, or individual folder images on the fly (`mak4 -t NAME`, `mak4 -t --folder set IMAGE`).
+3. **Standalone Offline Tools & No-SIP Development**: The asset exporters (`panel-export`, `tasks-export`, `buttons-export`, `aurorae-export`, `icon-export`, `icon-lookup`, `svg-filter`), FFmpeg thumbnailer (`mak4-thumbnail`), icon-cache utilities (`appicon-core`, `foldericon-core`), pure-C unit tests (`make test AUTO_INSTALL=0`), and read-only status inspection (`mak4 -s`) run independently on stock macOS with SIP enabled and perform zero live system injection.
 
 ## Core Modules
 
-### 1. Control Plane & Asset Tooling
+### 1. Control Plane & Tooling
 
 | Module | Primary Sources | Artifact(s) | Responsibility |
 | --- | --- | --- | --- |
-| CLI & Supervision | [`src/mak4.c`](src/mak4.c), [`src/root.c`](src/root.c), [`src/runtime-ctl.c`](src/runtime-ctl.c) | `mak4`, `mak4-root`, `mak4-runtime` | Command dispatch, aggregate toggles, privilege handoff, and panel lifecycle supervision. |
+| CLI & Supervision | [`src/mak4.c`](src/mak4.c), [`src/root.c`](src/root.c), [`src/runtime-ctl.c`](src/runtime-ctl.c) | `mak4`, `mak4-root`, `mak4-runtime` | Command dispatch, aggregate/per-surface toggles, privilege handoff, and panel lifecycle supervision. |
 | Theme & SVG Pipeline | [`src/theme.c`](src/theme.c), [`src/theme-switch.c`](src/theme-switch.c), [`src/kde-svg.c`](src/kde-svg.c), [`src/cache-publish.c`](src/cache-publish.c) | `mak4`, exporters | Resolves Plasma/icon themes and colour schemes, renders SVG/PNG generations, and publishes them atomically. |
-| Mach Injector | [`src/inject/main.c`](src/inject/main.c), [`src/inject/launch.c`](src/inject/launch.c), [`src/inject/bootstrap.S`](src/inject/bootstrap.S), [`src/inject/reclaim.c`](src/inject/reclaim.c) | `mak4-inject`, `mak4-reclaim` | Performs arm64e Mach task injection, pointer-authenticated bootstrap, and clean runtime unload. |
+| Mach Injector | [`src/inject/main.c`](src/inject/main.c), [`src/inject/launch.c`](src/inject/launch.c), [`src/inject/bootstrap.S`](src/inject/bootstrap.S), [`src/inject/reclaim.c`](src/inject/reclaim.c) | `mak4-inject`, `mak4-reclaim` | Performs arm64e Mach task injection, pointer-authenticated bootstrap, and clean mapping reclamation. |
 | WindowServer Controller | [`src/windowserver.c`](src/windowserver.c), [`src/hash.c`](src/hash.c) | `mak4-windowserver`, `mak4-hash` | Stages content-hashed dylibs and drives `WindowServer` runtime state through an event-driven request file. |
 
 ### 2. Replacement Host & Compat Daemon
@@ -42,9 +65,9 @@ Regenerate the diagram with `quire diagram` (from [`.quire/architecture.lua`](.q
 | `Finder` | [`src/finder/preview.c`](src/finder/preview.c), [`src/finder/artwork.c`](src/finder/artwork.c), [`src/finder/watch.c`](src/finder/watch.c), [`src/finder/factory.c`](src/finder/factory.c) | `finder-preview.dylib` | Supplies KDE folder picture previews and watches theme asset generations for live updates. |
 | AppKit Apps & Status Owners | [`src/menubar/bar.c`](src/menubar/bar.c), [`src/menubar/status.c`](src/menubar/status.c), [`src/menubar/native-titles.c`](src/menubar/native-titles.c), [`src/buttons/runtime.c`](src/buttons/runtime.c), [`src/buttons/controller.c`](src/buttons/controller.c) | `menubar-bar.dylib`, `menubar-status.dylib`, `window-buttons.dylib`, `menubar-bar`, `menubar-status`, `window-buttons` | Forwards menu titles and status items over Mach transport and installs KDE window buttons through an AppKit provider. |
 
-## Shared Foundations & Headers
+## Shared C99 Core & Headers
 
-Shared C99 modules and headers live at the root of `src/` and in pure-C subfiles that compile and test without live system injection:
+Pure-C modules and headers live at the root of `src/` and in self-contained subfiles that compile and test offline without live system injection:
 
 - [`src/util.c`](src/util.c) / [`src/util.h`](src/util.h): Checked allocators, fail-fast error helpers, and filesystem/string utilities.
 - [`src/arg.h`](src/arg.h): Portable POSIX option-parsing macros.
@@ -55,9 +78,9 @@ Shared C99 modules and headers live at the root of `src/` and in pure-C subfiles
 - [`src/menubar/image-uuid.c`](src/menubar/image-uuid.c) / [`src/menubar/arm64-match.h`](src/menubar/arm64-match.h): Loaded Mach-O UUID verification and ARM64 instruction pattern matching.
 - [`src/dock/frame-piece.c`](src/dock/frame-piece.c), [`src/menubar/menu-model.c`](src/menubar/menu-model.c), [`src/menubar/wifi-level.c`](src/menubar/wifi-level.c), [`src/menubar/window-coverage.c`](src/menubar/window-coverage.c): Pure-C geometry, 9-slice frame, menu-model, signal-level, and window-coverage logic verified offline in [`tests/`](tests/).
 
-## Standalone Tools & Exporters
+## Standalone Exporters & Tools
 
-Production utilities and offline asset exporters defined in [`Makefile`](Makefile):
+Offline utilities and asset exporters built by [`Makefile`](Makefile) that can be invoked directly without enabling desktop injection:
 
 | Binary | Primary Source(s) | Purpose |
 | --- | --- | --- |
@@ -74,15 +97,6 @@ Production utilities and offline asset exporters defined in [`Makefile`](Makefil
 | `mak4-status-owners` / `top-windows` | [`src/status-owners.c`](src/status-owners.c), [`scripts/top-windows.c`](scripts/top-windows.c) | Enumerates active status-item owners and top-level window metadata. |
 | `mak4-sync` / `mak4-report` | [`src/sync.c`](src/sync.c), [`src/report.c`](src/report.c) | Synchronizes macOS defaults profiles and prints runtime diagnostics. |
 
-## Dependencies
-
-| Category | Components | Scope |
-| --- | --- | --- |
-| Required Build | Clang (C99 / Objective-C ARC, `arm64e`), POSIX `make`, `librsvg`, `cairo`, `zlib`, `libbsm`, `LuaJIT` | Builds all core binaries, exporters, injected dylibs, and runs `make test AUTO_INSTALL=0`. |
-| Optional Build | `FFmpeg` (`libavformat`, `libavcodec`, `libavutil`, `libswscale`), `quire` | `FFmpeg` builds `mak4-thumbnail`; `quire` generates and checks man pages and project manuals. |
-| System Frameworks | `AppKit`, `CoreFoundation`, `CoreGraphics`, `CoreServices`, `CoreText`, `QuartzCore`, `IOSurface`, `ImageIO`, `ApplicationServices`, `QuickLook`, `Security`, `Metal`, `SkyLight` (private SPIs) | Linked by native hosts, exporters, and injected dylibs (declared in [`.depcheck`](.depcheck)). |
-| Runtime / SIP Scope | Pure-C unit tests and exporters run on stock macOS with SIP enabled; live `WindowServer`, `Dock`, `Finder`, and AppKit injection requires `arm64e` preview ABI (`-arm64e_preview_abi`) and SIP disabled for task ports. | Keeps offline development and CI isolated from live system state. |
-
 ## Core Dataflows
 
 ### Menu & Tray IPC
@@ -97,6 +111,18 @@ flowchart LR
 - Owners publish menu titles ([`src/menubar/bar.c`](src/menubar/bar.c)) and immutable IOSurface status frames ([`src/menubar/status-pixels.c`](src/menubar/status-pixels.c)) over an authenticated Mach channel ([`src/menubar/status-transport.c`](src/menubar/status-transport.c)).
 - The `panel` host renders Global Menu titles and the KDE tray grid ([`src/panel/tray-grid.c`](src/panel/tray-grid.c)), pushes settled slot frames back without blocking, and routes clicks or accessibility actions to the owner's control port (`remote-open`) so native `NSMenu` and Control Center popups anchor to the visible panel cell.
 
+### Dock Service Handoff
+
+```mermaid
+flowchart LR
+    apps["macOS Apps & Services"] -->|"com.apple.dock.server MIG"| dockd["mak4-dockd"]
+    dockd -->|"badges & registration"| panel["panel Host"]
+    dockd -->|"unhandled MIG msgs"| dock["Native Dock (Spaces / Mission Control)"]
+```
+
+- While Dock strip retirement is active, [`src/dock/server-handoff.c`](src/dock/server-handoff.c) transfers the `com.apple.dock.server` MIG receive right to `mak4-dockd` ([`src/dock/compat-daemon.c`](src/dock/compat-daemon.c)).
+- `mak4-dockd` serves badge labels and app registrations for the Plasma task manager while forwarding Spaces, Mission Control, Launchpad, and wallpaper requests back to native `Dock`, returning the receive right cleanly on exit.
+
 ### Theme Switch & Asset Pipeline
 
 ```mermaid
@@ -109,6 +135,15 @@ flowchart LR
 - `mak4 -t NAME` ([`src/theme-switch.c`](src/theme-switch.c)) resolves local or remote KDE Plasma themes, icon themes, and colour schemes alongside [`themes/icons.tsv`](themes/icons.tsv).
 - Parallel exporters (`panel-export`, `tasks-export`, `buttons-export`/`aurorae-export`, `icon-export`) render assets and publish complete generations atomically ([`src/cache-publish.c`](src/cache-publish.c)) into `assets/` while preserving non-colour settings in `panel.json`, then trigger live reload across active modules.
 
+## Dependencies
+
+| Category | Components | Scope |
+| --- | --- | --- |
+| Required Build | Clang (C99 / Objective-C ARC, `arm64e`), POSIX `make`, `librsvg`, `cairo`, `zlib`, `libbsm`, `LuaJIT` | Builds all core binaries, exporters, injected dylibs, and runs `make test AUTO_INSTALL=0`. |
+| Optional Build | `FFmpeg` (`libavformat`, `libavcodec`, `libavutil`, `libswscale`), `quire` (with optional `raylib` for PNG diagrams) | `FFmpeg` builds `mak4-thumbnail`; `quire` generates/checks manuals and renders `.quire/architecture.lua`. |
+| System Frameworks | `AppKit`, `CoreFoundation`, `CoreGraphics`, `CoreServices`, `CoreText`, `QuartzCore`, `IOSurface`, `ImageIO`, `ApplicationServices`, `QuickLook`, `Security`, `Metal`, `SkyLight` (private SPIs) | Linked by native hosts, exporters, and injected dylibs (declared in [`.depcheck`](.depcheck)). |
+| Runtime / SIP Scope | Pure-C unit tests and exporters run on stock macOS with SIP enabled; live `WindowServer`, `Dock`, `Finder`, and AppKit injection requires `-arm64e_preview_abi` and SIP disabled for task ports. | Keeps offline development and CI isolated from live system state. |
+
 ## Architecture Invariants
 
 1. **No CG/SLS client display APIs inside `WindowServer`.** Server-side runtimes ([`src/menubar/server-outputs.c`](src/menubar/server-outputs.c), [`src/menubar/server-companions.c`](src/menubar/server-companions.c), [`src/menubar/kawase.c`](src/menubar/kawase.c)) operate strictly on admitted server objects and QuartzCore/SkyLight internals; client display APIs stay in the `panel` host or CLI.
@@ -116,6 +151,12 @@ flowchart LR
 3. **Native retirement at production.** Native menu-bar outputs, title replicants, and Dock strip tiles are retired at production ([`src/menubar/server-outputs.c`](src/menubar/server-outputs.c), [`src/menubar/native-titles.c`](src/menubar/native-titles.c), [`src/dock/lifecycle.c`](src/dock/lifecycle.c)) so retired surfaces consume zero composition work.
 4. **Preserve Apple system services.** Retiring the Dock strip keeps Spaces, Mission Control, Launchpad, and wallpaper running natively. `mak4-dockd` forwards unhandled `com.apple.dock.server` MIG messages to Dock and returns the receive right on exit ([`src/dock/server-handoff.c`](src/dock/server-handoff.c)).
 5. **App-agnostic runtime rules.** Menu forwarding, window coverage, tray hosting, and window-button hooks operate on general AppKit and SkyLight contracts across all applications.
+
+## Notes
+
+- **Untested macOS builds fail closed**: If a system binary's `Image UUID` or instruction pattern does not match, hooks refuse to load instead of patching unknown offsets.
+- **Reversible by design**: `mak4 0` restores native menu bar, Dock, Finder defaults, and window buttons; `mak4 -t --icons 0` restores icon caches.
+- **Documentation & manuals**: Detailed per-module contracts live under [`docs/Overviews/`](docs/Overviews/) and [`docs/Library/`](docs/Library/); see [`docs/Home.md`](docs/Home.md) for the complete index and [`docs/Commands/Mak4.md`](docs/Commands/Mak4.md) for every CLI option.
 
 ## Where to Change X
 

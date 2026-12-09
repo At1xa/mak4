@@ -97,6 +97,24 @@ Every module (`-p`, `-m`, `-d`, `-f`, `-b`, `-t --icons`) takes `1`, `0` and `-s
 `mak4 -t NAME` switches to an installed theme, or searches KDE sources and
 installs an exact or unique match (listing close matches when ambiguous).
 
+### Common use cases
+
+- **Full KDE desktop:** `mak4 1` starts the Plasma panel, retires the native
+  menu bar and Dock strip, enables KDE window buttons and applies Finder folder
+  previews; `mak4 0` restores native macOS.
+- **Individual surfaces only:** toggle a single module without starting the
+  rest, for example `mak4 -b 1` (KDE window buttons only), `mak4 -f 1`
+  (Dolphin-style Finder previews only), or `mak4 -t --icons 1` (themed app and
+  folder icons only).
+- **Offline exporters and tests (SIP enabled):** build and run the pure-C unit
+  suite (`make test AUTO_INSTALL=0`), render Plasma/Aurorae/icon artwork with
+  standalone exporters (`panel-export`, `tasks-export`, `buttons-export`,
+  `icon-export`), or inspect live surfaces read-only (`mak4 -s`) with no
+  system-process injection.
+
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the layered module map, IPC
+boundaries, and standalone tool breakdown.
+
 ## Files and layout
 
 | Area | Paths | Purpose |
