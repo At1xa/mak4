@@ -7,7 +7,7 @@
 #include <spawn.h>
 #include "helpers.h"
 
-#include "../src/menubar/title-controller.h"
+#include "../src/menubar/owner-ctl.h"
 #include "../src/objc.h"
 
 extern char **environ;
