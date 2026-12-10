@@ -155,6 +155,7 @@ static mach_port_t pxhost;
 static struct mak4_status_owner *pxtr;
 static struct mak4_status_retry pxret;
 static CGFloat pright = -1, py_, pht, awid = -1;
+static int pflt = 1;
 static uint64_t pspc;
 static const char *mst = "off";
 static CFMessagePortRef ctlp;
@@ -546,11 +547,11 @@ inband(CGPoint pt)
 {
 	id ls = mak4_screens();
 	unsigned long i, n = mak4_count(ls);
+	double band = pht + (pflt ? 2 * MAK4_PANEL_FLOATING_GAP : 0) + 1;
 	for (i = 0; i < n; i++) {
 		CGRect f = mak4_frame(mak4_at(ls, i));
 		if (CGRectContainsPoint(f, pt))
-			return pt.y >= CGRectGetMaxY(f) - pht -
-			                       2 * MAK4_PANEL_FLOATING_GAP - 1;
+			return pt.y >= CGRectGetMaxY(f) - band;
 	}
 	return 0;
 }
@@ -2068,7 +2069,7 @@ restore(int kc)
 	int ok = 1;
 	if (!mak4_status_lifecycle_unhook())
 		return 0;
-	mak4_work_area_notifications_restore(), ++gen;
+	mak4_work_area_notifications_restore(), ++gen, pflt = 1;
 	inst = lpend = sdirty = 0, sunres = 0, stopstmr(), rmpairs(&obs);
 	cp = ents ? mak4_copy(ents) : 0;
 	for (i = 0, n = mak4_count(cp); i < n; i++) {
@@ -2588,7 +2589,7 @@ set_cmd(const char *path)
 			mak4_setassoc(NSApp, pk, sh);
 		A(&prxs, sh);
 	}
-	hcust = mak4_flag(G(pd, "customViews")),
+	hcust = mak4_flag(G(pd, "customViews")), pflt = pn.floating != 0,
 	vl = G(pd, "windowlessButtons");
 	hbtns = vl ? mak4_flag(vl) : 1, pright = awid = -1, pspc = 0;
 	if (!pxtr) {

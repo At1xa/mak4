@@ -215,7 +215,7 @@ static const char *const u_cmd[9][2] = {
 	{ "0", "[-v] 0\n\nStops active modules and restores native macOS.\n" },
 	{ "-s", "[-v] -s\n\nReports OK, NATV, HALT or FAIL.\n" },
 	{ "-p", "[-v] -p [1 | 0 | -s]\n   or: mak4 -p size [POINTS] | opacity "
-	        "| blur | noise | contrast\n" },
+	        "| blur | noise | contrast | floating\n" },
 	{ "-m", "-m [1 | 0 | -s]\n\nStandalone 24 pt KDE top bar.\n" },
 	{ "-d", "-d [background | finder-icon | trash-icon] [1 | 0 | -s]\n" },
 	{ "-f", "-f [preferences | folder-previews] [1 | 0 | -s]\n" },
@@ -644,7 +644,7 @@ panel_cmd(int ac, char **av)
 	static const struct {
 		const char *k, *e;
 		int lo, hi;
-	} ps[5] = {
+	} ps[6] = {
 		{ "size", "must be an integer from 20 to 256", 20, 256 },
 		{ "opacity", "must be adaptive, translucent or opaque", -1,
 		  0 },
@@ -653,17 +653,18 @@ panel_cmd(int ac, char **av)
 		{ "contrast",
 		  "takes 1, 0, reset or CONTRAST INTENSITY SATURATION", -2,
 		  0 },
+		{ "floating", "must be 1, 0, true or false", -3, 0 },
 	};
 	const char *k = av[0], *v, *e;
 	char *c, dir[PM], *sl;
 	struct vec a = { 0 };
 	int i, r, ok;
 	I(S(k, "on") || S(k, "off") || S(k, ST), return bc(0, k));
-	for (i = 0; i < 5 && !S(k, ps[i].k); i++)
+	for (i = 0; i < 6 && !S(k, ps[i].k); i++)
 		;
-	D(i == 5,
-	  "-p takes 1, 0, -s, size, opacity, blur, noise or contrast" H(
-		  " -p"));
+	D(i == 6,
+	  "-p takes 1, 0, -s, size, opacity, blur, noise, contrast or "
+	  "floating" H(" -p"));
 	c = BCFG(1, "panel.json");
 	I(ac == 1, PVV(&a, c, 0, "get", k); r = vr(&a, FI, FI);
 	  return free(c), r);
@@ -673,6 +674,8 @@ panel_cmd(int ac, char **av)
 	                               (i == 2 && S(v, "off")) :
 	      ps[i].lo == -1 ? S(v, "adaptive") || S(v, "translucent") ||
 	                               S(v, "opaque") :
+	      ps[i].lo == -3 ? S(v, "1") || S(v, "0") || S(v, "true") ||
+	                               S(v, "false") :
 	                       S(v, "1") || S(v, "0") || S(v, "reset"));
 	if (i == 4 && ac == 4)
 		ok = 1,

@@ -80,6 +80,7 @@ mak4 -p opacity adaptive
 mak4 -p blur 15
 mak4 -p noise 5
 mak4 -p contrast 1
+mak4 -p floating 1
 ```
 
 Key fields in `config/panel.json`:

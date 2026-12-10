@@ -124,12 +124,12 @@ main(int argc, char **argv)
 		  "takes 1, 0 or -s (see 'mak4 -m -h')" },
 		{ 3,
 		  { "mak4", "-p", "bogus", NULL },
-		  "takes 1, 0, -s, size, opacity, blur, noise or contrast "
-		  "(see 'mak4 -p -h')" },
+		  "takes 1, 0, -s, size, opacity, blur, noise, contrast or "
+		  "floating (see 'mak4 -p -h')" },
 		{ 3,
 		  { "mak4", "-p", "verify", NULL },
-		  "takes 1, 0, -s, size, opacity, blur, noise or contrast "
-		  "(see 'mak4 -p -h')" },
+		  "takes 1, 0, -s, size, opacity, blur, noise, contrast or "
+		  "floating (see 'mak4 -p -h')" },
 		{ 4,
 		  { "mak4", "-p", "size", "19", NULL },
 		  "panel size must be an integer from 20 to 256" },
@@ -171,6 +171,9 @@ main(int argc, char **argv)
 		{ 6,
 		  { "mak4", "-p", "contrast", "0.3", "0.5", "nan", NULL },
 		  "panel contrast values must be numbers from 0 to 10" },
+		{ 4,
+		  { "mak4", "-p", "floating", "bogus", NULL },
+		  "panel floating must be 1, 0, true or false" },
 		{ 4,
 		  { "mak4", "-t", "--icons", "bogus", NULL },
 		  "takes 1, 0 or -s (see 'mak4 -t --icons -h')" },
@@ -432,7 +435,7 @@ main(int argc, char **argv)
 	      !*err);
 	CHECK(!strstr(out, "verify") && strstr(out, "opacity") &&
 	      strstr(out, "blur") && strstr(out, "noise") &&
-	      strstr(out, "contrast"));
+	      strstr(out, "contrast") && strstr(out, "floating"));
 	free(out);
 	free(err);
 
@@ -468,6 +471,15 @@ main(int argc, char **argv)
 			{ 4,
 			  { "mak4", "-p", "size", "64", NULL },
 			  "ARG:set|size|64\nPASS: panel size 64 points" },
+			{ 3,
+			  { "mak4", "-p", "floating", NULL },
+			  "ARG:get|floating\n" },
+			{ 4,
+			  { "mak4", "-p", "floating", "0", NULL },
+			  "ARG:set|floating|0\nPASS: panel floating 0" },
+			{ 4,
+			  { "mak4", "-p", "floating", "1", NULL },
+			  "ARG:set|floating|1\nPASS: panel floating 1" },
 		};
 
 		snprintf(bdir, sizeof(bdir), "%s/build", tmp);

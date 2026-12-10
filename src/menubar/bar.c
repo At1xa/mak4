@@ -156,7 +156,8 @@ help_prepare(id mn, struct Trk *tk)
 static void
 readin(struct Mak4MenuInput *s)
 {
-	*s = (struct Mak4MenuInput){ vs, mdl, &sr, ht };
+	*s = (struct Mak4MenuInput){ vs, mdl, &sr, ht,
+	                             cfg ? SF(config)(cfg).floating : 1 };
 }
 static void
 track(id v, long idx)

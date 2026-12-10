@@ -486,6 +486,22 @@ run_body(void *ctx)
 			"Thick attached placement uses the display top and "
 			"only "
 			"the desktop-facing border");
+		{
+			id ncfg = MSG(id, CLS("NSMutableDictionary"),
+			              "dictionary");
+			struct mak4_surface nsurf;
+
+			mak4_put(ncfg, "thickness", mak4_integer(48));
+			mak4_put(ncfg, "floating", mak4_boolean(0));
+			nsurf = mak4_surface_layout(
+				ncfg, scr, (struct mak4_panel_insets){ 0 });
+			check_that(
+				nsurf.geometry.window.h == 48 &&
+					nsurf.geometry.frame.w ==
+						(int)lround(scr.size.width) &&
+					nsurf.geometry.frame.x == 0,
+				"Non-floating layout omits horizontal insets");
+		}
 	}
 
 	MSG1(void, view, "setMenuEnd:", CGFloat, 0.0);

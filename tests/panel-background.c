@@ -972,6 +972,25 @@ animation(id docked, const struct mak4_space_target *targets, size_t ntargets,
 	}
 	mak4_panel_bg_set_floatingness(1.0);
 	MV(bg, "clear");
+	{
+		id nonflt = dict_copy(docked);
+		struct mak4_surface ns;
+		struct mak4_panel_config nc;
+		id pcfg;
+		CGRect sf = get_frame(targets[0].screen);
+
+		mak4_put(nonflt, "floating", (id)kCFBooleanFalse);
+		nc = mak4_surface_config(nonflt);
+		ns = mak4_panel_bg_surface(nonflt, targets[0].screen, NO);
+		pcfg = mak4_panel_bg_presentation_config(nonflt, NO);
+		check_that(
+			nc.floating == 0 && ns.geometry.frame.y == 0 &&
+				ns.geometry.frame.w ==
+					(int)lround(sf.size.width) &&
+				!mak4_flag(mak4_get(pcfg, "floating")),
+			"Non-floating configuration keeps zero floating gap "
+			"and docked pose");
+	}
 }
 
 static float

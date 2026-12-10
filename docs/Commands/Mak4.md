@@ -60,6 +60,7 @@ Most module commands accept **1**, **0** or **-s** (default **-s**).
 - **-p blur** [*STRENGTH* | **off**]: Read or set KWin blur strength (0 to 15, default 15).
 - **-p noise** [*STRENGTH*]: Read or set KWin blur noise (0 to 14, default 5).
 - **-p contrast** [**1|0|reset** | *CONTRAST* *INTENSITY* *SATURATION*]: Read, toggle, reset or set Background Contrast (0 to 10).
+- **-p floating** [**1|0**]: Read or set floating panel geometry (default `1`).
   All **-p** tuning commands reload an active panel immediately.
 
 - **-m** [**1|0|-s**]: Control the standalone 24 pt KDE top bar (`config/menubar.json`) while keeping Apple's Dock.

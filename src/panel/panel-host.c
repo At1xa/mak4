@@ -934,6 +934,12 @@ host_init_root_cfg(id self, SEL cmd, id root, id configuration)
 	            root, id, configuration, BOOL, NO);
 }
 
+static int
+host_cfg_floating(struct host_state *s)
+{
+	return mak4_surface_config(s->configuration).floating != 0;
+}
+
 static id
 host_init_root_cfg_menubar(id self, SEL cmd, id root, id configuration,
                            BOOL menubar_only)
@@ -957,7 +963,6 @@ host_init_root_cfg_menubar(id self, SEL cmd, id root, id configuration,
 	config = configuration ? MID(configuration, "mutableCopy") :
 	                         MID(CLS("NSMutableDictionary"), "new");
 	s->menubar_only = menubar_only;
-	s->floating_animation = (struct mak4_panel_motion){ 1, 1, 0 };
 	mak4_assign(&s->root, root);
 	nkeys = menubar_only ? 1 : 2;
 	for (i = 0; i < nkeys; i++) {
@@ -979,6 +984,12 @@ host_init_root_cfg_menubar(id self, SEL cmd, id root, id configuration,
 		mak4_put(config, keys[i], abs_path);
 	}
 	assign_owned(&s->configuration, config);
+	{
+		double base = host_cfg_floating(s) ? 1.0 : 0.0;
+		s->floating_animation =
+			(struct mak4_panel_motion){ base, base, 0 };
+		mak4_panel_bg_set_floatingness(base);
+	}
 	if (!menubar_only)
 		mak4_assign(&s->model, mak4_dock_items_create());
 	assign_owned(&s->windows, MID(CLS("NSMutableArray"), "new"));
@@ -1131,7 +1142,7 @@ host_copy_poses_at(id self, SEL cmd, double now)
 	if (poses)
 		mak4_host_poses(&s->docking, s->space_targets,
 		                s->space_target_count, s->floating_animation,
-		                now, poses);
+		                now, host_cfg_floating(s), poses);
 	return poses;
 }
 
@@ -1765,10 +1776,12 @@ host_adopt_desktop(id self, SEL cmd, id key)
 		return;
 	s->docked = s->docking.docked != 0;
 	mak4_panel_bg_set_docked(s->docked);
-	s->floating_animation =
-		(struct mak4_panel_motion){ s->docked ? 0 : 1,
-		                            s->docked ? 0 : 1, 0 };
-	mak4_panel_bg_set_floatingness(s->floating_animation.target);
+	{
+		double tgt = (!host_cfg_floating(s) || s->docked) ? 0.0 : 1.0;
+		s->floating_animation =
+			(struct mak4_panel_motion){ tgt, tgt, 0 };
+		mak4_panel_bg_set_floatingness(tgt);
+	}
 }
 
 static void
@@ -2481,7 +2494,7 @@ host_update_touching(id self, SEL cmd, id coverage)
 	struct host_state *s = host_state(self);
 	BOOL need_docking =
 		mak4_flag(mak4_get(s->configuration, "integrated")) &&
-		mak4_flag(mak4_get(s->configuration, "floating"));
+		host_cfg_floating(s);
 	BOOL need_opacity =
 		mak4_coverage_needed((CFDictionaryRef)s->configuration) != 0;
 	uint32_t *windows = NULL;
@@ -2541,6 +2554,8 @@ host_set_touching(id self, SEL cmd, BOOL touching)
 	struct host_state *s = host_state(self);
 
 	(void)cmd;
+	if (!host_cfg_floating(s))
+		return;
 	if (mak4_docking_touch(&s->docking, touching))
 		host_apply_docking(self, NULL, touching);
 }
@@ -5100,8 +5115,12 @@ host_stop(id self, SEL cmd)
 	MV(self, "stopEventHandles");
 	s->docked = NO;
 	mak4_panel_bg_set_docked(NO);
-	s->floating_animation = (struct mak4_panel_motion){ 1, 1, 0 };
-	mak4_panel_bg_set_floatingness(1.0);
+	{
+		double base = host_cfg_floating(s) ? 1.0 : 0.0;
+		s->floating_animation =
+			(struct mak4_panel_motion){ base, base, 0 };
+		mak4_panel_bg_set_floatingness(base);
+	}
 	mak4_assign(&s->fronts_sent, nil);
 	mak4_update_cancel(&s->updates);
 	s->generation++;

@@ -60,6 +60,7 @@ struct Mak4MenuInput {
 	OBJ(NSObject) model;
 	const struct mak4_menu_sources *sources;
 	double height;
+	int floating;
 };
 #ifdef __OBJC__
 @interface NSView (Mak4MenuViewAPI)
