@@ -16,15 +16,9 @@
 #include "../dock/frame.h"
 #include "../objc-hook.h"
 #include "../objc.h"
-#include "panel-appearance.h"
-#include "panel-blur.h"
 #include "panel-geometry.h"
-#include "panel-image.h"
-#include "panel-material.h"
-#include "panel-theme.h"
 #include "spaces.h"
 #include "surface.h"
-#include "window-coverage.h"
 #include "panel-background.h"
 
 #define LEN(a) (sizeof(a) / sizeof(*(a)))
