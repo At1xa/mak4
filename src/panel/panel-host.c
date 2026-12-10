@@ -219,7 +219,10 @@ struct host_state {
 	pid_t dock_pid;
 	pid_t fallback_pid;
 	struct mak4_panel_motion floating_animation;
+	struct mak4_panel_motion bottom_reveal_motion;
 	id floating_display_link;
+	id bottom_reveal_link;
+	id bottom_reveal_timer;
 	double *panel_reveals;
 	double animation_max;
 	double tray_width;
@@ -336,16 +339,19 @@ static int32_t iv_tray_pixel_port = HOST_OFF(tray_pixel_port);
 static int32_t iv_fade_sources = HOST_OFF(fade_sources);
 static int32_t iv_source_layouts = HOST_OFF(source_layouts);
 static int32_t iv_floating_display_link = HOST_OFF(floating_display_link);
+static int32_t iv_bottom_reveal_motion = HOST_OFF(bottom_reveal_motion);
+static int32_t iv_bottom_reveal_link = HOST_OFF(bottom_reveal_link);
+static int32_t iv_bottom_reveal_timer = HOST_OFF(bottom_reveal_timer);
 
 struct host_ivar_list {
 	uint32_t entsize;
 	uint32_t count;
-	struct c_ivar ivars[54];
+	struct c_ivar ivars[57];
 };
 
 static const struct host_ivar_list panel_host_ivars = {
 	(uint32_t)sizeof(struct c_ivar),
-	54,
+	57,
 	{
 		{ &iv_root, "_root", "@", 3, 8 },
 		{ &iv_presentation_key, "_presentationKey", "@", 3, 8 },
@@ -409,6 +415,11 @@ static const struct host_ivar_list panel_host_ivars = {
 		{ &iv_source_layouts, "_sourceLayouts", "@", 3, 8 },
 		{ &iv_floating_display_link, "_floatingDisplayLink", "@", 3,
 		  8 },
+		{ &iv_bottom_reveal_motion, "_bottomRevealMotion",
+		  "{mak4_panel_motion=ddd}", 3,
+		  (uint32_t)sizeof(struct mak4_panel_motion) },
+		{ &iv_bottom_reveal_link, "_bottomRevealLink", "@", 3, 8 },
+		{ &iv_bottom_reveal_timer, "_bottomRevealTimer", "@", 3, 8 },
 	}
 };
 
@@ -848,11 +859,34 @@ host_stop_owned_handles(id self, SEL cmd)
 }
 
 static void
+clear_bottom_reveal_link(struct host_state *s)
+{
+	if (s->bottom_reveal_link) {
+		MV(s->bottom_reveal_link, "invalidate");
+		mak4_assign(&s->bottom_reveal_link, nil);
+	}
+	s->bottom_reveal_motion = (struct mak4_panel_motion){ 0.0, 0.0, 0.0 };
+}
+
+static void
+clear_bottom_reveal_timer(struct host_state *s)
+{
+	clear_bottom_reveal_link(s);
+	if (!s->bottom_reveal_timer)
+		return;
+	MV(s->bottom_reveal_timer, "invalidate");
+	assign_owned(&s->bottom_reveal_timer, nil);
+}
+
+static void sync_bottom_reveal_timer(id self);
+
+static void
 host_stop_event_handles(id self, SEL cmd)
 {
 	struct host_state *s = host_state(self);
 
 	(void)cmd;
+	clear_bottom_reveal_timer(s);
 	mak4_overview_stop(&s->overview);
 	mak4_status_notice_stop(s->status_registrations);
 	s->status_registrations = NULL;
@@ -881,6 +915,7 @@ host_dealloc(id self, SEL cmd)
 		s->weak_self = NULL;
 	}
 	clear_floating_display_link(s);
+	clear_bottom_reveal_timer(s);
 	host_cancel_status_startup_watch(self, NULL);
 	n = mak4_count(s->observers);
 	for (i = 0; i < n; i++) {
@@ -1529,6 +1564,7 @@ host_build_windows(id self, SEL cmd)
 	}
 	s->topology_retry_pending = NO;
 	clear_floating_display_link(s);
+	clear_bottom_reveal_link(s);
 	previous = s->windows ? MID(s->windows, "mutableCopy") :
 	                        MID(CLS("NSMutableArray"), "new");
 	assign_owned(&s->windows, MID(CLS("NSMutableArray"), "new"));
@@ -1587,6 +1623,7 @@ host_build_windows(id self, SEL cmd)
 		              STYLE_BORDERLESS | STYLE_NONACTIVATING,
 		              unsigned long, BACKING_BUFFERED, BOOL, NO);
 		MV1(window, "setIdentifier:", id, STR("mak4.panel"));
+		MV1(window, "setAnimationBehavior:", long, 2L);
 		MV1(window, "setReleasedWhenClosed:", BOOL, NO);
 		MV1(window, "setHidesOnDeactivate:", BOOL, NO);
 		MV1(window, "setOpaque:", BOOL, NO);
@@ -2411,6 +2448,13 @@ host_measure(id self, SEL cmd)
 	MV1(self, "updateFallback:", pid_t,
 	    mak4_host_menu_end_has(&s->host_state, front) ? 0 : front);
 
+	if (mak4_surface_config(s->configuration).location ==
+	    MAK4_PANEL_LOCATION_BOTTOM) {
+		if (s->bottom_reveal_link)
+			MV1(s->bottom_reveal_link, "setPaused:", BOOL, YES);
+		s->bottom_reveal_motion =
+			(struct mak4_panel_motion){ 0.0, 0.0, 0.0 };
+	}
 	free(s->panel_reveals);
 	s->panel_reveals = s->space_target_count ?
 	                           calloc(s->space_target_count,
@@ -2429,23 +2473,31 @@ host_measure(id self, SEL cmd)
 		if (active)
 			MV1(current, "addIndex:", unsigned long, i);
 		mak4_space_key(&s->space_targets[i], key);
-		reveal = s->space_targets[i].fullscreen ?
-		                 (active ? mak4_space_reveal_default(
-						   &s->space_state, key,
-						   s->space_targets[i].space,
-						   0, 0.0) :
-		                           0.0) :
-		                 (active ? mak4_space_reveal_default(
-						   &s->space_state, key,
-						   s->space_targets[i].space,
-						   0, 1.0) :
-		                           1.0);
+		if (mak4_surface_config(s->configuration).location ==
+		    MAK4_PANEL_LOCATION_BOTTOM)
+			reveal = s->space_targets[i].fullscreen ? 0.0 : 1.0;
+		else
+			reveal =
+				s->space_targets[i].fullscreen ?
+					(active ? mak4_space_reveal_default(
+							  &s->space_state, key,
+							  s->space_targets[i]
+								  .space,
+							  0, 0.0) :
+					          0.0) :
+					(active ? mak4_space_reveal_default(
+							  &s->space_state, key,
+							  s->space_targets[i]
+								  .space,
+							  0, 1.0) :
+					          1.0);
 		if (s->panel_reveals)
 			s->panel_reveals[i] = reveal;
 		mak4_space_select_owner(&s->space_state, key,
 		                        active ? front : finder);
 	}
 	assign_owned(&s->current_panels, current);
+	sync_bottom_reveal_timer(self);
 	if (apply_appearance) {
 		struct ns_range range = { 0, mak4_count(s->windows) };
 		id inactive = MSG1(
@@ -3076,6 +3128,9 @@ host_layout_remote_tray(id self, SEL cmd, id window)
 		               mak4_double(mak4_get(item, "width")),
 		               mak4_double(mak4_get(item, "height"))));
 		if (ap) {
+			MV1(remote, "setTopEdge:", BOOL,
+			    mak4_surface_config(s->configuration).location ==
+			            MAK4_PANEL_LOCATION_TOP);
 			MV1(remote, "setAppletColor:", id, color);
 			MV(remote, "drawApplet");
 		}
@@ -3685,6 +3740,8 @@ host_reveal_space(id self, SEL cmd, uint64_t space)
 {
 	struct host_state *s = host_state(self);
 	BOOL changed = NO;
+	int bot = mak4_surface_config(s->configuration).location ==
+	          MAK4_PANEL_LOCATION_BOTTOM;
 	size_t i, matched = 0;
 	unsigned long nwin = mak4_count(s->windows);
 
@@ -3713,9 +3770,11 @@ host_reveal_space(id self, SEL cmd, uint64_t space)
 			continue;
 		matched++;
 		mak4_space_key(&target, key);
-		amount = mak4_space_reveal_default(
-			&s->space_state, key, target.space, 1,
-			target.fullscreen ? 0.0 : 1.0);
+		amount =
+			bot ? (target.fullscreen ? s->panel_reveals[i] : 1.0) :
+			      mak4_space_reveal_default(
+				      &s->space_state, key, target.space, 1,
+				      target.fullscreen ? 0.0 : 1.0);
 		if (mak4_overview_active(&s->overview))
 			continue;
 		s->panel_reveals[i] = amount;
@@ -3796,6 +3855,243 @@ host_reveal_space(id self, SEL cmd, uint64_t space)
 	}
 	if (changed)
 		MV(self, "postSourceLayouts");
+}
+
+static void
+host_schedule_bottom_reveal_link(id self)
+{
+	struct host_state *s = host_state(self);
+	id screen, win, link;
+
+	if (!s->bottom_reveal_link) {
+		win = host_current_window(self, NULL, NULL);
+		screen = win ? MID(win, "screen") : nil;
+		if (!screen)
+			screen = MID(CLS("NSScreen"), "mainScreen");
+		if (!screen)
+			screen = first_object(screens_list());
+		if (!screen)
+			return;
+		link = MSG2(id, screen, "displayLinkWithTarget:selector:", id,
+		            self, SEL, sel_registerName("bottomRevealFrame:"));
+		mak4_assign(&s->bottom_reveal_link, link);
+		MV2(s->bottom_reveal_link, "addToRunLoop:forMode:", id,
+		    MID(CLS("NSRunLoop"), "mainRunLoop"), id,
+		    NSRunLoopCommonModes);
+	}
+	MV1(s->bottom_reveal_link, "setPaused:", BOOL, NO);
+}
+
+static void
+host_step_bottom_reveal(id self, double now)
+{
+	struct host_state *s = host_state(self);
+	id ca = CLS("CATransaction");
+	double amount;
+	size_t i;
+	unsigned long nwin;
+	BOOL vis_changed = NO, settled;
+
+	if (!s->running || mak4_overview_active(&s->overview) ||
+	    !s->panel_reveals ||
+	    s->panel_reveal_count != s->space_target_count) {
+		if (s->bottom_reveal_link)
+			MV1(s->bottom_reveal_link, "setPaused:", BOOL, YES);
+		return;
+	}
+	amount = mak4_panel_motion_value(s->bottom_reveal_motion, now);
+	if (amount < 0.0)
+		amount = 0.0;
+	else if (amount > 1.0)
+		amount = 1.0;
+	nwin = mak4_count(s->windows);
+	for (i = 0; i < s->space_target_count && i < nwin; i++) {
+		struct mak4_space_target target = s->space_targets[i];
+		struct mak4_surface surface;
+		struct mak4_panel_config popup_cfg;
+		CGRect frame, body, wf;
+		double shift;
+		id win, comp;
+		long wnum;
+		BOOL show, visible;
+
+		if (!target.screen || !target.fullscreen ||
+		    !MSG1(BOOL, s->current_panels,
+		          "containsIndex:", unsigned long, i))
+			continue;
+		s->panel_reveals[i] = amount;
+		win = mak4_at(s->windows, i);
+		surface = mak4_panel_bg_surface(s->configuration,
+		                                target.screen, YES);
+		popup_cfg =
+			mak4_surface_config(mak4_panel_bg_presentation_config(
+				s->configuration, YES));
+		host_update_popup_edge(self, NULL, win, target, surface,
+		                       amount);
+		shift = host_reveal_shift(self, NULL, popup_cfg,
+		                          surface.thickness, amount);
+		frame = MSG1(CGRect, s->background,
+		             "baseFrameAtIndex:", size_t, i);
+		frame.origin.y += shift;
+		if (!CGRectEqualToRect(MSG(CGRect, win, "frame"), frame)) {
+			MV2(win, "setFrame:display:", CGRect, frame, BOOL, NO);
+			comp = host_composition_in(self, NULL, win);
+			wnum = MSG(long, win, "windowNumber");
+			if (comp && wnum > 0) {
+				body = MSG(CGRect, comp, "frame");
+				wf = MSG(CGRect, win, "frame");
+				mak4_panel_input_region(
+					(uint32_t)wnum,
+					CGRectMake(CGRectGetMinX(body),
+					           CGRectGetHeight(wf) -
+					                   CGRectGetMaxY(body),
+					           CGRectGetWidth(body),
+					           CGRectGetHeight(body)));
+			}
+		}
+		show = s->bottom_reveal_motion.target > 0.0 || amount > 0.0;
+		visible = MSG(BOOL, win, "isVisible");
+		if (show && !visible) {
+			mak4_panel_material_refresh(MID(win, "contentView"));
+			MV(win, "displayIfNeeded");
+			MV(ca, "flush");
+			MV(win, "orderFrontRegardless");
+			vis_changed = YES;
+		} else if (!show && visible) {
+			MV1(win, "orderOut:", id, nil);
+			vis_changed = YES;
+		}
+	}
+	settled = !mak4_panel_motion_active(s->bottom_reveal_motion, now);
+	if (settled && s->bottom_reveal_link)
+		MV1(s->bottom_reveal_link, "setPaused:", BOOL, YES);
+	if (vis_changed || settled)
+		MV(self, "postSourceLayouts");
+}
+
+static void
+try_bottom_reveal_frame(void *ctx)
+{
+	host_step_bottom_reveal((id)ctx, CACurrentMediaTime());
+}
+
+static void
+host_bottom_reveal_frame(id self, SEL cmd, id link)
+{
+	struct host_state *s = host_state(self);
+
+	(void)cmd;
+	if (!s->running || mak4_overview_active(&s->overview)) {
+		MV1(link, "setPaused:", BOOL, YES);
+		return;
+	}
+	if (host_try("bottomRevealFrame", try_bottom_reveal_frame, self))
+		MV1(link, "setPaused:", BOOL, YES);
+}
+
+static void
+host_tick_bottom_reveal(id self)
+{
+	struct host_state *s = host_state(self);
+	CGPoint pt;
+	unsigned long nwin, buttons;
+	size_t i;
+	int want;
+	double now;
+	BOOL found = NO;
+
+	if (!s->running || mak4_overview_active(&s->overview) ||
+	    !s->panel_reveals ||
+	    s->panel_reveal_count != s->space_target_count)
+		return;
+	pt = MSG(CGPoint, CLS("NSEvent"), "mouseLocation");
+	buttons = MSG(unsigned long, CLS("NSEvent"), "pressedMouseButtons");
+	nwin = mak4_count(s->windows);
+	want = s->bottom_reveal_motion.target > 0.0 ? 1 : 0;
+	for (i = 0; i < s->space_target_count && i < nwin; i++) {
+		struct mak4_space_target target = s->space_targets[i];
+		struct mak4_surface surface;
+		CGRect sf;
+		BOOL in_x;
+
+		if (!target.screen || !target.fullscreen ||
+		    !MSG1(BOOL, s->current_panels,
+		          "containsIndex:", unsigned long, i))
+			continue;
+		found = YES;
+		sf = MSG(CGRect, target.screen, "frame");
+		surface = mak4_panel_bg_surface(s->configuration,
+		                                target.screen, YES);
+		in_x = pt.x >= CGRectGetMinX(sf) && pt.x <= CGRectGetMaxX(sf);
+		if (in_x && pt.y <= CGRectGetMinY(sf) + 2.0)
+			want = 1;
+		else if (!buttons &&
+		         (!in_x ||
+		          pt.y > CGRectGetMinY(sf) + surface.thickness + 16.0))
+			want = 0;
+	}
+	if (!found || (double)want == s->bottom_reveal_motion.target)
+		return;
+	now = CACurrentMediaTime();
+	mak4_panel_motion_retarget(&s->bottom_reveal_motion, !want, now);
+	host_schedule_bottom_reveal_link(self);
+	host_step_bottom_reveal(self, now);
+}
+
+static void
+try_bottom_reveal(void *ctx)
+{
+	host_tick_bottom_reveal((id)ctx);
+}
+
+static void
+sync_bottom_reveal_timer(id self)
+{
+	struct host_state *s = host_state(self);
+	id frv, tmr;
+	size_t i;
+	int need = 0;
+	struct host_weak *w;
+
+	if (s->running &&
+	    mak4_surface_config(s->configuration).location ==
+	            MAK4_PANEL_LOCATION_BOTTOM &&
+	    (!(frv = mak4_get(s->configuration, "fullscreenReveal")) ||
+	     mak4_flag(frv)) &&
+	    s->current_panels) {
+		for (i = 0; i < s->space_target_count; i++) {
+			if (s->space_targets[i].screen &&
+			    s->space_targets[i].fullscreen &&
+			    MSG1(BOOL, s->current_panels,
+			         "containsIndex:", unsigned long, i)) {
+				need = 1;
+				break;
+			}
+		}
+	}
+	if (!need) {
+		clear_bottom_reveal_timer(s);
+		return;
+	}
+	if (s->bottom_reveal_timer)
+		return;
+	w = s->weak_self;
+	tmr = MSG3(id, CLS("NSTimer"),
+	           "timerWithTimeInterval:repeats:block:", double, 0.06, BOOL,
+	           YES, void (^)(id), ^(id t) {
+		     id owner = weak_load(w);
+		     (void)t;
+		     if (!owner)
+			     return;
+		     host_try("bottomReveal", try_bottom_reveal, owner);
+		     CFRelease(owner);
+		   });
+	if (tmr) {
+		assign_owned(&s->bottom_reveal_timer, (id)CFRetain(tmr));
+		MV2(MID(CLS("NSRunLoop"), "mainRunLoop"),
+		    "addTimer:forMode:", id, tmr, id,
+		    (id)kCFRunLoopCommonModes);
+	}
 }
 
 static id
@@ -4323,6 +4619,7 @@ try_dock_session(void *ctx)
 		fprintf(stderr,
 		        "Panel: Dock %d retirement and fade setup failed\n",
 		        c->pid);
+		mak4_panel_ready_dock(0);
 	}
 }
 
@@ -4990,6 +5287,7 @@ host_start(id self, SEL cmd)
 	  host_try("revealEvents", try_reveal_cb, owner);
 	  CFRelease(owner);
 	});
+	sync_bottom_reveal_timer(self);
 	host_observe(self, NULL, workspace,
 	             NSWorkspaceDidActivateApplicationNotification,
 	             ^(id o, id n) {
@@ -5221,6 +5519,8 @@ register_panel_host_methods(void)
 		{ "scheduleFloatingFrame", (IMP)host_schedule_floating_frame,
 		  "v@:" },
 		{ "floatingFrame:", (IMP)host_floating_frame, "v@:@" },
+		{ "bottomRevealFrame:", (IMP)host_bottom_reveal_frame,
+		  "v@:@" },
 		{ "recordFront", (IMP)host_record_front, "v@:" },
 		{ "seedFronts", (IMP)host_seed_fronts, "v@:" },
 		{ "postFronts", (IMP)host_post_fronts, "v@:" },
@@ -5463,9 +5763,11 @@ run_host(id root, double duration, int thickness, BOOL menubar_only)
 	}
 	host_need(mak4_count(screens_list()) > 0, "No display available");
 	config = mak4_surface_config(configuration);
-	host_need(config.location == MAK4_PANEL_LOCATION_TOP &&
+	host_need((config.location == MAK4_PANEL_LOCATION_TOP ||
+	           config.location == MAK4_PANEL_LOCATION_BOTTOM) &&
 	                  config.length == MAK4_PANEL_FILL,
-	          "The replacement panel uses the full-width top edge");
+	          "The replacement panel uses the full-width top or bottom "
+	          "edge");
 	host = MSG3(id, MID((id)mak4_panel_host_class(), "alloc"),
 	            "initWithRoot:configuration:menubarOnly:", id, root, id,
 	            configuration, BOOL, menubar_only);

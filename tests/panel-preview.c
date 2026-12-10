@@ -501,6 +501,28 @@ run_body(void *ctx)
 						(int)lround(scr.size.width) &&
 					nsurf.geometry.frame.x == 0,
 				"Non-floating layout omits horizontal insets");
+			mak4_put(ncfg, "location", STR("bottom"));
+			nsurf = mak4_surface_layout(
+				ncfg, scr, (struct mak4_panel_insets){ 0 });
+			check_that(CGRectGetMinY(nsurf.window) ==
+			                           CGRectGetMinY(scr) &&
+			                   nsurf.borders == 1u,
+			           "Attached bottom placement sits on the "
+			           "bottom display edge with top border");
+		}
+		if (i == 0) {
+			id bcfg = MSG(id, CLS("NSMutableDictionary"),
+			              "dictionary");
+			mak4_put(bcfg, "location", STR("bottom"));
+			mak4_put(bcfg, "floating", mak4_boolean(0));
+			MSG1(void, view, "setSurfaceConfiguration:", id, bcfg);
+			MSG1(void, view, "setDrawsBackground:", BOOL, YES);
+			MSG(void, view, "layoutSubtreeIfNeeded");
+			check_that(
+				MSG(unsigned long, capture(view), "length") >
+					0,
+				"Bottom preview draws panel pixels cleanly");
+			MSG1(void, view, "setDrawsBackground:", BOOL, NO);
 		}
 	}
 

@@ -4,7 +4,7 @@ Performance constraints and measurement commands.
 Drawing and reveal frames avoid file reads, window enumeration and surface
 rebuilds.
 Run **make test AUTO_INSTALL=0** for offline safeguards, or
-**make test-panel-startup** to time live panel cycles.
+**make test-performance AUTO_INSTALL=0** to check timed test-suite budgets.
 
 Drawing uses cached artwork and text; no file reads, application queries or global
 window enumeration belong in drawing or per-frame reveal updates.
@@ -43,8 +43,8 @@ one startup scan and stops once every target has a front. Known fronts
 require no window snapshot.
 
 Mask compaction intersects constant spans with contiguous row reads. Exact
-pixel reconstruction, padded rows and row-dependent cap widths are checked by
-**make test-raster-stretch**. Uniform frame centers use the
+pixel reconstruction, padded rows and row-dependent cap widths are checked in
+`tests/panel-background.c`. Uniform frame centers use the
 [frame-piece classifier](../Library/Frame-Piece.md).
 
 The WindowServer runtime retires native outputs and leaves panel artwork to
@@ -73,45 +73,13 @@ Both **mak4 0** and **mak4 1** have a 500 ms budget.
 ### File fingerprints
 
 `src/digest.h` shares streaming hashes between the controller, panel Dock
-startup, WindowServer staging and **mak4-hash**. Runtime MD5 names and
+startup, WindowServer staging and cache keys. Runtime MD5 names and
 WindowServer's truncated SHA-256 names retain their existing formats.
 The controller hashes window-button builds directly. A watcher upgrade
 prepares its replacement plist before stopping the old service once.
 
-**make test-digest** checks known MD5 and SHA-256 vectors, reads across
-buffer boundaries, descriptor ownership, stream offsets and unchanged
-output on read failure.
-
-### Object lookups
-
 Literal dictionary lookups in `src/objc.h` borrow constant keys for the call.
 Dynamic lookup keys and stored keys use autoreleased strings.
-**make test-object-lookup** checks allocation counts, nil receivers,
-dynamic keys and stored-key lifetime.
-
-`scripts/object-lookup-probe.c` measures one million literal-key lookups,
-draining an autorelease pool every 100 calls.
-
-```
-cc -std=c99 -O2 scripts/object-lookup-probe.c \
-    -framework CoreFoundation -lobjc -o build/probe/object-lookup-probe
-build/probe/object-lookup-probe
-```
-
-### Source layout snapshots
-
-`scripts/layout-snapshot-probe.c` measures 100,000 creation and release cycles
-and 100,000 equal comparisons of 16 placements. The comparison uses a
-separately allocated equal layout. Measure both operations when changing the
-[source-layout snapshot](../Library/Source-Layout.md); unchanged layouts compare
-without creating a snapshot.
-
-```
-cc -std=c99 -O2 scripts/layout-snapshot-probe.c \
-    src/panel/source-layout-state.c -framework CoreFoundation \
-    -o build/probe/layout-snapshot-probe
-build/probe/layout-snapshot-probe
-```
 
 ### Startup
 
@@ -151,16 +119,10 @@ fallback; the launcher reaps its direct child before returning failure.
 Control Centre and input-agent icon changes run concurrently. The command waits
 for both owners before recording the selected icons and reporting success.
 
-**make test-panel-command** measures three installed cycles with a monotonic
-clock and fails if any complete command exceeds the budget or returns an error.
-The test requires the installed panel to be running, restores the panel after each off
-attempt, and saves each command's output under `build/probe/panel-command.*`.
-Authentication remains included in the whole-command measurement; report
-password-entry time separately when a prompt occurs.
-
-**make test-panel-startup** measures three installed **mak4 -p 0** and
-**mak4 -p 1** cycles with the same whole-command clock and budget.
-Other modules keep their current state. This check covers panel startup only.
+**make test-performance AUTO_INSTALL=0** verifies own-process runtime-unload,
+lifetime, preview and status-launch execution budgets.
+**make test-performance-live AUTO_INSTALL=0** verifies live fullscreen reveal
+and live menu and injection tests within their time budgets.
 
 ## See Also
 

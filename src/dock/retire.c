@@ -53,6 +53,7 @@ typedef int (*reg_f)(U32, U32, void *);
 typedef int (*mon_f)(U32, U32);
 typedef int (*rct_f)(U32, CGRect, int, int);
 typedef int (*bc_f)(U32, const void *, U32);
+typedef void (*wv_sd_f)(id, SEL, U32, double, double, U32);
 typedef struct {
 	id layer;
 	const void *witness;
@@ -89,7 +90,7 @@ static U32 (*conn)(void), mcid, nmask;
 static int (*ord_w)(U32, U32, int, U32), (*getm)(U32, U32 *),
 	(*ordin)(U32, U32, U8 *), (*newereg)(void **), (*relreg)(void *),
 	(*setwprop)(U32, U32, CFStringRef, CFTypeRef);
-static void (*rdrect)(U32, CGRect *, int *, int *), (*trust)(U32, int);
+static void (*trust)(U32, int);
 static U8 (*asnparts)(CFTypeRef, unsigned *, unsigned *);
 static CFArrayRef (*runapps)(int, CFIndex, const void **, const void **);
 static CFDictionaryRef (*appinfo)(int, CFTypeRef, CFTypeRef);
@@ -100,7 +101,11 @@ static pthread_mutex_t mlk = PTHREAD_MUTEX_INITIALIZER,
 		       flk = PTHREAD_MUTEX_INITIALIZER;
 static unsigned long tiles, regs, rects, nheld, nsvc;
 static CGRect nrect;
-static struct mak4_hook upd_h, prod_h;
+static struct mak4_hook upd_h, prod_h, wv_h;
+static id *wv_slot;
+static int wv_has;
+static U32 wv_did, wv_ori;
+static double wv_cur, wv_max;
 static void
 add_tile(id t, id r)
 {
@@ -322,6 +327,56 @@ res_fl_init(Class cls)
 	}
 	return 0;
 }
+static id *
+res_wv_slot(Class wvc)
+{
+	unsigned long sz = 0;
+	const uint8_t *txt =
+		getsectiondata((const void *)_dyld_get_image_header(0),
+		               "__TEXT", "__text", &sz);
+	const U32 *p, *lo, *hi;
+	id *slot = 0, obj;
+	if (!wvc || !txt || sz < 56)
+		return 0;
+	lo = (const U32 *)txt;
+	hi = (const U32 *)(txt + (sz & ~3UL)) - 14;
+	for (p = lo; p <= hi; p++) {
+		id *s;
+		if ((p[0] & 0x9f00001fu) != 0x90000008u ||
+		    (p[1] & 0xffc003ffu) != 0x91000108u ||
+		    p[2] != 0xf9400113u || p[8] != 0xaa0003e2u ||
+		    p[9] != 0xaa1303e0u || p[10] != 0x4ea81d00u ||
+		    p[11] != 0x4ea91d21u || p[12] != 0xaa1403e3u ||
+		    (p[13] & 0xfc000000u) != 0x94000000u)
+			continue;
+		s = (id *)mak4_arm64_adrp_add(p);
+		if (!s || slot)
+			return 0;
+		slot = s;
+	}
+	if (!slot)
+		return 0;
+	obj = *slot;
+	return obj && object_getClass(obj) == wvc ? slot : 0;
+}
+static void
+wv_setdock(id self, SEL s, U32 did, double cur, double max, U32 ori)
+{
+	wv_sd_f o = (wv_sd_f)wv_h.original;
+	int sup;
+	ENT;
+	LK(mlk);
+	wv_did = did;
+	wv_ori = ori;
+	wv_cur = cur;
+	wv_max = max;
+	wv_has = 1;
+	UL(mlk);
+	sup = LOAD(act);
+	if (o)
+		o(self, s, did, sup ? 0.0 : cur, sup ? 0.0 : max, ori);
+	LV;
+}
 id
 dock_bar_retain(void)
 {
@@ -535,7 +590,7 @@ rest_prefs(CFStringRef key, int mode, id rsn)
 	}
 	CFRelease(list);
 }
-static void
+static int
 publish(CGRect r, int rsn, int ori)
 {
 	struct {
@@ -545,7 +600,7 @@ publish(CGRect r, int rsn, int ori)
 		r.origin.x, r.origin.y, r.size.width, r.size.height, rsn, ori
 	};
 	ORIG(3, bc_f)(0x4b1, &d, sizeof(d));
-	ORIG(2, rct_f)(mcid, r, rsn, ori);
+	return ORIG(2, rct_f)(mcid, r, rsn, ori);
 }
 static int
 lc_retired(void)
@@ -567,9 +622,18 @@ lc_restore(void)
 	unsigned long n, i, si;
 	CFIndex ai, an;
 	Class tx;
+	wv_sd_f wvo;
+	U32 wvd, wvo_ori;
+	double wvc, wvm;
+	int wvh;
 	if (!act)
 		return;
-	LK(mlk), r = nrect, rsn = nrsn, ori = nori, UL(mlk);
+	LK(mlk), r = nrect, rsn = nrsn, ori = nori;
+	wvd = wv_did, wvo_ori = wv_ori, wvc = wv_cur, wvm = wv_max,
+	wvh = wv_has;
+	UL(mlk);
+	wvo = (wv_sd_f)wv_h.original;
+	mak4_hook_remove(&wv_h);
 	for (i = 0; i < 9; i++)
 		method_setImplementation(hook_s[i].method, hook_s[i].orig);
 	sw_tiles = nil, dock_hooks_set(sw_h, 0, 0, 4, 0);
@@ -655,6 +719,12 @@ lc_restore(void)
 	MV(dock, "updateDigTrackingRects");
 	ORIG(0, reg_f)(mcid, nmask, nreg), CLRM(), UL(mlk), rel_ereg();
 	publish(r, rsn, ori);
+	if (wvo && wv_slot && *wv_slot && wvh)
+		wvo(*wv_slot,
+		    SR("setDockInfoWithDisplayID:currentInset:"
+		       "maximumInset:orientation:"),
+		    wvd, wvc, wvm, wvo_ori);
+	wv_slot = 0, wv_has = 0;
 }
 static int
 lc_retire(const char **err)
@@ -678,7 +748,6 @@ lc_retire(const char **err)
 		"CGSMainConnectionID\0CGSOrderWindow\0"
 		"CGSGetBackgroundEventMask\0CGSWindowIsOrderedIn\0"
 		"CGSNewEmptyRegion\0CGSReleaseRegion\0"
-		"SLSGetDockRectWithOrientation\0"
 		"_LSCopyMatchingApplicationsWithItems\0"
 		"_LSASNExtractHighAndLowParts\0_kLSApplicationTypeKey\0"
 		"_kLSApplicationForegroundTypeKey\0"
@@ -716,10 +785,11 @@ lc_retire(const char **err)
 		"\0progress\0f16@0:8\0screenTimeRestriction\0q16@0:8\0"
 		"supportsExpose\0B16@0:8\0getImage:glassCompositingFilter:\0"
 		"@32@0:8^B16^@24\0dealloc\0" EV "\0";
-	void *spts[16] = { &conn,     &ord_w,   &getm,   &ordin,
-	                   &newereg,  &relreg,  &rdrect, &runapps,
-	                   &asnparts, &apptype, &fgtype, &appinfo,
-	                   &dnamek,   &bpathk,  &trust,  &setwprop };
+	void *spts[15] = {
+		&conn,    &ord_w,   &getm,     &ordin,   &newereg,
+		&relreg,  &runapps, &asnparts, &apptype, &fgtype,
+		&appinfo, &dnamek,  &bpathk,   &trust,   &setwprop
+	};
 	IMP ims[8] = {
 		(IMP)sw_psn, (IMP)sw_lbl, (IMP)sw_bid, (IMP)sw_prg,
 		(IMP)sw_sti, (IMP)sw_exp, (IMP)sw_img, (IMP)sw_dealloc
@@ -735,11 +805,11 @@ lc_retire(const char **err)
 	unsigned i, j;
 	unsigned long n;
 	U32 mask, wid;
-	CGRect rect;
-	int rsn, ori;
 	void *er = 0;
 	U8 sh = 1;
 	CFTypeRef guids;
+	Class wvc;
+	Method wvm;
 	if (act)
 		return 0;
 	for (p = hsp, i = 0; i < 9; i++, p = en + strlen(en) + 1) {
@@ -772,9 +842,9 @@ lc_retire(const char **err)
 			F("Dock import unavailable");
 		imp_s[i].saved = *imp_s[i].slot;
 	}
-	for (p = syms, i = 0; i < 16; i++, p += strlen(p) + 1) {
+	for (p = syms, i = 0; i < 15; i++, p += strlen(p) + 1) {
 		void *sym = dlsym(RTLD_DEFAULT, p);
-		if (!sym && i < 11)
+		if (!sym && i < 10)
 			F("Dock restore symbol unavailable");
 		memcpy(spts[i], &sym, sizeof(sym));
 	}
@@ -826,13 +896,26 @@ lc_retire(const char **err)
 		F("Dock switcher contract unavailable");
 	}
 	sw_cls = sc;
+	wv_slot = 0, wv_has = 0;
+	wvc = GC("_TtC8DockCore8WVExpose");
+	wvm = wvc ? mak4_method(wvc,
+	                        "setDockInfoWithDisplayID:currentInset:"
+	                        "maximumInset:orientation:",
+	                        "v40@0:8I16d20d28I36", 0) :
+	            0;
+	if (wvm) {
+		mak4_hook_install(&wv_h, wvm, (IMP)wv_setdock);
+		wv_slot = res_wv_slot(wvc);
+	}
 	if (mcid = conn(), newereg(&er) || !er) {
+		mak4_hook_remove(&wv_h), wv_slot = 0;
 		URSW();
 		F("cannot allocate empty Dock region");
 	}
 	LK(mlk), ereg = er, UL(mlk), Z((wid = SWID()), ordin(mcid, wid, &sh));
 	shown0 = wid ? sh : 0, nori = (int)*(int64_t *)IVP(bo_iv);
-	nrect = CGRectZero, nrsn = 0, rdrect(mcid, &nrect, &nrsn, &nori);
+	memcpy(&nrect, IVP(br_iv), sizeof(CGRect));
+	nrsn = !EQ(nrect, CGRectZero) && shown0 ? 1 : 0;
 	for (i = 0; i < 4; i++)
 		if (import_page_redirect(imp_s[i].slot, ispecs[i].r, 0)) {
 			for (j = 0; j < i; j++)
@@ -854,9 +937,7 @@ lc_retire(const char **err)
 			*err = "cannot clear Dock edge region";
 		goto rbu;
 	}
-	publish(CGRectZero, 0, nori), rect = CGRectNull;
-	rdrect(mcid, &rect, &rsn, &ori);
-	if (!EQ(rect, CGRectZero)) {
+	if (publish(CGRectZero, 0, nori)) {
 		ORIG(0, reg_f)(mcid, nmask, nreg), publish(nrect, nrsn, nori);
 		if (err)
 			*err = "cannot clear Dock geometry";
@@ -913,10 +994,31 @@ lc_retire(const char **err)
 	  (ord_w(mcid, MSG(U32, w, "wid"), 0, 0), SIV(bw_iv, nil), MR(w)));
 	MV1(dock, "setFBarWindowShown:", U8, 0);
 	MV1(dock, "setFBarWindowNeedsToBeShown:", U8, 0);
+	if (wv_h.original && wv_slot && *wv_slot) {
+		U32 wd = MSG(U32, MID(dock, "display"), "identifier");
+		U32 wo = (U32)nori;
+		double wc = (nori == 2 || nori == 0) ? nrect.size.height :
+		                                       nrect.size.width;
+		LK(mlk);
+		if (!wv_has) {
+			wv_did = wd;
+			wv_ori = wo;
+			wv_cur = wc;
+			wv_max = wc;
+			wv_has = 1;
+		}
+		UL(mlk);
+		((wv_sd_f)wv_h.original)(
+			*wv_slot,
+			SR("setDockInfoWithDisplayID:currentInset:"
+			   "maximumInset:orientation:"),
+			wd, 0.0, 0.0, wo);
+	}
 	return CACHE(CGRectZero), Z(tx, dock_tx(tx, 1)), 0;
 rbu:
 	UL(mlk);
 rb:
+	mak4_hook_remove(&wv_h), wv_slot = 0, wv_has = 0;
 	for (i = 0; i < 4; i++)
 		import_page_write(imp_s[i].slot, imp_s[i].saved);
 	return LK(mlk), CLRM(), UL(mlk), rel_ereg(), URSW(), -1;

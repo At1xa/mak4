@@ -101,7 +101,8 @@ get_setting(const char *root, const char *key)
 
 	if (strcmp(key, "size") && strcmp(key, "opacity") &&
 	    strcmp(key, "blur") && strcmp(key, "noise") &&
-	    strcmp(key, "contrast") && strcmp(key, "floating"))
+	    strcmp(key, "contrast") && strcmp(key, "floating") &&
+	    strcmp(key, "location"))
 		return 2;
 	parsed = mak4_surface_configuration(STR(root), 0);
 	if (!mak4_kind(parsed, "NSDictionary"))
@@ -126,6 +127,11 @@ get_setting(const char *root, const char *key)
 	} else if (!strcmp(key, "floating")) {
 		v = mak4_get(parsed, "floating");
 		printf("%d\n", v ? mak4_flag(v) : 1);
+	} else if (!strcmp(key, "location")) {
+		v = mak4_get(parsed, "location");
+		puts(mak4_kind(v, "NSString") ?
+		             MSG(const char *, v, "UTF8String") :
+		             "top");
 	} else {
 		v = mak4_get(parsed, "backgroundContrast");
 		printf("%d\n", v ? mak4_flag(v) : 1);
@@ -190,6 +196,10 @@ set_setting(const char *root, const char *dest, const char *key, int nval,
 			iv = 0;
 		else
 			return 2;
+	} else if (!strcmp(key, "location")) {
+		if (nval != 1 ||
+		    (strcmp(vals[0], "top") && strcmp(vals[0], "bottom")))
+			return 2;
 	} else {
 		return 2;
 	}
@@ -206,6 +216,8 @@ set_setting(const char *root, const char *dest, const char *key, int nval,
 		mak4_put(parsed, "noiseStrength", mak4_integer(iv));
 	} else if (!strcmp(key, "floating")) {
 		mak4_put(parsed, "floating", mak4_boolean((int)iv));
+	} else if (!strcmp(key, "location")) {
+		mak4_put(parsed, "location", STR(vals[0]));
 	} else if (mode == 0) {
 		mak4_put(parsed, "backgroundContrast", mak4_boolean(0));
 	} else if (mode == 1) {

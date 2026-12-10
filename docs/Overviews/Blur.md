@@ -44,7 +44,7 @@ Mission Control's KDE Overview desktop blur is tracked separately in
 
 ### Panel material
 
-`src/menubar/panel-material.c` owns one WindowServer-aware backdrop layer
+`src/menubar/surface.c` owns one WindowServer-aware backdrop layer
 through a replacement provider installed before the visual-effect view updates.
 `mak4_panel_material_install()` admits AppKit UUID
 `84d3429a-075d-366d-95d1-36b2d44e8b5d`, QuartzCore UUID
@@ -53,7 +53,7 @@ encodings before installing.
 `mak4_panel_material_configure()` updates filters and the compact mask layer;
 native material and tint layers are never constructed.
 
-Run **make test-panel-material AUTO_INSTALL=0** to check provider, backdrop and
+Run **make test-suite AUTO_INSTALL=0** (`tests/panel-material.c`) to check provider, backdrop and
 mask disposal and repeated geometry or appearance changes.
 
 ### Native contract
@@ -100,24 +100,17 @@ scripts/windowserver kawase-status
 scripts/windowserver kawase-trace
 ```
 
-Regression probes:
+Validation checks:
 
-- **make probe-kawase-hook**: Own-process CARenderer checks for panel blur,
-  saturation, noise, partial redraw, P3 output and stock-identical negative
-  cases (plain Gaussian, Liquid Glass, sub-1 capture scale).
-- **make probe-blur-damage**: Live moving-layer damage probe verifying partial
-  capture copies in `kawase-status`.
-- **make probe-kawase-metal**: Metal passes against `scripts/kawase.h`.
-- **make probe-panel-kwin** and **make probe-backdrop-kwin**: Read-only live
-  comparisons (require screen capture).
-- **make probe-blur-cost**: Controlled GPU cost comparison.
+- **make test-panel-gpu AUTO_INSTALL=0**: Own-process CARenderer checks (`tests/panel-gpu.c`) for panel blur,
+  saturation, noise, partial redraw and P3 output.
+- **make test-server-unload AUTO_INSTALL=0**: Verifies WindowServer Kawase hook removal and unloading.
 
 ## Files
 
 - `src/menubar/kawase.c`: WindowServer and QuartzCore integration and GPU passes.
 - `src/menubar/panel-background.c`: Artwork composition and material setup.
-- `src/menubar/panel-material.c`: Panel backdrop, filters and mask lifecycle.
-- `scripts/kawase.h`: KWin reference model.
+- `src/menubar/surface.c`: Panel backdrop, filters and mask lifecycle.
 
 ## See Also
 

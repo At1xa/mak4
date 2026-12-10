@@ -525,6 +525,128 @@ static int countHostedPanelClasses(void) {
 	return found;
 }
 
+static void testBottomPopups(void) {
+	struct StatusFixture fix;
+	Class modCls = objc_getClass("ControlCenterApp.ModuleWindow");
+	NSStatusItem *item = nil;
+	CustomStatusView *view = nil;
+	NSWindow *native = nil, *modWin = nil, *modWin2 = nil, *modWin3 = nil;
+	NSView *card = nil, *card2 = nil, *card3 = nil;
+	NSPopover *popover = nil;
+	NSViewController *vc = nil;
+	uint64_t identity = 0;
+	CGRect scr = NSScreen.mainScreen.frame;
+	CGRect slot = CGRectMake(CGRectGetMinX(scr) + 900, CGRectGetMinY(scr) + 8, 52, 40);
+	CGFloat pedge = CGRectGetMinY(scr) + 56;
+	NSString *payload, *down, *up;
+	NSWindow *anchor = nil;
+
+	if (!modCls) {
+		modCls = objc_allocateClassPair(NSWindow.class, "ControlCenterApp.ModuleWindow", 0);
+		require(modCls != Nil, "cannot allocate ModuleWindow test class");
+		objc_registerClassPair(modCls);
+	}
+	setupFixture(&fix, 1, 1);
+	test_write_bar_json(fix.directory, @{@"location": @"bottom", @"thickness": @48, @"integrated": @YES, @"customViews": @YES});
+	item = [NSStatusBar.systemStatusBar statusItemWithLength:30];
+	view = [[CustomStatusView alloc] initWithFrame:NSMakeRect(0, 0, 30, 22)];
+	test_status_set_view(item, view);
+	settle();
+	native = view.window;
+	require(native && native.windowNumber > 0, "bottom fixture native window missing");
+	@try {
+		require(strncmp(invoke("set", fix.directory.UTF8String), "ERROR", 5), "bottom fixture set failed");
+		identity = [itemState(item)[@"identity"] unsignedLongLongValue];
+		require(identity > 0, "bottom fixture item identity missing");
+		payload = mak4_remote_encode(@[@{
+			@"window": @(identity),
+			@"frame": NSStringFromRect(slot),
+			@"visible": @YES,
+			@"scale": @1,
+			@"cell": @"{52, 40}",
+			@"popup": @(pedge),
+			@"popupSpacing": @8
+		}]);
+		invoke("remote-layout", payload.UTF8String);
+
+		down = [NSString stringWithFormat:@"%llu 1 26 20 1 0", identity];
+		up = [NSString stringWithFormat:@"%llu 2 26 20 1.1 0", identity];
+		require(!strncmp(invoke("remote-input", down.UTF8String), "PASS:", 5), "bottom press failed");
+		require(!strncmp(invoke("remote-input", up.UTF8String), "PASS:", 5), "bottom release failed");
+
+		modWin = [[modCls alloc] initWithContentRect:NSMakeRect(0, 0, 300, 300)
+		    styleMask:NSWindowStyleMaskBorderless backing:NSBackingStoreBuffered defer:NO];
+		modWin.releasedWhenClosed = NO;
+		card = [[NSView alloc] initWithFrame:NSMakeRect(20, 40, 260, 240)];
+		[modWin.contentView addSubview:card];
+		[modWin setFrameTopLeftPoint:NSMakePoint(CGRectGetMinX(slot), CGRectGetMaxY(slot) + 300)];
+		require(fabs(NSMaxY(modWin.frame) - (pedge + 300 - 40)) < 1.0,
+		    "bottom ModuleWindow initial placement missed pedge");
+
+		[card setFrame:NSMakeRect(20, 40, 260, 360)];
+		[modWin setFrame:NSMakeRect(NSMinX(modWin.frame), 100, 300, 420) display:NO];
+		require(fabs(NSMaxY(modWin.frame) - (pedge + 420 - 40)) < 1.0,
+		    "bottom ModuleWindow setFrame:display: resize did not stay pinned to pedge");
+
+		require(!strncmp(invoke("remote-input", down.UTF8String), "PASS:", 5), "second bottom press failed");
+		require(!strncmp(invoke("remote-input", up.UTF8String), "PASS:", 5), "second bottom release failed");
+		[native.contentView addSubview:view];
+		modWin2 = [[modCls alloc] initWithContentRect:NSMakeRect(0, 400, 280, 260)
+		    styleMask:NSWindowStyleMaskBorderless backing:NSBackingStoreBuffered defer:NO];
+		modWin2.releasedWhenClosed = NO;
+		card2 = [[NSView alloc] initWithFrame:NSMakeRect(16, 30, 248, 210)];
+		[modWin2.contentView addSubview:card2];
+		[modWin2 setFrameTopLeftPoint:NSMakePoint(NSMinX(native.frame), NSMinY(native.frame))];
+		[view removeFromSuperview];
+		require(fabs(NSMaxY(modWin2.frame) - (pedge + 260 - 30)) < 1.0,
+		    "bottom ModuleWindow native frame translation missed pedge");
+
+		require(!strncmp(invoke("remote-input", down.UTF8String), "PASS:", 5), "third bottom press failed");
+		require(!strncmp(invoke("remote-input", up.UTF8String), "PASS:", 5), "third bottom release failed");
+		modWin3 = [[modCls alloc] initWithContentRect:NSMakeRect(0, 0, 656, 964)
+		    styleMask:NSWindowStyleMaskBorderless backing:NSBackingStoreBuffered defer:NO];
+		modWin3.releasedWhenClosed = NO;
+		card3 = [[NSView alloc] initWithFrame:NSMakeRect(166.5, 434.5, 304, 496)];
+		[modWin3.contentView addSubview:card3];
+		[modWin3 orderFront:nil];
+		require(modWin3.alphaValue > 0.5 && fabs(NSMinY(modWin3.frame) + 434.5 - pedge) < 1.0,
+		    "full-height bottom ModuleWindow orderWindow did not pin card bottom or held alpha");
+
+		[modWin3 setFrameOrigin:NSMakePoint(200, 100)];
+		require(fabs(NSMinY(modWin3.frame) + 434.5 - pedge) < 1.0,
+		    "full-height bottom ModuleWindow setFrameOrigin: did not stay pinned to pedge");
+
+		[card3 setFrame:NSMakeRect(166.5, 610.5, 304, 320)];
+		require(fabs(NSMinY(modWin3.frame) + 610.5 - pedge) < 1.0,
+		    "full-height bottom ModuleWindow content subview resize did not stay pinned to pedge");
+
+		[card3 setHidden:YES];
+		[modWin3 setFrameTopLeftPoint:NSMakePoint(0, 900)];
+		require(fabs(NSMinY(modWin3.frame) + 610.5 - pedge) < 1.0,
+		    "full-height bottom ModuleWindow jumped on transient unsettled layout");
+
+		popover = [NSPopover new];
+		vc = [NSViewController new];
+		vc.view = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 120, 80)];
+		popover.contentViewController = vc;
+		[popover showRelativeToRect:view.bounds ofView:view preferredEdge:NSRectEdgeMinY];
+		for (NSWindow *w in NSApp.windows)
+			if (!strncmp(class_getName(w.class), "MAK4StatusAnchor_", 17))
+				anchor = w;
+		require(anchor != nil && fabs(NSMaxY(anchor.frame) - pedge) < 1.0,
+		    "bottom NSPopover anchor window did not extend to pedge");
+		[popover close];
+	} @finally {
+		if (popover) [popover close];
+		if (modWin) [modWin close];
+		if (modWin2) [modWin2 close];
+		if (modWin3) [modWin3 close];
+		cleanupFixture(&fix);
+		if (item) [NSStatusBar.systemStatusBar removeStatusItem:item];
+	}
+	puts("PASS: bottom panel ModuleWindow placement, resize pinning and NSPopover anchoring");
+}
+
 static void testTrackingOnly(void) {
 	static const CGFloat ys[] = {0.5, 55.5};
 	struct StatusFixture fix;
@@ -570,6 +692,7 @@ static void testTrackingOnly(void) {
 		if (item) [NSStatusBar.systemStatusBar removeStatusItem:item];
 	}
 	puts("PASS: windowless currentEvent and tracking-loop release corrected at both padding edges");
+	testBottomPopups();
 }
 
 static void testSceneOnly(void) {

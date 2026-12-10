@@ -508,7 +508,8 @@ pe(id tr, id ev, int dn)
 	band = st.height + (st.floating ? 2 * MAK4_PANEL_FLOATING_GAP : 0) + 1;
 	for (sc = dn ? mak4_screens() : 0, i = 0; i < CNT(sc); i++)
 		if (f = mak4_frame(AT(sc, i)),
-		    CP(f, pt) && pt.y >= CGRectGetMaxY(f) - band)
+		    CP(f, pt) && (st.bottom ? pt.y <= CGRectGetMinY(f) + band :
+		                              pt.y >= CGRectGetMaxY(f) - band))
 			return SC(1), 1;
 	return 0;
 }

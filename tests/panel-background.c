@@ -991,6 +991,20 @@ animation(id docked, const struct mak4_space_target *targets, size_t ntargets,
 			"Non-floating configuration keeps zero floating gap "
 			"and docked pose");
 	}
+	{
+		id bot = dict_copy(docked);
+		struct mak4_surface bs;
+		CGRect sf = get_frame(targets[0].screen);
+
+		mak4_put(bot, "location", STR("bottom"));
+		mak4_put(bot, "floating", (id)kCFBooleanFalse);
+		bs = mak4_panel_bg_surface(bot, targets[0].screen, NO);
+		check_that(bs.geometry.window.y ==
+		                           (int)lround(sf.size.height) - 48 &&
+		                   bs.borders == 1u,
+		           "Bottom docked configuration pins to bottom edge "
+		           "with desktop-facing top border");
+	}
 }
 
 static float
@@ -1314,6 +1328,11 @@ coverage(void)
 			                        screen, "top", 1),
 			   region),
 	           "a top panel's region is 1 pt lower");
+	check_that(CGRectEqualToRect(
+			   mak4_coverage_region(CGRectMake(0, 0, 1440, 24),
+			                        screen, "bottom", 1),
+			   CGRectMake(0, 1, 1440, 24)),
+	           "a bottom panel's region is 1 pt higher");
 	check_that(mak4_windows_cover((CFArrayRef)arr1(ordinary), region, 900),
 	           "an ordinary window reaching the region covers the panel, "
 	           "even our own");

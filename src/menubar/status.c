@@ -139,7 +139,8 @@ static ptrdiff_t e_off;
 static Class e_cls, a_cls;
 static unsigned long e_live, a_live;
 static struct mak4_hook vhs[VH_CNT], bgh, monh, poph;
-static struct mak4_addhook modh, modkh, modoh;
+static struct mak4_addhook modh, modkh, modoh, modfh, modah, modom;
+static int mod_in;
 static CGContextRef sctx;
 static int rndr, inst, lpend, laying, sdirty, hcust, hbtns = 1, pend;
 static id ancs, ents, obs, prxs, cfg, rej, psurfs, pobs, pentry, mods, revs;
@@ -155,7 +156,7 @@ static mach_port_t pxhost;
 static struct mak4_status_owner *pxtr;
 static struct mak4_status_retry pxret;
 static CGFloat pright = -1, py_, pht, awid = -1;
-static int pflt = 1;
+static int pflt = 1, ploc = MAK4_PANEL_LOCATION_TOP;
 static uint64_t pspc;
 static const char *mst = "off";
 static CFMessagePortRef ctlp;
@@ -164,7 +165,7 @@ static struct {
 	int n, d, wk;
 } trk;
 static const short wsub = 0x4d34;
-static const char rkey, pmkey, phkey;
+static const char rkey, pmkey, phkey, wkey;
 static void schedlay(void);
 static void unhost(id, int);
 static void retire(void);
@@ -435,11 +436,17 @@ v_agone(id a, SEL s)
 static void
 v_pop(id s, SEL c, CGRect r, id v, unsigned long edge)
 {
-	id rt, an;
+	id rt, an, e;
+	struct entry *d;
 	CGRect sl;
 	if ((rt = vroot(v, &sl))) {
 		if (EMP(sl))
 			return;
+		e = rowner(rt);
+		d = e ? DT(e) : NULL;
+		if (ploc == MAK4_PANEL_LOCATION_BOTTOM && d &&
+		    !isnan(d->pedge) && d->pedge > CGRectGetMaxY(sl))
+			sl.size.height = d->pedge - sl.origin.y;
 		if (!(an = MSG1(id, ancs, "objectForKey:", id, rt))) {
 			if (!a_cls) {
 				Class t = mak4_class_allocate(
@@ -469,10 +476,16 @@ v_pop(id s, SEL c, CGRect r, id v, unsigned long edge)
 				return;
 			MV1(an, "setReleasedWhenClosed:", BOOL, NO);
 			mak4_set(ancs, rt, an), CFRelease(an);
+		} else if (!CGRectEqualToRect(mak4_frame(an), sl)) {
+			MV2(an, "setFrame:display:", CGRect, sl, BOOL, NO);
 		}
 		r = MSG2(CGRect, v, "convertRect:toView:", CGRect, r, id, rt);
+		if (ploc == MAK4_PANEL_LOCATION_BOTTOM)
+			r.origin.y = 0, r.size.height = sl.size.height;
 		v = MID(an, "contentView");
 	}
+	if (ploc == MAK4_PANEL_LOCATION_BOTTOM && edge == 1)
+		edge = 3;
 	((void (*)(id, SEL, CGRect, id, unsigned long))vhs[VH_POP].original)(
 		s, c, r, v, edge);
 }
@@ -490,7 +503,12 @@ vhooked(void)
 static void
 vslot(id rt, CGRect sl)
 {
-	id an = ancs ? MSG1(id, ancs, "objectForKey:", id, rt) : 0;
+	id an = ancs ? MSG1(id, ancs, "objectForKey:", id, rt) : 0,
+	   e = rowner(rt);
+	struct entry *d = e ? DT(e) : NULL;
+	if (ploc == MAK4_PANEL_LOCATION_BOTTOM && d && !isnan(d->pedge) &&
+	    d->pedge > CGRectGetMaxY(sl))
+		sl.size.height = d->pedge - sl.origin.y;
 	if (an && !EMP(sl) && !CGRectEqualToRect(mak4_frame(an), sl))
 		MV2(an, "setFrame:display:", CGRect, sl, BOOL, NO);
 }
@@ -551,7 +569,9 @@ inband(CGPoint pt)
 	for (i = 0; i < n; i++) {
 		CGRect f = mak4_frame(mak4_at(ls, i));
 		if (CGRectContainsPoint(f, pt))
-			return pt.y >= CGRectGetMaxY(f) - band;
+			return ploc == MAK4_PANEL_LOCATION_BOTTOM ?
+			               pt.y <= CGRectGetMinY(f) + band :
+			               pt.y >= CGRectGetMaxY(f) - band;
 	}
 	return 0;
 }
@@ -813,12 +833,15 @@ custitem(id w)
 }
 
 static int
-ancd(id e, CGPoint pt)
+ancd(id e, CGPoint pt, CGFloat h)
 {
 	struct entry *d;
-	return e && (d = DT(e))->rast && d->svis && mak4_has(ents, e) &&
-	       pt.y >= CGRectGetMinY(d->pslot) - 8 &&
-	       pt.y <= CGRectGetMaxY(d->pslot);
+	CGFloat lo, hi;
+	if (!e || !(d = DT(e))->rast || !d->svis || !mak4_has(ents, e))
+		return 0;
+	lo = CGRectGetMinY(d->pslot) - 8, hi = CGRectGetMaxY(d->pslot) + 8;
+	return (pt.y >= lo && pt.y <= hi) ||
+	       (h > 0 && pt.y - h >= lo && pt.y - h <= hi);
 }
 
 static void
@@ -835,12 +858,79 @@ struct mod_margin {
 };
 
 static int
-mod_unsettled(struct PopupMargin m, CGSize sz, int top)
+mod_unsettled(struct PopupMargin m, CGSize sz)
 {
-	double edge = top ? m.top : m.bottom;
-	return edge < -0.5 ||
-	       (sz.height > 0 && (edge > sz.height * 0.35 ||
-	                          m.top + m.bottom > sz.height * 0.5));
+	if (m.top < -0.5 || m.bottom < -0.5 || m.left < -0.5 || m.right < -0.5)
+		return 1;
+	if (sz.height > 0 && (m.top > fmax(64.0, sz.height * 0.12) ||
+	                      sz.height - m.top - m.bottom < 40.0))
+		return 1;
+	if (sz.width > 0 && sz.width - m.left - m.right < 40.0)
+		return 1;
+	return 0;
+}
+
+static void
+mod_clear_watch(id w)
+{
+	id a = w ? mak4_assoc(w, &wkey) : nil;
+	if (!a)
+		return;
+	if (mak4_count(a) >= 2)
+		MV1(mak4_nc(), "removeObserver:", id, mak4_at(a, 1)), --nobs;
+	mak4_setassoc(w, &wkey, nil);
+}
+
+static void
+mod_watch_content(id w)
+{
+	id rt, ss, v, c = nil, prev, a, tok;
+	CGRect b, f;
+	CGFloat area, best = 0;
+	unsigned long i, n;
+	if (!w || !inst)
+		return;
+	rt = MID(w, "contentView");
+	ss = rt ? MID(rt, "subviews") : nil;
+	n = mak4_count(ss);
+	b = rt ? mak4_bounds(rt) : CGRectZero;
+	for (i = 0; i < n; i++) {
+		v = mak4_at(ss, i), f = mak4_frame(v);
+		if (MB(v, "isHidden") || MD(v, "alphaValue") <= 0 ||
+		    mak4_empty_rect(f) || CGRectEqualToRect(f, b) ||
+		    !CGRectContainsRect(b, f))
+			continue;
+		if ((area = f.size.width * f.size.height) > best)
+			c = v, best = area;
+	}
+	if (!c)
+		return;
+	prev = mak4_assoc(w, &wkey);
+	if (prev && mak4_count(prev) >= 1 &&
+	    mak4_u64v(mak4_at(prev, 0)) == (unsigned long long)(uintptr_t)c)
+		return;
+	mod_clear_watch(w);
+	MV1(c, "setPostsFrameChangedNotifications:", BOOL, YES);
+	tok = mak4_addobs(
+		mak4_nc(), NSViewFrameDidChangeNotification, c, 0, ^(id note) {
+		  id vw = MID(note, "object"),
+		     win = vw ? MID(vw, "window") : nil;
+		  CGRect wf;
+		  if (inst && win && !mod_in && MB(win, "isVisible") &&
+		      MSG1(id, mods, "objectForKey:", id, win)) {
+			  wf = mak4_frame(win);
+			  MV1(win, "setFrameTopLeftPoint:", CGPoint,
+			      CGPointMake(CGRectGetMinX(wf),
+			                  CGRectGetMaxY(wf)));
+		  }
+		});
+	if (tok) {
+		a = mak4_arr();
+		mak4_add(a, U((uintptr_t)c));
+		mak4_add(a, tok);
+		mak4_setassoc(w, &wkey, a);
+		++nobs;
+	}
 }
 
 static int
@@ -880,14 +970,15 @@ mod_clear_hold(id w, int restore_alpha)
 }
 
 static CGPoint
-bmod(id w, CGPoint pt, int fr, int *setp)
+bmod(id w, CGPoint pt, CGSize sz, int fr, int *setp)
 {
-	id pr = mak4_ar(objc_loadWeakRetained(&pentry)), kn, rm, e, inf, lt;
+	id pr = mak4_ar(objc_loadWeakRetained(&pentry)), kn, rm, rw, e, inf,
+	   lt;
 	CGRect nat, scr, wf;
 	CGPoint req;
 	struct PopupMargin m, cm;
 	CGFloat ed;
-	int laid, top, settled = 1;
+	int laid, top, settled = 1, tries;
 	struct entry *d;
 	if (setp)
 		*setp = 1;
@@ -903,11 +994,16 @@ bmod(id w, CGPoint pt, int fr, int *setp)
 		e = kn;
 		goto place;
 	}
-	rm = kn ? kn : pr, nat = rm ? mak4_bounds(DT(rm)->root) : CGRectZero;
-	if (rm && pt.y >= CGRectGetMinY(nat) - 8 && pt.y <= CGRectGetMaxY(nat))
+	rm = kn ? kn : pr;
+	rw = rm && DT(rm)->root ? MID(DT(rm)->root, "window") : nil;
+	nat = rw ? mak4_frame(rw) :
+	           (rm && DT(rm)->orig ? mak4_frame(DT(rm)->orig) :
+	                                 CGRectZero);
+	if (rm && !CGRectIsEmpty(nat) && pt.y >= CGRectGetMinY(nat) - 8 &&
+	    pt.y <= CGRectGetMaxY(nat) + 8)
 		pt.x += DT(rm)->pslot.origin.x - nat.origin.x,
 			pt.y += DT(rm)->pslot.origin.y - nat.origin.y;
-	if (ancd((e = kn ? 0 : pr), pt)) {
+	if (ancd((e = kn ? 0 : pr), pt, sz.height)) {
 		objc_storeWeak(&pentry, 0), mak4_set(mods, w, e);
 		inf = mak4_dict();
 		P(inf, "expander",
@@ -926,30 +1022,40 @@ place:
 	             d->pedge :
 	             (top ? CGRectGetMinY(d->pslot) : CGRectGetMaxY(d->pslot));
 	wf = mak4_frame(w);
-	if ((!laid || mod_unsettled(m, wf.size, top)) && MB(w, "isVisible") &&
-	    mod_get_margin(w, e, &cm))
-		return CGPointMake(CGRectGetMinX(wf), CGRectGetMaxY(wf));
-	if (laid && !mod_unsettled(m, wf.size, top)) {
+	if ((!laid || mod_unsettled(m, sz)) && MB(w, "isVisible") &&
+	    mod_get_margin(w, e, &cm)) {
+		if (CGSizeEqualToSize(sz, wf.size))
+			return CGPointMake(CGRectGetMinX(wf),
+			                   CGRectGetMaxY(wf));
+		m = cm;
+	}
+	if (laid && !mod_unsettled(m, sz)) {
 		mod_set_margin(w, e, m);
 		mak4_setassoc(w, &rkey, nil);
 	} else {
 		settled = 0;
 		if (setp)
 			*setp = 0;
-		if (!laid && mod_get_margin(w, e, &cm))
+		if (mod_get_margin(w, e, &cm))
 			m = cm;
 	}
+	if (top || !settled)
+		mod_clear_watch(w);
+	else
+		mod_watch_content(w);
 	req = pt;
-	pt = popup_place(d->pslot, ed, scr, wf.size, m, d->psp);
+	pt = popup_place(d->pslot, ed, scr, sz, m, d->psp);
 	if (!CGPointEqualToPoint(pt, req))
 		++nbnd;
 	trace(fmt("place/edge%g/margin%g,%g/%g,%g->%g,%g", ed, m.left, m.top,
 	          req.x, req.y, pt.x, pt.y));
-	if (!settled && !mak4_assoc(w, &rkey)) {
-		mak4_setassoc(w, &rkey, B(1)), lt = (id)CFRetain(w);
+	tries = (int)mak4_int(mak4_assoc(w, &rkey));
+	if (!settled && tries < 6) {
+		mak4_setassoc(w, &rkey, mak4_integer(tries + 1));
+		lt = (id)CFRetain(w);
 		dispatch_group_enter(mak4_calls());
 		dispatch_async(dispatch_get_main_queue(), ^{
-		  if (MB(lt, "isVisible")) {
+		  if (inst && mak4_assoc(lt, &rkey) && MB(lt, "isVisible")) {
 			  CGRect f = mak4_frame(lt);
 			  MV1(lt, "setFrameTopLeftPoint:", CGPoint,
 			      CGPointMake(CGRectGetMinX(f), CGRectGetMaxY(f)));
@@ -958,6 +1064,59 @@ place:
 		});
 	}
 	return pt;
+}
+
+static CGRect
+mod_reframe(id s, CGRect f)
+{
+	id pr;
+	int fr, settled = 1;
+	CGPoint np;
+	if (!inst || !mods || mod_in)
+		return f;
+	fr = !MSG1(id, mods, "objectForKey:", id, s);
+	pr = fr ? mak4_ar(objc_loadWeakRetained(&pentry)) : nil;
+	if (!fr || pr) {
+		mod_in++;
+		np = bmod(s, CGPointMake(CGRectGetMinX(f), CGRectGetMaxY(f)),
+		          f.size, fr, &settled);
+		mod_in--;
+		if (MSG1(id, mods, "objectForKey:", id, s))
+			f.origin = CGPointMake(np.x, np.y - f.size.height);
+	}
+	return f;
+}
+
+static void
+modfrm(id s, SEL c, CGRect f, BOOL disp)
+{
+	IMP nx = mak4_addhook_next(&modfh, c);
+	f = mod_reframe(s, f);
+	mod_in++;
+	((void (*)(id, SEL, CGRect, BOOL))nx)(s, c, f, disp);
+	mod_in--;
+}
+
+static void
+modanm(id s, SEL c, CGRect f, BOOL disp, BOOL anm)
+{
+	IMP nx = mak4_addhook_next(&modah, c);
+	f = mod_reframe(s, f);
+	mod_in++;
+	((void (*)(id, SEL, CGRect, BOOL, BOOL))nx)(s, c, f, disp, anm);
+	mod_in--;
+}
+
+static void
+modorg(id s, SEL c, CGPoint o)
+{
+	IMP nx = mak4_addhook_next(&modom, c);
+	CGRect f = mak4_frame(s);
+	f.origin = o;
+	f = mod_reframe(s, f);
+	mod_in++;
+	((void (*)(id, SEL, CGPoint))nx)(s, c, f.origin);
+	mod_in--;
 }
 
 static void
@@ -970,8 +1129,10 @@ modtl(id s, SEL c, CGPoint pt)
 	++nmplc;
 	trace(fmt("place/w%ld/t%.3f/press%lu/at%g,%g", ML(s, "windowNumber"),
 	          mak4_uptime(), nhprs, pt.x, pt.y));
-	if (inst && mods) {
-		pt = bmod(s, pt, fr, &settled);
+	if (inst && mods && !mod_in) {
+		mod_in++;
+		pt = bmod(s, pt, mak4_frame(s).size, fr, &settled);
+		mod_in--;
 		held = settled && mak4_assoc(s, &phkey) != nil;
 	}
 	if (held) {
@@ -979,7 +1140,9 @@ modtl(id s, SEL c, CGPoint pt)
 		MV(ca, "begin");
 		MV1(ca, "setDisableActions:", BOOL, YES);
 	}
+	mod_in++;
 	((void (*)(id, SEL, CGPoint))nx)(s, c, pt);
+	mod_in--;
 	if (held) {
 		mod_clear_hold(s, 1);
 		MV(ca, "commit");
@@ -1003,6 +1166,7 @@ modord(id s, SEL c, long place, long other)
 	if (place == 0) {
 		((void (*)(id, SEL, long, long))nx)(s, c, place, other);
 		mod_clear_hold(s, 1);
+		mod_clear_watch(s);
 		mak4_setassoc(s, &pmkey, nil);
 		mak4_setassoc(s, &rkey, nil);
 		return;
@@ -1013,12 +1177,17 @@ modord(id s, SEL c, long place, long other)
 		MV(s, "layoutIfNeeded");
 		f = mak4_frame(s);
 		cur = CGPointMake(CGRectGetMinX(f), CGRectGetMaxY(f));
-		np = bmod(s, cur, fr, &settled);
+		mod_in++;
+		np = bmod(s, cur, f.size, fr, &settled);
+		mod_in--;
 		if (!CGPointEqualToPoint(np, cur) &&
 		    (fimp = mak4_addhook_next(&modh,
-		                              S("setFrameTopLeftPoint:"))))
+		                              S("setFrameTopLeftPoint:")))) {
+			mod_in++;
 			((void (*)(id, SEL, CGPoint))fimp)(
 				s, S("setFrameTopLeftPoint:"), np);
+			mod_in--;
+		}
 		if (!settled && !mak4_assoc(s, &phkey)) {
 			a = MD(s, "alphaValue");
 			mak4_setassoc(s, &phkey, N(a > 0.0 ? a : 1.0));
@@ -1676,8 +1845,13 @@ pubframe(id e, CGFloat x, CGFloat y, CGSize sz, CGFloat ch, CGFloat sc)
 	if (d->scene) {
 		if (d->ap) {
 			P(s, "applet", STR(d->ap)), P(s, "interactive", B(1));
-			if (d->open && EQ(d->ap, "controlcenter"))
-				P(s, "icon", STR("arrow-up"));
+			if (EQ(d->ap, "controlcenter"))
+				P(s, "icon",
+				  STR(((ploc == MAK4_PANEL_LOCATION_BOTTOM) ?
+				               !d->open :
+				               d->open) ?
+				              "arrow-up" :
+				              "arrow-down"));
 		}
 		v = mak4_status_scene_item(d->root);
 		lb = GET(v, "accessibilityLabel");
@@ -2043,11 +2217,15 @@ unhookall(int fin)
 		for (j = 0, n = mak4_count(ks); j < n; j++) {
 			w = mak4_at(ks, j);
 			mod_clear_hold(w, 1);
+			mod_clear_watch(w);
 			mak4_setassoc(w, &pmkey, nil);
 			mak4_setassoc(w, &rkey, nil);
 		}
 	}
 	objc_storeWeak(&pentry, 0), A(&mods, 0);
+	mak4_addhook_rm(&modom, "setFrameOrigin:", (IMP)modorg, fin);
+	mak4_addhook_rm(&modah, "setFrame:display:animate:", (IMP)modanm, fin);
+	mak4_addhook_rm(&modfh, "setFrame:display:", (IMP)modfrm, fin);
 	mak4_addhook_rm(&modoh, "orderWindow:relativeTo:", (IMP)modord, fin);
 	mak4_addhook_rm(&modh, "setFrameTopLeftPoint:", (IMP)modtl, fin);
 	mak4_status_banner_uninstall(fin);
@@ -2069,7 +2247,8 @@ restore(int kc)
 	int ok = 1;
 	if (!mak4_status_lifecycle_unhook())
 		return 0;
-	mak4_work_area_notifications_restore(), ++gen, pflt = 1;
+	mak4_work_area_notifications_restore(), ++gen,
+		pflt = 1, ploc = MAK4_PANEL_LOCATION_TOP;
 	inst = lpend = sdirty = 0, sunres = 0, stopstmr(), rmpairs(&obs);
 	cp = ents ? mak4_copy(ents) : 0;
 	for (i = 0, n = mak4_count(cp); i < n; i++) {
@@ -2590,7 +2769,7 @@ set_cmd(const char *path)
 		A(&prxs, sh);
 	}
 	hcust = mak4_flag(G(pd, "customViews")), pflt = pn.floating != 0,
-	vl = G(pd, "windowlessButtons");
+	ploc = pn.location, vl = G(pd, "windowlessButtons");
 	hbtns = vl ? mak4_flag(vl) : 1, pright = awid = -1, pspc = 0;
 	if (!pxtr) {
 		addobs(&pobs, mak4_dnc(), CH("org.mak4.panel.status-layout"),
@@ -2642,6 +2821,17 @@ set_cmd(const char *path)
 		mak4_addhook_set(&modoh, mt,
 		                 "orderWindow:relativeTo:", "v32@0:8q16q24",
 		                 (IMP)modord);
+		mak4_addhook_set(
+			&modfh, mt, "setFrame:display:",
+			"v52@0:8{CGRect={CGPoint=dd}{CGSize=dd}}16B48",
+			(IMP)modfrm);
+		mak4_addhook_set(
+			&modah, mt, "setFrame:display:animate:",
+			"v56@0:8{CGRect={CGPoint=dd}{CGSize=dd}}16B48B52",
+			(IMP)modanm);
+		mak4_addhook_set(&modom, mt,
+		                 "setFrameOrigin:", "v32@0:8{CGPoint=dd}16",
+		                 (IMP)modorg);
 		mak4_addhook_set(&modkh, mt, "canBecomeKeyWindow", "B16@0:8",
 		                 (IMP)modkey);
 		mst = "on";
@@ -2673,6 +2863,7 @@ set_cmd(const char *path)
 			  expopen(MSG1(id, mods, "objectForKey:", id, w), NO);
 			  if (IS(w, modh.type)) {
 				  mod_clear_hold(w, 1);
+				  mod_clear_watch(w);
 				  mak4_setassoc(w, &pmkey, nil);
 				  mak4_setassoc(w, &rkey, nil);
 			  }
@@ -2884,11 +3075,12 @@ ready(void)
 	if (inst || trk.d || nwrap)
 		return 0;
 	unhookall(1);
-	if (modh.hooked || modkh.hooked || modoh.hooked || poph.method ||
-	    monh.method || bgh.method || !mak4_native_events_remove() ||
-	    e_live || a_live || !mak4_status_agent_ready() ||
-	    !mak4_status_banner_ready() || !mak4_status_model_ready() ||
-	    !dproxies())
+	if (modh.hooked || modkh.hooked || modoh.hooked || modfh.hooked ||
+	    modah.hooked || modom.hooked || poph.method || monh.method ||
+	    bgh.method || !mak4_native_events_remove() ||
+	    !mak4_popup_anchor_clear() || e_live || a_live ||
+	    !mak4_status_agent_ready() || !mak4_status_banner_ready() ||
+	    !mak4_status_model_ready() || !dproxies())
 		return 0;
 	if (e_cls)
 		objc_disposeClassPair(e_cls);
