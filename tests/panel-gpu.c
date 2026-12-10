@@ -494,6 +494,8 @@ run_gpu_tests(void *arg)
 	titles = arr_of(titles_arr, 2);
 	MSG5(void, menu_view, "showOwnerTitles:port:window:open:offset:", id,
 	     titles, id, STR("test.port"), long, 1, long, -1, CGFloat, 0.0);
+	check_that(mak4_count(MID(MID(menu_view, "layer"), "sublayers")) == 2,
+	           "MAK4AXMenuView populates menu CALayers synchronously");
 	flush_view(menu_view);
 
 	check_that(MSG(BOOL, menu_view, "wantsLayer") &&
